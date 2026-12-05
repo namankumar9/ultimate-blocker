@@ -9,88 +9,70 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
-import android.os.Bundle
-import android.view.LayoutInflater
+import android.os.CancellationSignal
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
-import androidx.fragment.app.activityViewModels
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import androidx.fragment.app.Fragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import neth.iecal.curbox.R
 import neth.iecal.curbox.blockers.AppBlocker
-import neth.iecal.curbox.data.models.LocationBlockMode
+import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.SavedPlace
 import neth.iecal.curbox.databinding.DialogSavedPlaceBinding
-import neth.iecal.curbox.databinding.FragmentLocationSettingsBinding
 import neth.iecal.curbox.databinding.ItemSavedPlaceBinding
+import neth.iecal.curbox.databinding.SectionGroupLocationBinding
 import neth.iecal.curbox.utils.LocationMonitor
 import neth.iecal.curbox.utils.parseCoordinates
 import java.util.Locale
 import java.util.UUID
 
-/** Edits [AppBlockerSettingViewModel.currentLocationConfig]. Saving the group stores it. */
-class LocationSettingsFragment : BottomSheetDialogFragment() {
-
-    companion object {
-        const val FRAGMENT_ID = "location_settings"
-        const val RESULT_KEY = "result_location_config"
-    }
-
-    private var _binding: FragmentLocationSettingsBinding? = null
-    private val binding get() = _binding!!
-    private val viewModel: AppBlockerSettingViewModel by activityViewModels()
-
-    private var locationRequest: android.os.CancellationSignal? = null
+/**
+ * Runs the "Only active at these places" section of the app group screen. The config lives in
+ * the view model through [getConfig] and [setConfig]; saving the group stores it.
+ *
+ * Create it as a field of [fragment] so its permission launchers register before the fragment starts.
+ */
+class GroupLocationEditor(
+    private val fragment: Fragment,
+    private val getConfig: () -> AppGroupLocationConfig,
+    private val setConfig: (AppGroupLocationConfig) -> Unit,
+) {
+    private var binding: SectionGroupLocationBinding? = null
+    private var locationRequest: CancellationSignal? = null
 
     /** What to do once the permission flow ends with foreground access granted. */
     private var afterPermission: (() -> Unit)? = null
 
-    private val foregroundPermissionLauncher = registerForActivityResult(
+    private val foregroundPermissionLauncher = fragment.registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         if (result.values.any { it }) {
             requestBackgroundPermissionIfNeeded()
         } else {
             afterPermission = null
-            Toast.makeText(requireContext(), R.string.location_permission_denied, Toast.LENGTH_SHORT).show()
+            fragment.context?.let {
+                Toast.makeText(it, R.string.location_permission_denied, Toast.LENGTH_SHORT).show()
+            }
         }
         updatePermissionCard()
     }
 
-    private val backgroundPermissionLauncher = registerForActivityResult(
+    private val backgroundPermissionLauncher = fragment.registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
         onPermissionFlowDone()
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = FragmentLocationSettingsBinding.inflate(inflater, container, false)
-        return binding.root
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        val config = viewModel.currentLocationConfig
-
-        binding.switchLocationEnabled.isChecked = config.isEnabled
-        binding.locationOptions.visibility = if (config.isEnabled) View.VISIBLE else View.GONE
-        binding.locationModeToggle.check(
-            if (config.mode == LocationBlockMode.Inside) R.id.btn_mode_inside else R.id.btn_mode_outside
-        )
-
-        binding.switchLocationEnabled.setOnCheckedChangeListener { _, isChecked ->
-            viewModel.currentLocationConfig = viewModel.currentLocationConfig.copy(isEnabled = isChecked)
-            binding.locationOptions.visibility = if (isChecked) View.VISIBLE else View.GONE
+    fun bind(binding: SectionGroupLocationBinding) {
+        this.binding = binding
+        binding.checkOnlyHere.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked == getConfig().isEnabled) return@setOnCheckedChangeListener
+            setConfig(getConfig().copy(isEnabled = isChecked))
+            render()
             if (isChecked && !hasAllPermissions()) startPermissionFlow(null)
-        }
-        binding.locationModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val mode = if (checkedId == R.id.btn_mode_outside) LocationBlockMode.Outside else LocationBlockMode.Inside
-            viewModel.currentLocationConfig = viewModel.currentLocationConfig.copy(mode = mode)
         }
         binding.btnGrantPermission.setOnClickListener { startPermissionFlow(null) }
         binding.btnAddCurrentLocation.setOnClickListener {
@@ -98,33 +80,42 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
             else startPermissionFlow(::addCurrentLocation)
         }
         binding.btnAddByCoordinates.setOnClickListener { showPlaceDialog(null) }
+        render()
+    }
 
+    fun unbind() {
+        locationRequest?.cancel()
+        locationRequest = null
+        binding = null
+    }
+
+    /** Shows the current config. Call again after the config is replaced, for example on load. */
+    fun render() {
+        val binding = binding ?: return
+        val config = getConfig()
+        binding.checkOnlyHere.isChecked = config.isEnabled
+        binding.locationOptions.visibility = if (config.isEnabled) View.VISIBLE else View.GONE
         renderPlaces()
         updatePermissionCard()
     }
 
-    override fun onResume() {
-        super.onResume()
-        // The user may come back from system settings with a new permission.
-        if (_binding != null) updatePermissionCard()
-    }
-
     private fun renderPlaces() {
-        val places = viewModel.currentLocationConfig.places
+        val binding = binding ?: return
+        val places = getConfig().places
         binding.placesContainer.removeAllViews()
         binding.tvNoPlaces.visibility = if (places.isEmpty()) View.VISIBLE else View.GONE
         places.forEach { place ->
-            val row = ItemSavedPlaceBinding.inflate(layoutInflater, binding.placesContainer, false)
+            val row = ItemSavedPlaceBinding.inflate(fragment.layoutInflater, binding.placesContainer, false)
             row.tvPlaceName.text = place.name
-            row.tvPlaceDetails.text = getString(
+            row.tvPlaceDetails.text = fragment.getString(
                 R.string.location_place_details,
                 formatCoordinate(place.latitude),
                 formatCoordinate(place.longitude),
                 place.radiusMeters
             )
             row.btnDeletePlace.setOnClickListener {
-                val config = viewModel.currentLocationConfig
-                viewModel.currentLocationConfig = config.copy(places = config.places.filter { it.id != place.id })
+                val config = getConfig()
+                setConfig(config.copy(places = config.places.filter { it.id != place.id }))
                 renderPlaces()
             }
             binding.placesContainer.addView(row.root)
@@ -138,15 +129,17 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
      * without them the user types the coordinates in.
      */
     private fun showPlaceDialog(known: Pair<Double, Double>?) {
-        val dialogBinding = DialogSavedPlaceBinding.inflate(layoutInflater)
+        val context = fragment.context ?: return
+        val dialogBinding = DialogSavedPlaceBinding.inflate(fragment.layoutInflater)
         dialogBinding.layoutCoordinates.visibility = if (known == null) View.VISIBLE else View.GONE
         fun showRadius() {
-            dialogBinding.tvRadius.text = getString(R.string.location_radius, dialogBinding.sliderRadius.value.toInt())
+            dialogBinding.tvRadius.text =
+                fragment.getString(R.string.location_radius, dialogBinding.sliderRadius.value.toInt())
         }
         showRadius()
         dialogBinding.sliderRadius.addOnChangeListener { _, _, _ -> showRadius() }
 
-        val dialog = MaterialAlertDialogBuilder(requireContext())
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.location_add_place_title)
             .setView(dialogBinding.root)
             .setNegativeButton(R.string.cancel, null)
@@ -156,11 +149,11 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
             val coordinates = known ?: parseCoordinates(dialogBinding.etCoordinates.text.toString())
             if (coordinates == null) {
-                dialogBinding.layoutCoordinates.error = getString(R.string.location_coordinates_invalid)
+                dialogBinding.layoutCoordinates.error = fragment.getString(R.string.location_coordinates_invalid)
                 return@setOnClickListener
             }
             val name = dialogBinding.etPlaceName.text.toString().trim()
-                .ifEmpty { getString(R.string.location_place_default_name) }
+                .ifEmpty { fragment.getString(R.string.location_place_default_name) }
             val place = SavedPlace(
                 id = UUID.randomUUID().toString(),
                 name = name,
@@ -168,16 +161,17 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
                 longitude = coordinates.second,
                 radiusMeters = dialogBinding.sliderRadius.value.toInt()
             )
-            val config = viewModel.currentLocationConfig
-            viewModel.currentLocationConfig = config.copy(places = config.places + place)
-            if (_binding != null) renderPlaces()
+            val config = getConfig()
+            setConfig(config.copy(places = config.places + place))
+            renderPlaces()
             dialog.dismiss()
         }
     }
 
     @SuppressLint("MissingPermission")
     private fun addCurrentLocation() {
-        val context = context ?: return
+        val context = fragment.context ?: return
+        val binding = binding ?: return
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager? ?: return
         if (!LocationManagerCompat.isLocationEnabled(manager)) {
             Toast.makeText(context, R.string.location_turned_off, Toast.LENGTH_LONG).show()
@@ -194,20 +188,20 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
         }
         Toast.makeText(context, R.string.location_finding, Toast.LENGTH_SHORT).show()
         binding.btnAddCurrentLocation.isEnabled = false
-        val cancel = android.os.CancellationSignal()
+        val cancel = CancellationSignal()
         locationRequest = cancel
         try {
             LocationManagerCompat.getCurrentLocation(
                 manager, provider, cancel, ContextCompat.getMainExecutor(context)
             ) { location: Location? ->
                 locationRequest = null
-                _binding?.btnAddCurrentLocation?.isEnabled = true
-                if (_binding == null) return@getCurrentLocation
+                val current = this.binding ?: return@getCurrentLocation
+                current.btnAddCurrentLocation.isEnabled = true
                 val found = location ?: manager.allProviders
                     .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
                     .maxByOrNull { it.time }
                 if (found == null) {
-                    Toast.makeText(requireContext(), R.string.location_not_found, Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, R.string.location_not_found, Toast.LENGTH_LONG).show()
                 } else {
                     showPlaceDialog(found.latitude to found.longitude)
                 }
@@ -218,16 +212,21 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
         }
     }
 
-    private fun hasForegroundPermission() = LocationMonitor.hasPermission(requireContext())
+    private fun hasForegroundPermission() =
+        fragment.context?.let { LocationMonitor.hasPermission(it) } == true
 
-    private fun hasBackgroundPermission() =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-            ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+    private fun hasBackgroundPermission(): Boolean {
+        val context = fragment.context ?: return false
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
+    }
 
     private fun hasAllPermissions() = hasForegroundPermission() && hasBackgroundPermission()
 
-    private fun updatePermissionCard() {
+    /** Also call from the fragment's onResume: the user may come back from system settings. */
+    fun updatePermissionCard() {
+        val binding = binding ?: return
         binding.cardPermission.visibility = if (hasAllPermissions()) View.GONE else View.VISIBLE
     }
 
@@ -244,11 +243,12 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
 
     // Android asks for background access separately, after foreground access is granted.
     private fun requestBackgroundPermissionIfNeeded() {
+        val context = fragment.context ?: return
         if (hasBackgroundPermission()) {
             onPermissionFlowDone()
             return
         }
-        MaterialAlertDialogBuilder(requireContext())
+        MaterialAlertDialogBuilder(context)
             .setTitle(R.string.location_permission_background_title)
             .setMessage(R.string.location_permission_background_message)
             .setPositiveButton(R.string.location_permission_grant) { _, _ ->
@@ -259,24 +259,12 @@ class LocationSettingsFragment : BottomSheetDialogFragment() {
     }
 
     private fun onPermissionFlowDone() {
-        val context = context ?: return
+        val context = fragment.context ?: return
         // The service may have skipped tracking while it had no permission.
         context.sendBroadcast(Intent(AppBlocker.INTENT_ACTION_REFRESH_LOCATION).setPackage(context.packageName))
-        if (_binding != null) updatePermissionCard()
+        updatePermissionCard()
         val then = afterPermission
         afterPermission = null
         if (hasForegroundPermission()) then?.invoke()
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        parentFragmentManager.setFragmentResult(RESULT_KEY, Bundle())
-        super.onDismiss(dialog)
-    }
-
-    override fun onDestroyView() {
-        locationRequest?.cancel()
-        locationRequest = null
-        super.onDestroyView()
-        _binding = null
     }
 }

@@ -125,23 +125,18 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="4dp"
                 android:letterSpacing="0.1"
                 android:text="@string/location_section_title"
                 android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_configure_location"
+            <include
+                android:id="@+id/location_section"
+                layout="@layout/section_group_location"
                 android:layout_width="match_parent"
-                android:layout_height="60dp"
-                android:layout_marginBottom="24dp"
-                android:text="@string/location_summary_off"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                app:backgroundTint="?attr/colorSurfaceContainer"
-                app:cornerRadius="16dp"
-                app:icon="@drawable/baseline_location_on_24"
-                app:iconTint="?attr/colorOnSurfaceVariant" />
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp" />
 
             <TextView
                 android:id="@+id/textView3"

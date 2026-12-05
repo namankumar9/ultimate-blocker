@@ -47,6 +47,11 @@ class CreateAppGroupFragment : Fragment() {
     /** "salt:hash" of this group's edit password, empty for none. */
     private var editPasswordHash = ""
     private val viewModel: AppBlockerSettingViewModel by activityViewModels()
+    private val locationEditor = GroupLocationEditor(
+        this,
+        getConfig = { viewModel.currentLocationConfig },
+        setConfig = { viewModel.currentLocationConfig = it }
+    )
 
     private val selectAppsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -127,7 +132,7 @@ class CreateAppGroupFragment : Fragment() {
                         }
                         viewModel.warningScrnConfig = group.warningScreenConfig
                         viewModel.currentLocationConfig = group.locationConfig
-                        updateLocationButton()
+                        locationEditor.render()
                     }
                 }
             }
@@ -141,13 +146,7 @@ class CreateAppGroupFragment : Fragment() {
 
         binding.btnConfigureSchedule.setOnClickListener { openScheduleEditor() }
         binding.btnConfigureUsage.setOnClickListener { openUsageEditor() }
-        binding.btnConfigureLocation.setOnClickListener {
-            LocationSettingsFragment().show(parentFragmentManager, LocationSettingsFragment.FRAGMENT_ID)
-        }
-        parentFragmentManager.setFragmentResultListener(LocationSettingsFragment.RESULT_KEY, viewLifecycleOwner) { _, _ ->
-            updateLocationButton()
-        }
-        updateLocationButton()
+        locationEditor.bind(binding.locationSection)
         binding.configureWarningScreen.setOnClickListener {
             val configFragment = neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.WarningConfigFragment.newInstance(
                 viewModel.warningScrnConfig, 
@@ -410,11 +409,6 @@ class CreateAppGroupFragment : Fragment() {
             .show()
     }
 
-    private fun updateLocationButton() {
-        if (_binding == null) return
-        binding.btnConfigureLocation.text = requireContext().appGroupLocationSummary(viewModel.currentLocationConfig)
-    }
-
     private fun openScheduleEditor() {
         TimeBasedSettingsFragment().show(
             parentFragmentManager,
@@ -429,7 +423,13 @@ class CreateAppGroupFragment : Fragment() {
         )
     }
 
+    override fun onResume() {
+        super.onResume()
+        locationEditor.updatePermissionCard()
+    }
+
     override fun onDestroyView() {
+        locationEditor.unbind()
         super.onDestroyView()
         _binding = null
     }

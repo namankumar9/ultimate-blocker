@@ -137,14 +137,9 @@
     <string name="configure_reel_count_limit">Configure reel count limit</string>
     <string name="schedule_section_title">SCHEDULE</string>
     <string name="location_section_title">LOCATION</string>
-    <string name="location_title">Location</string>
-    <string name="location_hint">Block these apps only at certain places. For example, block games while you are at work.</string>
-    <string name="location_switch">Block by location</string>
-    <string name="location_mode_title">Block when I am</string>
-    <string name="location_mode_inside">At a place</string>
-    <string name="location_mode_outside">Away from places</string>
-    <string name="location_places_title">Places</string>
-    <string name="location_no_places">No places yet. Add one below.</string>
+    <string name="location_only_here">Only active at these places</string>
+    <string name="location_only_here_hint">This group blocks only while you are at one of these places. For example, block games while you are at work.</string>
+    <string name="location_no_places">No places yet. Add one below. Until you do, this group blocks everywhere.</string>
     <string name="location_add_current">Add where I am now</string>
     <string name="location_add_coordinates">Add by coordinates</string>
     <string name="location_place_details">%1$s, %2$s • %3$d m around it</string>
@@ -165,9 +160,7 @@
     <string name="location_permission_background_title">Allow all the time</string>
     <string name="location_permission_background_message">On the next screen, pick Allow all the time. Curbox only checks your location on your phone. It never sends it anywhere.</string>
     <string name="location_permission_denied">Location access was not allowed</string>
-    <string name="location_summary_off">Any place</string>
     <string name="location_summary_inside">Only at %1$s</string>
-    <string name="location_summary_outside">Only away from %1$s</string>
     <plurals name="location_place_count">
         <item quantity="one">%d place</item>
         <item quantity="other">%d places</item>

@@ -6,7 +6,6 @@ import neth.iecal.curbox.data.models.AppBlockingType
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupAutostartConfig
 import neth.iecal.curbox.data.models.AppGroupLocationConfig
-import neth.iecal.curbox.data.models.LocationBlockMode
 import neth.iecal.curbox.data.models.SavedPlace
 import neth.iecal.curbox.data.models.AutostartMode
 import neth.iecal.curbox.data.models.AppList
@@ -199,18 +198,15 @@ object RestrictionComparator {
 
     /**
      * A place rule only ever narrows where a group blocks. Dropping it is stricter, adding one
-     * is weaker. With the same mode, "at a place" grows stricter by covering more ground and
-     * "away from places" by covering less. A changed mode always waits.
+     * is weaker. Otherwise the new places must still cover every old place, so adding a place
+     * or making one bigger is stricter, and removing or shrinking one waits.
      */
     private fun locationSameOrStricter(o: AppGroupLocationConfig, n: AppGroupLocationConfig): Boolean {
         if (!n.isInEffect) return true
-        if (!o.isInEffect || o.mode != n.mode) return false
+        if (!o.isInEffect) return false
         fun SavedPlace.within(other: SavedPlace) = latitude == other.latitude &&
             longitude == other.longitude && radiusMeters <= other.radiusMeters
-        return when (n.mode) {
-            LocationBlockMode.Inside -> o.places.all { old -> n.places.any { old.within(it) } }
-            LocationBlockMode.Outside -> n.places.all { new -> o.places.any { new.within(it) } }
-        }
+        return o.places.all { old -> n.places.any { old.within(it) } }
     }
 
     fun keywordBlocker(old: KeywordBlocker, new: KeywordBlocker): Boolean {

@@ -1,7 +1,6 @@
 package neth.iecal.curbox.utils
 
 import neth.iecal.curbox.data.models.AppGroupLocationConfig
-import neth.iecal.curbox.data.models.LocationBlockMode
 import neth.iecal.curbox.data.models.SavedPlace
 import kotlin.math.asin
 import kotlin.math.cos
@@ -29,12 +28,8 @@ fun SavedPlace.contains(latitude: Double, longitude: Double): Boolean =
  */
 fun AppGroupLocationConfig.allowsBlockingAt(latitude: Double?, longitude: Double?): Boolean {
     if (!isInEffect) return true
-    val atAnyPlace = latitude != null && longitude != null &&
+    return latitude != null && longitude != null &&
         places.any { it.contains(latitude, longitude) }
-    return when (mode) {
-        LocationBlockMode.Inside -> atAnyPlace
-        LocationBlockMode.Outside -> !atAnyPlace
-    }
 }
 
 /**
