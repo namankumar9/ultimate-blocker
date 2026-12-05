@@ -1,0 +1,2 @@
+NEW:
+• App groups: tick "Only active at these places" to block apps only at the places you choose, like work or school. You can add as many places as you want.
