@@ -126,6 +126,8 @@ class CreateAppGroupFragment : Fragment() {
                             viewModel.currentUsageConfig = config.usage
                         }
                         viewModel.warningScrnConfig = group.warningScreenConfig
+                        viewModel.currentLocationConfig = group.locationConfig
+                        updateLocationButton()
                     }
                 }
             }
@@ -139,6 +141,13 @@ class CreateAppGroupFragment : Fragment() {
 
         binding.btnConfigureSchedule.setOnClickListener { openScheduleEditor() }
         binding.btnConfigureUsage.setOnClickListener { openUsageEditor() }
+        binding.btnConfigureLocation.setOnClickListener {
+            LocationSettingsFragment().show(parentFragmentManager, LocationSettingsFragment.FRAGMENT_ID)
+        }
+        parentFragmentManager.setFragmentResultListener(LocationSettingsFragment.RESULT_KEY, viewLifecycleOwner) { _, _ ->
+            updateLocationButton()
+        }
+        updateLocationButton()
         binding.configureWarningScreen.setOnClickListener {
             val configFragment = neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.WarningConfigFragment.newInstance(
                 viewModel.warningScrnConfig, 
@@ -204,6 +213,7 @@ class CreateAppGroupFragment : Fragment() {
                 else true,
             temporarilyDisabledUntilMs = targetExistingGroup?.temporarilyDisabledUntilMs ?: 0L,
             warningScreenConfig = viewModel.warningScrnConfig,
+            locationConfig = viewModel.currentLocationConfig,
             autoAddNewApps = autoAddNewApps,
             changeDelayMinutes = changeDelayMinutes,
             editPasswordHash = editPasswordHash,
@@ -398,6 +408,11 @@ class CreateAppGroupFragment : Fragment() {
                 }
             }
             .show()
+    }
+
+    private fun updateLocationButton() {
+        if (_binding == null) return
+        binding.btnConfigureLocation.text = requireContext().appGroupLocationSummary(viewModel.currentLocationConfig)
     }
 
     private fun openScheduleEditor() {

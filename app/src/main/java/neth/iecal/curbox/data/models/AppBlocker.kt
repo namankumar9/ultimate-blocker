@@ -41,6 +41,11 @@ data class AppGroup(
      * stricter change and removing it waits out the group's delay like any other loosening.
      */
     val autostartConfig: AppGroupAutostartConfig = AppGroupAutostartConfig(),
+    /**
+     * Limits the group to places. While it is on, the group blocks only when the phone is at
+     * (or away from) one of its places, on top of its schedule and usage limit.
+     */
+    val locationConfig: AppGroupLocationConfig = AppGroupLocationConfig(),
     // Kept only so settings written by older versions can be migrated.
     @Deprecated("Use config")
     val blockingType: AppBlockingType = AppBlockingType.Usage, // "USAGE" or "TIME"
@@ -80,6 +85,31 @@ data class AppGroupAutostartConfig(
     /** The next switch on, in wall clock millis. 0 when nothing is scheduled. */
     val nextFireAtMs: Long = 0L,
 )
+
+enum class LocationBlockMode {
+    /** Block while the phone is inside any of the places. */
+    Inside,
+    /** Block while the phone is outside all of the places. */
+    Outside,
+}
+
+/** A circle on the map: [radiusMeters] around [latitude], [longitude]. */
+data class SavedPlace(
+    val id: String = "",
+    val name: String = "",
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val radiusMeters: Int = 200,
+)
+
+data class AppGroupLocationConfig(
+    val isEnabled: Boolean = false,
+    val mode: LocationBlockMode = LocationBlockMode.Inside,
+    val places: List<SavedPlace> = emptyList(),
+) {
+    /** True when this config actually limits where the group blocks. */
+    val isInEffect: Boolean get() = isEnabled && places.isNotEmpty()
+}
 
 data class ScheduledUsageConfig(
     val schedule: AppTimeConfig = AppTimeConfig.allDay(),

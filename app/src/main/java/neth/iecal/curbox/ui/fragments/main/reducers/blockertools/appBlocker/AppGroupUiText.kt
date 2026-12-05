@@ -3,7 +3,9 @@ package neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker
 import android.content.Context
 import android.text.format.DateFormat
 import neth.iecal.curbox.R
+import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppTimeConfig
+import neth.iecal.curbox.data.models.LocationBlockMode
 import neth.iecal.curbox.data.models.TimeInterval
 import neth.iecal.curbox.utils.AppGroupScheduleConflict
 import neth.iecal.curbox.utils.isAllDaySchedule
@@ -33,6 +35,17 @@ fun Context.appGroupScheduleSummary(config: AppTimeConfig): String {
     }
 
     return getString(R.string.schedule_summary_custom)
+}
+
+fun Context.appGroupLocationSummary(config: AppGroupLocationConfig): String {
+    if (!config.isInEffect) return getString(R.string.location_summary_off)
+    val places = config.places.singleOrNull()?.name
+        ?: resources.getQuantityString(R.plurals.location_place_count, config.places.size, config.places.size)
+    return getString(
+        if (config.mode == LocationBlockMode.Inside) R.string.location_summary_inside
+        else R.string.location_summary_outside,
+        places
+    )
 }
 
 fun Context.appGroupConflictMessage(conflicts: List<AppGroupScheduleConflict>): String {

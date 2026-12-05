@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import neth.iecal.curbox.blockers.AppBlocker
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
+import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppList
 import neth.iecal.curbox.data.models.allPackages
@@ -32,6 +33,7 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     var currentUsageConfig: AppUsageConfig = AppUsageConfig(uniformLimit = 0)
     var currentTimeConfig: AppTimeConfig = AppTimeConfig.allDay()
     var warningScrnConfig: AppBlockerWarningScreenConfig = AppBlockerWarningScreenConfig()
+    var currentLocationConfig: AppGroupLocationConfig = AppGroupLocationConfig()
 
     private val dataStoreManager = DataStoreManager(application)
     private val usageStats = UsageStatsHelper(application)

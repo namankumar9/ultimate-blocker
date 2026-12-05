@@ -229,7 +229,7 @@ class AppBlockerGroupsFragment : Fragment() {
                 )
             } ?: getString(R.string.group_details_apps_only, appCount)
             // "3 Apps • All day" becomes "3 Apps + 2 activities • All day".
-            holder.tvDetails.text = if (activityCount == 0) details else details.replaceFirst(
+            val withActivities = if (activityCount == 0) details else details.replaceFirst(
                 getString(R.string.group_details_apps_only, appCount),
                 getString(
                     R.string.select_apps_activities_part,
@@ -237,6 +237,8 @@ class AppBlockerGroupsFragment : Fragment() {
                     resources.getQuantityString(R.plurals.activity_count, activityCount, activityCount)
                 )
             )
+            holder.tvDetails.text = if (!group.locationConfig.isInEffect) withActivities
+            else "$withActivities • ${requireContext().appGroupLocationSummary(group.locationConfig)}"
 
             holder.tvRemaining.visibility = View.GONE
             holder.tvRemaining.tag = group.id

@@ -22,12 +22,15 @@ import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroupConfig
+import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
 import neth.iecal.curbox.data.models.partialActivities
 import neth.iecal.curbox.services.BaseBlockingService
 import neth.iecal.curbox.ui.activity.WarningActivity
 import neth.iecal.curbox.utils.AppSuspendHelper
+import neth.iecal.curbox.utils.LocationMonitor
+import neth.iecal.curbox.utils.allowsBlockingAt
 import neth.iecal.curbox.utils.ShizukuRunner
 import neth.iecal.curbox.utils.TimerNotification
 import neth.iecal.curbox.utils.UsageStatsHelper
@@ -57,6 +60,8 @@ class AppBlocker : BaseBlocker() {
         const val INTENT_ACTION_WARNING_SCREEN_VISIBILITY =
             "neth.iecal.curbox.appblocker.warning_screen_visibility"
         const val EXTRA_WARNING_SCREEN_VISIBLE = "warning_screen_visible"
+        /** Sent after the location permission is granted so location groups start tracking. */
+        const val INTENT_ACTION_REFRESH_LOCATION = "neth.iecal.curbox.refresh.appblocker.location"
         private val ACTIVITY_RECHECK_DELAYS_MS = longArrayOf(400L, 1_000L, 2_500L)
         private const val TARGET_EVENTS_MASK = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
     }
@@ -73,7 +78,8 @@ class AppBlocker : BaseBlocker() {
         val groupId: String,
         val config: AppGroupConfig,
         val groupPackages: List<String>,
-        val warningConfig: AppBlockerWarningScreenConfig
+        val warningConfig: AppBlockerWarningScreenConfig,
+        val location: AppGroupLocationConfig
     )
 
     private val blockedAppsList = ConcurrentHashMap<String, MutableList<AppGroupEntry>>()
@@ -82,7 +88,8 @@ class AppBlocker : BaseBlocker() {
     private data class ActivityEntry(
         val groupId: String,
         val config: AppGroupConfig,
-        val warningConfig: AppBlockerWarningScreenConfig
+        val warningConfig: AppBlockerWarningScreenConfig,
+        val location: AppGroupLocationConfig
     )
 
     // "package/ActivityClass" -> groups blocking that activity
@@ -107,6 +114,12 @@ class AppBlocker : BaseBlocker() {
     private val activeRunnables = ConcurrentHashMap<String, Runnable>()
 
     private lateinit var notificationManager: TimerNotification
+
+    private var locationMonitor: LocationMonitor? = null
+    // Location configs of active groups, keyed by group id, used to spot when a move changes a block.
+    private val locationConfigs = ConcurrentHashMap<String, AppGroupLocationConfig>()
+    // Ids of location groups whose place rule currently allows blocking.
+    @Volatile private var locationAllowedGroups: Set<String> = emptySet()
 
     private val ignoredApps = mutableListOf("com.android.systemui")
 
@@ -145,7 +158,8 @@ class AppBlocker : BaseBlocker() {
         blockedAppsList[packageName]?.let { entries ->
             for (entry in entries) {
                 if (!entry.warningConfig.isOnOpenConfig ||
-                    isGroupInCooldown(entry.groupId, now)
+                    isGroupInCooldown(entry.groupId, now) ||
+                    !isLocationAllowed(entry.location)
                 ) {
                     continue
                 }
@@ -169,6 +183,7 @@ class AppBlocker : BaseBlocker() {
             for (entry in entries) {
                 if (entry.warningConfig.isOnOpenConfig) continue
                 if (isGroupInCooldown(entry.groupId, now)) continue
+                if (!isLocationAllowed(entry.location)) continue
                 val activeWindow = entry.config.schedule.activeWindow(now)
                 if (activeWindow == null) {
                     entry.config.schedule.nextChangeAfter(now)?.let { nextChange ->
@@ -240,6 +255,7 @@ class AppBlocker : BaseBlocker() {
         val now = System.currentTimeMillis()
         for (entry in entries) {
             if (isGroupInCooldown(entry.groupId, now)) continue
+            if (!isLocationAllowed(entry.location)) continue
             if (entry.config.schedule.activeWindow(now) == null) {
                 entry.config.schedule.nextChangeAfter(now)?.let { nextChange ->
                     setUpForcedRefreshChecker("activity:${entry.groupId}:$packageName/$className", nextChange)
@@ -274,6 +290,7 @@ class AppBlocker : BaseBlocker() {
             addAction(INTENT_ACTION_REFRESH_APP_BLOCKER)
             addAction(INTENT_ACTION_REFRESH_APP_BLOCKER_COOLDOWN)
             addAction(INTENT_ACTION_WARNING_SCREEN_VISIBILITY)
+            addAction(INTENT_ACTION_REFRESH_LOCATION)
         }
         ContextCompat.registerReceiver(
             service,
@@ -289,6 +306,7 @@ class AppBlocker : BaseBlocker() {
         handler.removeCallbacksAndMessages(null)
         activeRunnables.clear()
         settingsJob?.cancel()
+        locationMonitor?.stop()
     }
 
     fun setupAppBlocker(service: BaseBlockingService) {
@@ -298,6 +316,9 @@ class AppBlocker : BaseBlocker() {
         }
         prefs = service.getSharedPreferences("app_blocker_prefs", Context.MODE_PRIVATE)
         usageStats = UsageStatsHelper(service)
+        if (locationMonitor == null) {
+            locationMonitor = LocationMonitor(service) { handler.post(::onLocationChanged) }
+        }
         loadPersistedData()
 
         ignoredApps.add(getCurrentKeyboardPackageName(service)?:"com.google.android.inputmethod.latin")
@@ -310,6 +331,7 @@ class AppBlocker : BaseBlocker() {
 
                 val newBlockedAppsList = ConcurrentHashMap<String, MutableList<AppGroupEntry>>()
                 val newBlockedActivities = ConcurrentHashMap<String, MutableList<ActivityEntry>>()
+                val newLocationConfigs = HashMap<String, AppGroupLocationConfig>()
                 settings.resolvedAppGroups().upgradeLegacyAppGroupConfigs().forEach { group ->
                     if (!group.isActive) return@forEach
 
@@ -320,14 +342,18 @@ class AppBlocker : BaseBlocker() {
                             group.id,
                             config,
                             groupPackages,
-                            group.warningScreenConfig
+                            group.warningScreenConfig,
+                            group.locationConfig
                         )
+                        if (group.locationConfig.isInEffect) {
+                            newLocationConfigs[group.id] = group.locationConfig
+                        }
                         groupPackages.forEach { pkg ->
                             newBlockedAppsList.getOrPut(pkg) { mutableListOf() }.add(entry)
                         }
                         group.partialActivities(settings.appLists).forEach { activity ->
                             newBlockedActivities.getOrPut(activity.key) { mutableListOf() }
-                                .add(ActivityEntry(group.id, config, group.warningScreenConfig))
+                                .add(ActivityEntry(group.id, config, group.warningScreenConfig, group.locationConfig))
                         }
                     } catch (e: Exception) {
                         Log.e("AppBlocker", "Error loading group ${group.name}", e)
@@ -339,6 +365,10 @@ class AppBlocker : BaseBlocker() {
                 blockedAppsList.putAll(newBlockedAppsList)
                 blockedActivitiesList.clear()
                 blockedActivitiesList.putAll(newBlockedActivities)
+                locationConfigs.clear()
+                locationConfigs.putAll(newLocationConfigs)
+                locationAllowedGroups = computeLocationAllowedGroups()
+                handler.post(::updateLocationTracking)
 
                 Log.d("AppBlocker", "Loaded ${blockedAppsList.size} scheduled usage apps")
                 
@@ -489,6 +519,38 @@ class AppBlocker : BaseBlocker() {
         handler.postDelayed(runnable, delayMillis)
     }
 
+    private fun isLocationAllowed(location: AppGroupLocationConfig): Boolean {
+        val monitor = locationMonitor ?: return !location.isInEffect
+        return location.allowsBlockingAt(monitor.latitude, monitor.longitude)
+    }
+
+    private fun computeLocationAllowedGroups(): Set<String> =
+        locationConfigs.filterValues(::isLocationAllowed).keys.toSet()
+
+    /** Tracks location only while an active group depends on it. */
+    private fun updateLocationTracking() {
+        val monitor = locationMonitor ?: return
+        if (locationConfigs.isEmpty()) monitor.stop() else monitor.start()
+    }
+
+    /** Rechecks the open app only when a move switched some group's place rule on or off. */
+    private fun onLocationChanged() {
+        val allowed = computeLocationAllowedGroups()
+        if (allowed == locationAllowedGroups) return
+        locationAllowedGroups = allowed
+        try {
+            val currentPackage = service.rootInActiveWindow?.packageName?.toString() ?: return
+            lastPackage = ""
+            val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+            event.packageName = currentPackage
+            event.className = lastActivityByPackage[currentPackage]
+            doAppBlockerCheck(event)
+            event.recycle()
+        } catch (e: Exception) {
+            Log.e("AppBlocker", "Location recheck error", e)
+        }
+    }
+
     private fun showWarningScreen(
         packageName: String,
         groupId: String,
@@ -540,6 +602,7 @@ class AppBlocker : BaseBlocker() {
             when (intent.action) {
                 INTENT_ACTION_REFRESH_APP_BLOCKER -> setupAppBlocker(service)
                 INTENT_ACTION_REFRESH_APP_BLOCKER_COOLDOWN -> handlePutCooldownIntentBroadcast(intent)
+                INTENT_ACTION_REFRESH_LOCATION -> updateLocationTracking()
                 INTENT_ACTION_WARNING_SCREEN_VISIBILITY -> {
                     isWarningScreenVisible = intent.getBooleanExtra(
                         EXTRA_WARNING_SCREEN_VISIBLE,

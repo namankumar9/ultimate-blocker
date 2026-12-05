@@ -5,6 +5,9 @@ import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppBlockingType
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupAutostartConfig
+import neth.iecal.curbox.data.models.AppGroupLocationConfig
+import neth.iecal.curbox.data.models.LocationBlockMode
+import neth.iecal.curbox.data.models.SavedPlace
 import neth.iecal.curbox.data.models.AutostartMode
 import neth.iecal.curbox.data.models.AppList
 import neth.iecal.curbox.data.models.BlockedActivity
@@ -160,6 +163,7 @@ object RestrictionComparator {
                 n.isActive, n.temporarilyDisabledUntilMs)) return false
         if (!hurdlesSameOrStricter(o, n, mainDelayMinutes)) return false
         if (!autostartSameOrStricter(o.autostartConfig, n.autostartConfig)) return false
+        if (!locationSameOrStricter(o.locationConfig, n.locationConfig)) return false
         // Apps can come from the group itself or from linked lists. Dropping an app either
         // way, unlinking a list, or deleting one all shrink this set.
         val newPackages = n.allPackages(newLists)
@@ -191,6 +195,22 @@ object RestrictionComparator {
         return o.mode == AutostartMode.TimeOfDay && n.mode == AutostartMode.TimeOfDay &&
             n.timeOfDayMinutes == o.timeOfDayMinutes &&
             n.days.toHashSet().containsAll(o.days)
+    }
+
+    /**
+     * A place rule only ever narrows where a group blocks. Dropping it is stricter, adding one
+     * is weaker. With the same mode, "at a place" grows stricter by covering more ground and
+     * "away from places" by covering less. A changed mode always waits.
+     */
+    private fun locationSameOrStricter(o: AppGroupLocationConfig, n: AppGroupLocationConfig): Boolean {
+        if (!n.isInEffect) return true
+        if (!o.isInEffect || o.mode != n.mode) return false
+        fun SavedPlace.within(other: SavedPlace) = latitude == other.latitude &&
+            longitude == other.longitude && radiusMeters <= other.radiusMeters
+        return when (n.mode) {
+            LocationBlockMode.Inside -> o.places.all { old -> n.places.any { old.within(it) } }
+            LocationBlockMode.Outside -> n.places.all { new -> o.places.any { new.within(it) } }
+        }
     }
 
     fun keywordBlocker(old: KeywordBlocker, new: KeywordBlocker): Boolean {
