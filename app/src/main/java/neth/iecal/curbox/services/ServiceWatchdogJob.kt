@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.R
@@ -39,15 +40,25 @@ class ServiceWatchdogJob : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         scope.launch {
             try {
-                val config = DataStoreManager(applicationContext).settings.first().serviceProtectionConfig
+                val context = applicationContext
+                // Runs even with protection off: the user already turned this service on, and
+                // Android can leave it marked as crashed after a low memory kill.
+                if (ServiceProtectionManager.isAppBlockerEnabled(context) &&
+                    !ServiceProtectionManager.isAppBlockerRunning(context)
+                ) {
+                    // A service that is just starting is briefly not running yet.
+                    delay(STUCK_CONFIRM_MS)
+                    if (ServiceProtectionManager.restartStuckAppBlocker(context)) delay(RESTART_SETTLE_MS)
+                }
+                val config = DataStoreManager(context).settings.first().serviceProtectionConfig
                 if (config.isEnabled) {
                     if (config.selfHealWithShizuku && ServiceProtectionManager.canSelfHeal()) {
-                        ServiceProtectionManager.healNow(applicationContext)
-                    } else if (!ServiceProtectionManager.isAppBlockerEnabled(applicationContext)) {
-                        postServicesDownNotification(applicationContext)
+                        ServiceProtectionManager.healNow(context)
+                    } else if (!ServiceProtectionManager.isAppBlockerRunning(context)) {
+                        postServicesDownNotification(context)
                     } else {
                         // Service is healthy again, take the reminder down and reset the cooldown.
-                        clearServicesDownNotification(applicationContext)
+                        clearServicesDownNotification(context)
                     }
                 }
             } catch (e: Exception) {
@@ -66,6 +77,8 @@ class ServiceWatchdogJob : JobService() {
         private const val JOB_ID = 7711
         private const val CHANNEL_ID = "service_protection_channel"
         private const val NOTIFICATION_ID = 7712
+        private const val STUCK_CONFIRM_MS = 10_000L
+        private const val RESTART_SETTLE_MS = 5_000L
 
         // Stops the reminder from buzzing every watchdog run. We nudge at most once every few hours.
         private const val PREFS = "AppPreferences"

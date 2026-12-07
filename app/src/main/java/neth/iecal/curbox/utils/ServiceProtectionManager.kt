@@ -1,5 +1,7 @@
 package neth.iecal.curbox.utils
 
+import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -10,6 +12,8 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.receivers.AdminReceiver
@@ -27,9 +31,74 @@ import neth.iecal.curbox.services.AppBlockerService
 object ServiceProtectionManager {
 
     private const val TAG = "ServiceProtection"
+    private const val RESTART_GAP_MS = 1_000L
 
     fun isAppBlockerEnabled(context: Context): Boolean =
         PermissionUtils.isAccessibilityServiceEnabled(context, AppBlockerService::class.java)
+
+    /**
+     * True only while Android has the service connected. After the system kills it, Android can
+     * mark it as crashed and leave it unbound, yet it still shows as on in settings.
+     */
+    fun isAppBlockerRunning(context: Context): Boolean {
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        val wanted = ComponentName(context, AppBlockerService::class.java)
+        return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { info ->
+                val service = info.resolveInfo?.serviceInfo ?: return@any false
+                service.packageName == wanted.packageName && service.name == wanted.className
+            }
+    }
+
+    private fun canWriteSecureSettings(context: Context): Boolean =
+        BuildConfig.SUPPORTS_WRITE_SECURE_SETTINGS &&
+            context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Brings back a service that is on in settings but not running, by switching it off and on,
+     * which is the only thing that clears Android's crashed mark. Uses the app's own secure settings
+     * access when granted, otherwise Shizuku. Returns false when neither is available.
+     */
+    suspend fun restartStuckAppBlocker(context: Context): Boolean {
+        if (!isAppBlockerEnabled(context) || isAppBlockerRunning(context)) return false
+        val component = ComponentName(context, AppBlockerService::class.java).flattenToString()
+        val others = enabledAccessibilityServices(context).filter { it != component }
+        val without = others.joinToString(":")
+        val with = (others + component).joinToString(":")
+        return when {
+            canWriteSecureSettings(context) -> {
+                val resolver = context.contentResolver
+                Settings.Secure.putString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, without)
+                delay(RESTART_GAP_MS)
+                Settings.Secure.putString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, with)
+                Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                Log.i(TAG, "Restarted stuck accessibility service")
+                true
+            }
+            canSelfHeal() -> {
+                runShell(
+                    "settings put secure enabled_accessibility_services '$without'; sleep 1; " +
+                        "settings put secure enabled_accessibility_services '$with'; " +
+                        "settings put secure accessibility_enabled 1"
+                )
+                Log.i(TAG, "Restarted stuck accessibility service via Shizuku")
+                true
+            }
+            else -> false
+        }
+    }
+
+    private fun enabledAccessibilityServices(context: Context): List<String> {
+        val current = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        )
+        if (current.isNullOrEmpty()) return emptyList()
+        val splitter = TextUtils.SimpleStringSplitter(':')
+        splitter.setString(current)
+        return splitter.toList()
+    }
 
     /** Shizuku is the only thing that lets us silently turn services back on, so it gates self healing. */
     fun canSelfHeal(): Boolean =

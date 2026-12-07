@@ -157,7 +157,7 @@ class ServiceProtectionFragment : Fragment() {
         groupStatus.isVisible = isEnabled
 
         // Blocking service running
-        val serviceOn = ServiceProtectionManager.isAppBlockerEnabled(context)
+        val serviceOn = ServiceProtectionManager.isAppBlockerRunning(context)
         setRow(
             iconServices, textServices, serviceOn,
             getString(R.string.service_protection_services_on),
@@ -253,11 +253,16 @@ class ServiceProtectionFragment : Fragment() {
 
     private fun repairNow() {
         val context = requireContext()
-        if (ServiceProtectionManager.canSelfHeal()) {
-            ServiceProtectionManager.healNow(context)
-            Toast.makeText(context, R.string.service_protection_repair_started, Toast.LENGTH_SHORT).show()
-        } else {
-            if (!ServiceProtectionManager.isAppBlockerEnabled(context)) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            // On in settings but not running: Android left it stuck after killing it.
+            if (ServiceProtectionManager.restartStuckAppBlocker(context)) {
+                Toast.makeText(context, R.string.service_protection_repair_started, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            if (ServiceProtectionManager.canSelfHeal()) {
+                ServiceProtectionManager.healNow(context)
+                Toast.makeText(context, R.string.service_protection_repair_started, Toast.LENGTH_SHORT).show()
+            } else if (!ServiceProtectionManager.isAppBlockerRunning(context)) {
                 PermissionUtils.openAccessibilityServiceScreen(context, AppBlockerService::class.java)
             } else {
                 Toast.makeText(context, R.string.service_protection_services_on, Toast.LENGTH_SHORT).show()
