@@ -1,0 +1,2 @@
+FIXED:
+• Blocking could stop after your phone ran low on memory, and stay off until you turned Ultimate Blocker off and on in Accessibility settings. The app now notices this and turns itself back on.
