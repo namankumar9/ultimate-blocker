@@ -299,15 +299,11 @@ class AppBlockerGroupsFragment : Fragment() {
                                 openGroup(group.id)
                             }
                             .setPositiveButton(R.string.schedule_conflict_keep_both) { _, _ ->
-                                val currentIndex = viewModel.groups.value
-                                    .indexOfFirst { it.id == group.id }
-                                if (currentIndex != -1) {
-                                    viewModel.updateGroupActiveState(currentIndex, true)
-                                }
+                                viewModel.updateGroupActiveState(group.id, true)
                             }
                             .show()
                     } else {
-                        viewModel.updateGroupActiveState(pos, true)
+                        viewModel.updateGroupActiveState(group.id, true)
                     }
                 } else if (!isChecked && group.isActive && group.editPasswordHash.isNotEmpty()) {
                     holder.switchActive.setOnCheckedChangeListener(null)
@@ -334,7 +330,7 @@ class AppBlockerGroupsFragment : Fragment() {
                         viewModel.temporarilyDisableGroup(group.id, minutes)
                     }
                 } else {
-                    viewModel.updateGroupActiveState(pos, isChecked)
+                    viewModel.updateGroupActiveState(group.id, isChecked)
                 }
             }
 
@@ -371,10 +367,7 @@ class AppBlockerGroupsFragment : Fragment() {
     private fun turnOffWithPassword(groupId: String) {
         viewLifecycleOwner.lifecycleScope.launch {
             val live = viewModel.liveGroup(groupId)
-            val turnOffAndWait = {
-                val index = viewModel.groups.value.indexOfFirst { it.id == groupId }
-                if (index != -1) viewModel.updateGroupActiveState(index, false)
-            }
+            val turnOffAndWait = { viewModel.updateGroupActiveState(groupId, false) }
             if (live == null || live.editPasswordHash.isEmpty()) {
                 turnOffAndWait()
                 return@launch

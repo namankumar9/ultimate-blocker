@@ -185,11 +185,12 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         return emptyList()
     }
 
-    fun updateGroupActiveState(index: Int, isActive: Boolean) {
+    fun updateGroupActiveState(groupId: String, isActive: Boolean) {
         viewModelScope.launch {
             val currentSettings = dataStoreManager.settingsForEditing.first()
             val updatedGroups = currentSettings.blockedAppGroups.toMutableList()
-            if (index in updatedGroups.indices) {
+            val index = updatedGroups.indexOfFirst { it.id == groupId }
+            if (index != -1) {
                 updatedGroups[index] = updatedGroups[index].copy(
                     isActive = isActive,
                     temporarilyDisabledUntilMs = 0L
