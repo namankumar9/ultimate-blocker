@@ -1,0 +1,2 @@
+FIXED:
+• In App Pause, turning off one group could turn off a different group instead. This happened when your groups were sorted by name. Each switch now changes only its own group.
