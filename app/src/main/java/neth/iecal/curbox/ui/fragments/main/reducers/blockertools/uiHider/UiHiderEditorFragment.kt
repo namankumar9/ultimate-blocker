@@ -120,7 +120,7 @@ class UiHiderEditorFragment : Fragment() {
         // and with it the save.
         binding.btnSave.isEnabled = false
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.upsertScript(script)
+            viewModel.upsertScript(script, currentPassword.takeIf { !existingPasswordHash.isNullOrEmpty() })
             requireActivity().finish()
         }
     }
@@ -140,7 +140,7 @@ class UiHiderEditorFragment : Fragment() {
         ) { password ->
             when {
                 password == null -> Unit
-                ScriptPassword.verify(id, password, existingPasswordHash) -> deleteNow(id)
+                ScriptPassword.verify(id, password, existingPasswordHash) -> deleteNow(id, password)
                 else -> Toast.makeText(
                     requireContext(), R.string.ui_hider_wrong_password, Toast.LENGTH_SHORT
                 ).show()
@@ -148,9 +148,9 @@ class UiHiderEditorFragment : Fragment() {
         }
     }
 
-    private fun deleteNow(id: String) {
+    private fun deleteNow(id: String, password: String? = null) {
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.deleteScript(id)
+            viewModel.deleteScript(id, password)
             requireActivity().finish()
         }
     }

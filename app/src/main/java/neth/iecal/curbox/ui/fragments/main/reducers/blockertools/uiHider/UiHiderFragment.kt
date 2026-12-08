@@ -96,7 +96,7 @@ class UiHiderFragment : Fragment() {
             when {
                 password == null -> Unit // cancelled; switch stays on
                 viewModel.isAnyProtectedPasswordCorrect(password) ->
-                    viewModel.setIsActive(false)
+                    viewModel.setIsActive(false, password)
                 else -> showWrongPassword()
             }
         }
@@ -120,7 +120,7 @@ class UiHiderFragment : Fragment() {
             when {
                 password == null -> Unit // cancelled; switch stays on
                 viewModel.isScriptPasswordCorrect(script.id, password) ->
-                    viewModel.setScriptEnabled(script.id, false)
+                    viewModel.setScriptEnabled(script.id, false, password)
                 else -> showWrongPassword()
             }
         }

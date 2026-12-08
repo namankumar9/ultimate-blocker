@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import neth.iecal.curbox.R
+import neth.iecal.curbox.blockers.uihider.ScriptPassword
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.KeywordBlocker
@@ -599,6 +600,59 @@ class DataStoreManager(private val context: Context) {
 
     suspend fun updateUiHiderConfig(transform: (neth.iecal.curbox.data.models.UiHiderConfig) -> neth.iecal.curbox.data.models.UiHiderConfig) {
         updateGated(GatedSettingsField.UI_HIDER) { transform(it.uiHiderConfig.normalized()) }
+    }
+
+    /**
+     * Applies a UIHider change the user unlocked with a script password, skipping the settings
+     * change delay. [scriptId] names the script whose password was typed; null accepts the
+     * password of any enabled protected script (turning the whole feature off).
+     *
+     * [transform] runs on the live config, so other changes still waiting are not released
+     * early. A waiting UIHider change takes the same edit, so it is not lost when it lands.
+     * The password is checked against the live script. When it does not match, or "require
+     * tamper protection off" holds changes, this falls back to the normal delay.
+     */
+    suspend fun updateUiHiderConfigWithPassword(
+        scriptId: String?,
+        password: String,
+        transform: (neth.iecal.curbox.data.models.UiHiderConfig) -> neth.iecal.curbox.data.models.UiHiderConfig
+    ): Unit = withContext(Dispatchers.Default) {
+        var applied = false
+        settingsDataStore.updateData { current ->
+            applied = false
+            val delayConfig = current.settingsChangeDelayConfig2
+            if (delayConfig.requireTamperProtectionOff && current.antiUninstallConfig2.isEnabled) {
+                return@updateData current
+            }
+            val live = current.uiHiderConfig.normalized()
+            val unlocked = live.scripts.any { script ->
+                !script.passwordHash.isNullOrEmpty() &&
+                    (if (scriptId == null) script.isEnabled else script.id == scriptId) &&
+                    ScriptPassword.verify(script.id, password, script.passwordHash)
+            }
+            if (!unlocked) return@updateData current
+            applied = true
+            val newLive = transform(live)
+            val newLiveJson = gson.toJson(newLive)
+            val field = GatedSettingsField.UI_HIDER.name
+            val pendingChanges = delayConfig.pendingChanges.mapNotNull { change ->
+                if (change.field != field) return@mapNotNull change
+                val waiting = runCatching {
+                    gson.fromJson(change.newValueJson, neth.iecal.curbox.data.models.UiHiderConfig::class.java)
+                }.getOrNull() ?: return@mapNotNull change
+                val newWaitingJson = gson.toJson(transform(waiting.normalized()))
+                if (newWaitingJson == newLiveJson) null else change.copy(newValueJson = newWaitingJson)
+            }
+            current.copy(
+                uiHiderConfig = newLive,
+                settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = pendingChanges)
+            )
+        }
+        if (applied) {
+            schedulePendingChanges()
+        } else {
+            updateUiHiderConfig(transform)
+        }
     }
 
     suspend fun updateReelCounterOverlayConfig(config: neth.iecal.curbox.data.models.ReelCounterOverlayConfig) {

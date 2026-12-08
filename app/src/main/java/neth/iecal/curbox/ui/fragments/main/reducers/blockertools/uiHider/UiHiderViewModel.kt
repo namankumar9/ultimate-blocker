@@ -37,19 +37,33 @@ class UiHiderViewModel(application: Application) : AndroidViewModel(application)
         requestRefresh()
     }
 
+    /**
+     * Like [update], but a correct script [password] applies the change right away instead of
+     * waiting out the settings change delay. See [DataStoreManager.updateUiHiderConfigWithPassword].
+     */
+    private suspend fun update(scriptId: String?, password: String?, transform: (UiHiderConfig) -> UiHiderConfig) {
+        if (password == null) {
+            update(transform)
+            return
+        }
+        dataStoreManager.updateUiHiderConfigWithPassword(scriptId, password, transform)
+        requestRefresh()
+    }
+
     private fun requestRefresh() {
         getApplication<Application>().sendBroadcast(
             Intent(UiHider.INTENT_ACTION_REFRESH_UI_HIDER).setPackage(getApplication<Application>().packageName)
         )
     }
 
-    fun setIsActive(isActive: Boolean) {
-        viewModelScope.launch { update { it.copy(isActive = isActive) } }
+    /** [password] unlocks any enabled protected script; see [isAnyProtectedPasswordCorrect]. */
+    fun setIsActive(isActive: Boolean, password: String? = null) {
+        viewModelScope.launch { update(null, password) { it.copy(isActive = isActive) } }
     }
 
-    fun setScriptEnabled(id: String, enabled: Boolean) {
+    fun setScriptEnabled(id: String, enabled: Boolean, password: String? = null) {
         viewModelScope.launch {
-            update { config ->
+            update(id, password) { config ->
                 if (isPresetUiHiderScript(id)) {
                     val ids = if (enabled) (config.enabledPresetIds + id).distinct() else config.enabledPresetIds - id
                     config.copy(enabledPresetIds = ids)
@@ -61,9 +75,9 @@ class UiHiderViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Insert a new user script or replace an existing one with the same id. Presets are read only. */
-    suspend fun upsertScript(script: UiHiderScript) {
+    suspend fun upsertScript(script: UiHiderScript, password: String? = null) {
         if (isPresetUiHiderScript(script.id)) return
-        update { config ->
+        update(script.id, password) { config ->
             val scripts = if (config.scripts.any { it.id == script.id }) {
                 config.scripts.map { if (it.id == script.id) script else it }
             } else {
@@ -73,8 +87,8 @@ class UiHiderViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    suspend fun deleteScript(id: String) {
-        update { config -> config.copy(scripts = config.scripts.filterNot { it.id == id }) }
+    suspend fun deleteScript(id: String, password: String? = null) {
+        update(id, password) { config -> config.copy(scripts = config.scripts.filterNot { it.id == id }) }
     }
 
     fun newScriptId(): String = "uihider_${System.currentTimeMillis()}"
