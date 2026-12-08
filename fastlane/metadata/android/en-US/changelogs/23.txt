@@ -1,0 +1,2 @@
+FIXED:
+• In UI Hider, changes to a script with a password had to wait for your change delay, even after you typed the right password. Now the right password applies the change right away.
