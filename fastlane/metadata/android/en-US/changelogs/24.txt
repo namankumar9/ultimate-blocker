@@ -1,0 +1,32 @@
+This is the biggest update yet. It brings in the new Curbox 8 features, and keeps every Ultimate Blocker extra, like passwords on groups, warnings, and UI Hider rules.
+
+IF YOU USED ANTI UNINSTALL:
+• The lock built into Ultimate Blocker is gone. It is moving into its own free app, Commitment Lock, coming in a later release.
+• This update turns off the old lock. If you had it on, your settings change delay is off too, and any changes that were waiting have gone through. Set them up again in Tamper protection.
+
+NEW:
+• Apps and Websites: the app blocker and the website blocker are now one place.
+• Smart groups: suggestions that fit your habits, made on your phone from your last two weeks.
+• Nudges: a friendly ping when you slip into a long scroll or keep opening the same apps.
+• Screen time recaps every night, week, or month.
+• Ask a friend to unlock. They send you a 4 word phrase and choose how much time you get.
+• Focus beats, focus timelapse, focus cards, and more time for a running session.
+• Turn the screen gray or hide parts of apps only while you focus.
+• Pause blocked apps on your home screen. Needs Shizuku.
+• Pictures in mindful messages, and grayscale that keeps the apps you pick in color.
+• Bring in past screen time from Digital Wellbeing.
+• Themes, a Dot Art widget, and sharing your screen time as a picture.
+• Locked out? The Ultimate Blocker developer can send you an escape key. It works once, and only on your phone.
+
+IMPROVEMENTS:
+• A new warning card over the blocked app. Your message comes first, and your password unlock still works.
+• A waiting change now shows what it will do, and you can take it back.
+• Moving the phone's clock forward no longer ends the wait.
+• Usage history is never deleted, and backups can save all of it.
+• A new welcome tour and clearer permission screens.
+
+FIXES:
+• Web apps on your home screen and Chrome's page preview could get around blocks.
+• Focus Mode could be skipped by quickly reopening a blocked app.
+• Website usage in Firefox based browsers was wrong, and browsers counted time with the screen off.
+• Many smaller fixes for grayscale, reels, and the warning screen.
