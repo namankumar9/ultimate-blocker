@@ -441,7 +441,7 @@ class DataStoreManager(private val context: Context) {
     }
 
     // Skips the settings change delay on purpose: it only adds apps, which is stricter.
-    // A waiting group edit is patched the same way, so it keeps its timer and the new app.
+    // A waiting group or list edit is patched the same way, so it keeps its timer and the new app.
     suspend fun addNewlyInstalledApps(installedApps: Map<String, Long>, checkedAtMs: Long): Boolean =
         withContext(Dispatchers.Default) {
             var addedAny = false
@@ -457,10 +457,31 @@ class DataStoreManager(private val context: Context) {
                     autoAddCheckedUntilMs = maxOf(group.autoAddCheckedUntilMs, checkedAtMs)
                 )
             }
+            fun patchLists(lists: List<neth.iecal.curbox.data.models.AppList>) = lists.map { list ->
+                if (!list.autoAddNewApps) return@map list
+                val existing = list.packages.toHashSet()
+                val additions = installedApps
+                    .filter { (pkg, installedAt) -> installedAt > list.autoAddCheckedUntilMs && pkg !in existing }
+                    .keys.sorted()
+                if (additions.isNotEmpty()) addedAny = true
+                list.copy(
+                    packages = list.packages + additions,
+                    autoAddCheckedUntilMs = maxOf(list.autoAddCheckedUntilMs, checkedAtMs)
+                )
+            }
             settingsDataStore.updateData { current ->
                 addedAny = false
                 val delayConfig = current.settingsChangeDelayConfig2
                 val pendingChanges = delayConfig.pendingChanges.map { change ->
+                    if (change.field == GatedSettingsField.APP_LISTS.name) {
+                        val pendingLists = runCatching {
+                            gson.fromJson<List<neth.iecal.curbox.data.models.AppList>>(
+                                change.newValueJson,
+                                object : TypeToken<List<neth.iecal.curbox.data.models.AppList>>() {}.type
+                            )
+                        }.getOrNull() ?: return@map change
+                        return@map change.copy(newValueJson = gson.toJson(patchLists(pendingLists)))
+                    }
                     if (change.field != GatedSettingsField.APP_GROUPS.name) return@map change
                     if (change.itemId.isNotEmpty()) {
                         val group = AppGroupGate.parseGroup(change.newValueJson, gson) ?: return@map change
@@ -473,6 +494,7 @@ class DataStoreManager(private val context: Context) {
                 }
                 current.copy(
                     blockedAppGroups = patch(current.blockedAppGroups),
+                    appLists = patchLists(current.appLists),
                     settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = pendingChanges)
                 )
             }

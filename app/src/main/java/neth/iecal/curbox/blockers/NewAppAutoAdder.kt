@@ -20,7 +20,7 @@ import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.utils.DataStoreManager
 
 /**
- * Puts newly installed apps into app groups that have "Add apps you install later" on.
+ * Puts newly installed apps into app groups and app lists that have "Add apps you install later" on.
  *
  * Uses [LauncherApps], like the app picker, so apps installed in a work profile count too:
  * a PACKAGE_ADDED receiver only hears about its own profile. Installs that happen while the

@@ -11,6 +11,7 @@ import neth.iecal.curbox.data.models.AutostartMode
 import neth.iecal.curbox.data.models.AppList
 import neth.iecal.curbox.data.models.BlockedActivity
 import neth.iecal.curbox.data.models.allPackages
+import neth.iecal.curbox.data.models.catchesNewApps
 import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
 import neth.iecal.curbox.data.models.AutoDndGroup
@@ -232,7 +233,7 @@ object RestrictionComparator {
         // A list never changes once saved, so the same ID means the same websites.
         if (!n.websiteLists.map { it.id }.containsAll(o.websiteLists.map { it.id })) return false
         // No longer catching new installs lets future apps slip past the group.
-        if (o.autoAddNewApps && !n.autoAddNewApps) return false
+        if (o.catchesNewApps(oldLists) && !n.catchesNewApps(newLists)) return false
         if (!warningConfig(o.warningScreenConfig, n.warningScreenConfig)) return false
         val oldConfig = o.config ?: return false
         val newConfig = n.config ?: return false

@@ -66,11 +66,19 @@ class AppListsFragment : Fragment() {
         editName = null
         if (result.resultCode != AppCompatActivity.RESULT_OK || id == null || name == null) return@registerForActivityResult
         val apps = result.data?.getStringArrayListExtra("SELECTED_APPS") ?: return@registerForActivityResult
-        if (apps.isEmpty()) {
+        val autoAdd = result.data?.getBooleanExtra(SelectAppsActivity.EXTRA_AUTO_ADD_NEW_APPS, false) == true
+        if (apps.isEmpty() && !autoAdd) {
             Toast.makeText(requireContext(), R.string.please_select_at_least_one_app, Toast.LENGTH_SHORT).show()
             return@registerForActivityResult
         }
-        save(AppList(id = id, name = name, packages = apps.sorted()))
+        val old = viewModel.appLists.value.firstOrNull { it.id == id }
+        save(AppList(
+            id = id, name = name, packages = apps.sorted(), autoAddNewApps = autoAdd,
+            // Turning auto-add on only covers apps installed from now on.
+            autoAddCheckedUntilMs =
+                if (autoAdd && old?.autoAddNewApps == true) old.autoAddCheckedUntilMs
+                else System.currentTimeMillis()
+        ))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -135,6 +143,10 @@ class AppListsFragment : Fragment() {
             putStringArrayListExtra("PRE_SELECTED_APPS", ArrayList(current))
             putExtra(SelectAppsActivity.EXTRA_ALLOW_CURBOX, true)
             putExtra(SelectAppsActivity.EXTRA_OFFER_SAVE_AS_LIST, false)
+            putExtra(
+                SelectAppsActivity.EXTRA_AUTO_ADD_NEW_APPS,
+                viewModel.appLists.value.firstOrNull { it.id == id }?.autoAddNewApps == true
+            )
         })
     }
 
@@ -219,7 +231,8 @@ class AppListsFragment : Fragment() {
             val row = getItem(position)
             holder.name.text = row.list.name
             val apps = resources.getQuantityString(
-                R.plurals.app_list_app_count, row.list.packages.size, row.list.packages.size
+                if (row.list.autoAddNewApps) R.plurals.app_list_app_count_plus_new else R.plurals.app_list_app_count,
+                row.list.packages.size, row.list.packages.size
             )
             holder.details.text = if (row.usedBy == 0) apps else getString(
                 R.string.app_list_details_used,

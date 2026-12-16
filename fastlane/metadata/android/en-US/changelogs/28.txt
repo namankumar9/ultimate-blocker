@@ -1,0 +1,5 @@
+NEW:
+• App lists can add new apps automatically. Turn it on when you edit a list. Every group that uses the list blocks the new apps too.
+
+FIXED:
+• Tapping a search box no longer pushes the bottom tabs up over the screen.

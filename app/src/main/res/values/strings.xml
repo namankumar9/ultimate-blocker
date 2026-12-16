@@ -1297,6 +1297,10 @@
         <item quantity="one">%d app</item>
         <item quantity="other">%d apps</item>
     </plurals>
+    <plurals name="app_list_app_count_plus_new">
+        <item quantity="one">%d app + new installs</item>
+        <item quantity="other">%d apps + new installs</item>
+    </plurals>
     <plurals name="app_list_count">
         <item quantity="one">%d list</item>
         <item quantity="other">%d lists</item>

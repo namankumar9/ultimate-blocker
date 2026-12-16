@@ -9,7 +9,18 @@ data class AppList(
     val id: String = "",
     val name: String = "",
     val packages: List<String> = listOf(),
+    /** Apps installed after this list opted in are added to [packages] automatically. */
+    val autoAddNewApps: Boolean = false,
+    /** Like [AppGroup.autoAddCheckedUntilMs]: an auto-added app the user removes stays removed. */
+    val autoAddCheckedUntilMs: Long = 0L,
 )
+
+/** True when new installs join this group, on its own or through a linked list. */
+fun AppGroup.catchesNewApps(lists: List<AppList>): Boolean {
+    if (autoAddNewApps) return true
+    val linked = appListIds.toHashSet()
+    return lists.any { it.id in linked && it.autoAddNewApps }
+}
 
 /** Every app this group blocks: its own picks plus the apps in each linked list. */
 fun AppGroup.allPackages(lists: List<AppList>): Set<String> {

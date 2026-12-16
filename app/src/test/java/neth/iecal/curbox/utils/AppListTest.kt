@@ -102,6 +102,36 @@ class AppListTest {
             SettingsBackupCodec.decode(SettingsBackupCodec.encode(bad).inputStream())
         }
     }
+
+    @Test
+    fun turningOffAutoAddOnAListInUseWaits() {
+        val catching = current.copy(appLists = listOf(social.copy(autoAddNewApps = true)))
+        assertFalse(listsOk(listOf(social), catching))
+    }
+
+    @Test
+    fun turningOnAutoAddOnAListIsStricter() {
+        assertTrue(listsOk(listOf(social.copy(autoAddNewApps = true))))
+    }
+
+    @Test
+    fun unlinkingAnEmptyAutoAddListWaits() {
+        val empty = social.copy(packages = emptyList(), autoAddNewApps = true)
+        val linked = current.copy(appLists = listOf(empty))
+        val unlinked = group.copy(appListIds = emptyList())
+        assertFalse(RestrictionComparator.isSameOrStricter(GatedSettingsField.APP_GROUPS, linked,
+            linked.copy(blockedAppGroups = listOf(unlinked))))
+    }
+
+    @Test
+    fun autoAddMovingFromTheListToTheGroupIsNotLoosening() {
+        val catching = current.copy(appLists = listOf(social.copy(autoAddNewApps = true)))
+        val proposed = catching.copy(
+            blockedAppGroups = listOf(group.copy(autoAddNewApps = true)),
+            appLists = listOf(social)
+        )
+        assertTrue(RestrictionComparator.isSameOrStricter(GatedSettingsField.APP_LISTS, catching, proposed))
+    }
 }
 
 class AppListScheduleConflictTest {
