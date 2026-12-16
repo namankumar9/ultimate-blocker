@@ -744,6 +744,10 @@
     <string name="blocking_service_channel_name">Blocking Service</string>
     <string name="blocking_service_channel_description">Running in the background to protect you</string>
     <string name="blocking_service_notification_title">Ultimate Blocker %1$s is active</string>
+    <string name="keep_accessibility_on_title">Keep accessibility on</string>
+    <string name="keep_accessibility_on_description">If Ultimate Blocker\'s accessibility switch gets turned off, it turns right back on. To turn accessibility off on purpose, turn this off first.</string>
+    <string name="keep_accessibility_on_needs_access">Not working yet. Start Shizuku, or give Ultimate Blocker this permission once from a computer, which also keeps working after a restart:\n\nadb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="keep_accessibility_on_service_description">Turns the blocker\'s accessibility service back on when it is switched off</string>
     <string name="blocking_service_notification_text">Protecting your digital wellbeing</string>
     <string name="dialog_title_select_date_range">Select Date Range</string>
     <string name="dialog_title_select_export_range">Select Export Range</string>

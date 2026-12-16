@@ -2,8 +2,10 @@ package neth.iecal.curbox.services
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.SystemClock
@@ -13,8 +15,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
@@ -42,6 +48,42 @@ open class BaseBlockingService : AccessibilityService() {
         super.onServiceConnected()
         startForegroundService()
         protectionScope.launch { setupProtectionOnConnect() }
+        protectionScope.launch { shareNotificationWithGuard() }
+    }
+
+    /**
+     * The app shows one ongoing notification. While "Keep accessibility on" runs, the guard holds it,
+     * since it has to outlive this service. Otherwise this service holds it, as before.
+     */
+    private suspend fun shareNotificationWithGuard() {
+        try {
+            dataStoreManager.settings
+                .map { it.serviceProtectionConfig }
+                .distinctUntilChanged { old, new ->
+                    AccessibilityGuardService.shouldRun(old) == AccessibilityGuardService.shouldRun(new)
+                }
+                .collect { config ->
+                    if (AccessibilityGuardService.shouldRun(config)) {
+                        AccessibilityGuardService.sync(this, config)
+                        // Keep this notification until the guard shows its own, so it never goes missing.
+                        var waitedMs = 0L
+                        while (!AccessibilityGuardService.isRunning && waitedMs < GUARD_START_WAIT_MS) {
+                            delay(100)
+                            waitedMs += 100
+                        }
+                        if (AccessibilityGuardService.isRunning) {
+                            withContext(Dispatchers.Main) { stopForeground(STOP_FOREGROUND_REMOVE) }
+                        }
+                    } else {
+                        withContext(Dispatchers.Main) { startForegroundService() }
+                        AccessibilityGuardService.sync(this, config)
+                    }
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CrashLogger(this).logNonFatalError(e)
+        }
     }
 
     private suspend fun setupProtectionOnConnect() {
@@ -94,28 +136,7 @@ open class BaseBlockingService : AccessibilityService() {
     }
 
     private fun startForegroundService() {
-        val channelId = "blocking_service_channel"
-        val channelName = getString(R.string.blocking_service_channel_name)
-
-        val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-
-        val channel = NotificationChannel(
-            channelId,
-            channelName,
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.blocking_service_channel_description)
-        }
-        notificationManager.createNotificationChannel(channel)
-
-        val className = this::class.simpleName
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle(getString(R.string.blocking_service_notification_title, className))
-            .setContentText(getString(R.string.blocking_service_notification_text))
-            .setSmallIcon(R.drawable.icon)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setOngoing(true)
-            .build()
+        val notification = buildNotification(this)
 
         val notificationId = this.javaClass.simpleName.hashCode()
 
@@ -139,6 +160,34 @@ open class BaseBlockingService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "blocking_service_channel"
+        private const val GUARD_START_WAIT_MS = 3_000L
+
+        /** The app's ongoing "is active" notification, shared with [AccessibilityGuardService]. */
+        fun buildNotification(context: Context): Notification {
+            val notificationManager = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.blocking_service_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = context.getString(R.string.blocking_service_channel_description)
+            }
+            notificationManager.createNotificationChannel(channel)
+
+            return NotificationCompat.Builder(context, CHANNEL_ID)
+                .setContentTitle(
+                    context.getString(R.string.blocking_service_notification_title, AppBlockerService::class.simpleName)
+                )
+                .setContentText(context.getString(R.string.blocking_service_notification_text))
+                .setSmallIcon(R.drawable.icon)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setOngoing(true)
+                .build()
+        }
     }
 
 

@@ -1,0 +1,2 @@
+NEW:
+• Keep accessibility on: if Ultimate Blocker's accessibility switch gets turned off, it turns right back on. Find it in Service protection. It needs Shizuku, or a permission you give once from a computer.

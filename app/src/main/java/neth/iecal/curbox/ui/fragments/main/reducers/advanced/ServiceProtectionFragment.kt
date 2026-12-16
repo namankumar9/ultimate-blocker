@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.R
 import neth.iecal.curbox.hardcoded.OemAutostartIntents
+import neth.iecal.curbox.services.AccessibilityGuardService
 import neth.iecal.curbox.services.ServiceWatchdogJob
 import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.utils.DataStoreManager
@@ -58,6 +59,10 @@ class ServiceProtectionFragment : Fragment() {
     private lateinit var btnDeviceOwner: MaterialButton
     private lateinit var btnRemoveDeviceAdmin: MaterialButton
 
+    private lateinit var cardKeepOn: View
+    private lateinit var switchKeepOn: com.google.android.material.materialswitch.MaterialSwitch
+    private lateinit var textKeepOnStatus: TextView
+    private var keepOn = false
     private var isEnabled = false
 
     private val ticker = Handler(Looper.getMainLooper())
@@ -88,6 +93,9 @@ class ServiceProtectionFragment : Fragment() {
         iconShizuku = view.findViewById(R.id.icon_shizuku)
         textShizuku = view.findViewById(R.id.text_shizuku_status)
         btnSetupShizuku = view.findViewById(R.id.btn_setup_shizuku)
+        cardKeepOn = view.findViewById(R.id.card_keep_on)
+        switchKeepOn = view.findViewById(R.id.switch_keep_on)
+        textKeepOnStatus = view.findViewById(R.id.text_keep_on_status)
         deviceOwnerHeader = view.findViewById(R.id.text_device_owner_header)
         btnDeviceOwner = view.findViewById(R.id.btn_device_owner)
         btnRemoveDeviceAdmin = view.findViewById(R.id.btn_remove_device_admin)
@@ -106,6 +114,7 @@ class ServiceProtectionFragment : Fragment() {
         switchProtection.setOnClickListener { onMasterToggled(switchProtection.isChecked) }
         btnFixBattery.setOnClickListener { openBatterySettings() }
         btnSetupShizuku.setOnClickListener { setupShizuku() }
+        switchKeepOn.setOnClickListener { onKeepOnToggled(switchKeepOn.isChecked) }
         view.findViewById<MaterialButton>(R.id.btn_open_autostart).setOnClickListener { openAutostart() }
         view.findViewById<MaterialButton>(R.id.btn_repair_now).setOnClickListener { repairNow() }
         btnDeviceOwner.setOnClickListener { confirmDeviceOwner() }
@@ -115,7 +124,10 @@ class ServiceProtectionFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 dataStore.settings.collect { settings ->
                     isEnabled = settings.serviceProtectionConfig.isEnabled
+                    keepOn = settings.serviceProtectionConfig.keepAccessibilityOn
                     switchProtection.isChecked = isEnabled
+                    switchKeepOn.isChecked = keepOn
+                    AccessibilityGuardService.sync(requireContext(), settings.serviceProtectionConfig)
                     render()
                 }
             }
@@ -146,6 +158,13 @@ class ServiceProtectionFragment : Fragment() {
             }
         }
         render()
+    }
+
+    // Turning it off never waits for the change delay, by the user's choice.
+    private fun onKeepOnToggled(turnOn: Boolean) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            dataStore.updateServiceProtectionConfig { it.copy(keepAccessibilityOn = turnOn) }
+        }
     }
 
     private fun render() {
@@ -184,6 +203,10 @@ class ServiceProtectionFragment : Fragment() {
             getString(R.string.service_protection_shizuku_off)
         )
         btnSetupShizuku.isVisible = !selfHealOk
+
+        cardKeepOn.isVisible = BuildConfig.SUPPORTS_SHIZUKU_SELF_HEAL
+        textKeepOnStatus.isVisible = keepOn && !selfHealOk
+        textKeepOnStatus.text = getString(R.string.keep_accessibility_on_needs_access, context.packageName)
 
         // Device owner needs Shizuku and the device admin receiver, which the
         // Play Store flavor strips along with anti uninstall. A phone has only one

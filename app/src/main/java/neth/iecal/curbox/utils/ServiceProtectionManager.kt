@@ -22,7 +22,8 @@ import neth.iecal.curbox.services.AppBlockerService
 /**
  * The brain behind the Service Protection screen and the watchdog. It checks how well protected the
  * service is and repairs the things an OEM battery manager tends to break: it turns the
- * accessibility service back on through Shizuku or the Commitment Lock app, and with Shizuku
+ * accessibility service back on through its own secure settings access (granted once from a
+ * computer), Shizuku or the Commitment Lock app, and with Shizuku
  * also keeps the app out of doze and background limits. The Play Store build does neither through
  * Shizuku, see `BuildConfig.SUPPORTS_SHIZUKU_SELF_HEAL`.
  *
@@ -101,8 +102,16 @@ object ServiceProtectionManager {
         return splitter.toList()
     }
 
-    /** Shizuku or the Commitment Lock app can silently turn the service back on, so either allows self healing. */
-    fun canSelfHeal(context: Context): Boolean = canHealThroughShizuku() || AntiUninstallBridge.canWriteSettings(context)
+    /**
+     * The app's own secure settings access, Shizuku or the Commitment Lock app can silently turn the
+     * service back on, so any of them allows self healing.
+     */
+    fun canSelfHeal(context: Context): Boolean =
+        canHealThroughPermission(context) || canHealThroughShizuku() || AntiUninstallBridge.canWriteSettings(context)
+
+    /** Unlike Shizuku, a permission granted once from a computer still works after a restart. */
+    fun canHealThroughPermission(context: Context): Boolean =
+        BuildConfig.SUPPORTS_SHIZUKU_SELF_HEAL && canWriteSecureSettings(context)
 
     fun hasShizuku(): Boolean =
         PermissionUtils.isShizukuAvailable() && PermissionUtils.hasShizukuPermission()
@@ -159,7 +168,16 @@ object ServiceProtectionManager {
     }
 
     /** Adds the Curbox accessibility service back into the secure settings list. */
-    private fun reEnableAccessibilityServices(context: Context) {
+    fun reEnableAccessibilityServices(context: Context) {
+        if (canHealThroughPermission(context)) {
+            val resolver = context.contentResolver
+            Settings.Secure.putString(
+                resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, servicesWithAppBlocker(context)
+            )
+            Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            Log.i(TAG, "Re enabled accessibility service through secure settings")
+            return
+        }
         if (!AntiUninstallBridge.canWriteSettings(context)) {
             if (canHealThroughShizuku()) reEnableThroughShizuku(context)
             return
@@ -175,11 +193,8 @@ object ServiceProtectionManager {
         }.start()
     }
 
-    private fun reEnableThroughShizuku(context: Context) {
-        val wanted = listOf(
-            ComponentName(context, AppBlockerService::class.java).flattenToString()
-        )
-
+    /** The enabled accessibility services as they are now, with Curbox's blocker added. */
+    private fun servicesWithAppBlocker(context: Context): String {
         val current = Settings.Secure.getString(
             context.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
@@ -191,9 +206,12 @@ object ServiceProtectionManager {
             splitter.setString(current)
             while (splitter.hasNext()) existing.add(splitter.next())
         }
-        existing.addAll(wanted)
+        existing.add(ComponentName(context, AppBlockerService::class.java).flattenToString())
+        return existing.joinToString(":")
+    }
 
-        val merged = existing.joinToString(":")
+    private fun reEnableThroughShizuku(context: Context) {
+        val merged = servicesWithAppBlocker(context)
         runShell(
             "settings put secure enabled_accessibility_services '$merged'; " +
                 "settings put secure accessibility_enabled 1"

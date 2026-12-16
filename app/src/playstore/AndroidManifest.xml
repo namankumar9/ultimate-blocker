@@ -28,6 +28,11 @@
             android:name=".receivers.AdminReceiver"
             tools:node="remove" />
 
+        <!-- Play does not allow undoing the user turning accessibility off. -->
+        <service
+            android:name=".services.AccessibilityGuardService"
+            tools:node="remove" />
+
         <!-- The UI hider's node inspection service is dropped as well. -->
         <service
             android:name=".services.NodePickerService"

@@ -160,6 +160,18 @@
             </intent-filter>
         </service>
 
+        <!-- "Keep accessibility on": turns the blocker back on the moment it is switched off.
+             Runs beside the blocker, so it is still there once the blocker is off. -->
+        <service
+            android:name=".services.AccessibilityGuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":app_blocker_service">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="@string/keep_accessibility_on_service_description" />
+        </service>
+
         <service
             android:name=".services.NodePickerService"
             android:exported="false"

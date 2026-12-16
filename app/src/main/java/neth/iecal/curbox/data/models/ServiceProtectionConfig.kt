@@ -15,6 +15,12 @@ data class ServiceProtectionConfig(
      */
     val selfHealWithShizuku: Boolean = true,
 
+    /**
+     * Keeps a small service running that turns the accessibility service back on the moment it is
+     * switched off, instead of waiting for the watchdog. See `services/AccessibilityGuardService`.
+     */
+    val keepAccessibilityOn: Boolean = false,
+
     /** Last real time millis the service reported it was alive. */
     val appBlockerLastAliveMs: Long = 0L
 )
