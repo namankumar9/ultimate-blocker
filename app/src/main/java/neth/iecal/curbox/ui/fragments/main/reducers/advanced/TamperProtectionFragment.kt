@@ -120,6 +120,9 @@ class TamperProtectionFragment : Fragment() {
         }
         binding.btnHelp.setOnClickListener { showHelp(it) }
         binding.switchAntiUninstall.setOnClickListener { onAntiUninstallClicked() }
+        // Without the Commitment Lock app there is no lock to show, or to wait for.
+        binding.cardAntiUninstall.isVisible = BuildConfig.SUPPORTS_COMMITMENT_LOCK
+        binding.chipUnlock.isVisible = BuildConfig.SUPPORTS_COMMITMENT_LOCK
         binding.chipsLoosen.children.forEach { chip -> chip.setOnClickListener { preview(chip.id) } }
         binding.btnCancelChoice.setOnClickListener { preview(View.NO_ID) }
         binding.btnSaveChoice.setOnClickListener { saveChoice() }
@@ -427,7 +430,10 @@ class TamperProtectionFragment : Fragment() {
         // The tamper protection page covers getting Commitment Lock, so Play Store builds keep the delay page.
         ViewUtils.showHelpPopup(
             anchor,
-            getString(R.string.tamper_help_popup),
+            getString(
+                if (BuildConfig.SUPPORTS_COMMITMENT_LOCK) R.string.tamper_help_popup
+                else R.string.tamper_help_popup_no_lock
+            ),
             if (BuildConfig.SUPPORTS_ANTI_UNINSTALL) "https://curbox.app/docs/reducers/tamper-protection/"
             else "https://curbox.app/docs/reducers/settings-change-delay/"
         )

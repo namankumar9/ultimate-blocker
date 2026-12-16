@@ -7,6 +7,7 @@ This file applies to the whole repository and is the single source of agent inst
 ## Start here
 
 - Modules: `:app`, `:apitester`, a sample client for the Curbox API, and `:antiuninstall`, the separate Commitment Lock app (formerly Commitment Lock). It is the device owner that keeps Curbox installed, and lends Curbox its rights through `utils/AntiUninstallBridge.kt`.
+- Ultimate Blocker does not ship Commitment Lock. `:antiuninstall` is left out of `settings.gradle.kts`, and `SUPPORTS_COMMITMENT_LOCK` is false in every flavor, so `AntiUninstallBridge` reports no lock and the Tamper protection screen hides the lock switch and "After I unlock". Keep the module's code so upstream merges stay simple, and keep new lock features behind that flag.
 - Kotlin, classic Views, Fragments, and ViewBinding. JVM target 1.8, min SDK 26.
 - Do not add Jetpack Compose or the Navigation component.
 - Paths below are relative to `app/src/main/java/neth/iecal/curbox` unless they start with a top level folder.

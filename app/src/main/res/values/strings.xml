@@ -991,6 +991,7 @@
     <string name="tamper_card_subtitle">Make it harder to undo your rules</string>
     <string name="tamper_subtitle">Make it harder to undo your rules in a weak moment.</string>
     <string name="tamper_help_popup">The commitment lock stops Ultimate Blocker from being removed or switched off. The wait gives you time to think before a looser rule starts. You can use one or both.</string>
+    <string name="tamper_help_popup_no_lock">The wait gives you time to think before a looser rule starts. Stricter rules start right away.</string>
 
     <!-- Tamper protection: the commitment lock -->
     <string name="tamper_anti_uninstall_title">Commitment lock</string>
@@ -1057,7 +1058,7 @@
     <string name="tamper_unsaved_leave">Leave without saving</string>
     <string name="escape_key_button">Locked out? Use an escape key</string>
     <string name="escape_key_title">Escape key</string>
-    <string name="escape_key_intro">If you are stuck, the Ultimate Blocker developer can send you an escape key. It turns off every wait and unlocks the commitment lock, all at once. It works only on this phone, only once.\n\nSend them this code:</string>
+    <string name="escape_key_intro">If you are stuck, the Ultimate Blocker developer can send you an escape key. It turns off every wait, all at once. It works only on this phone, only once.\n\nSend them this code:</string>
     <string name="escape_key_send">Send code</string>
     <string name="escape_key_copy">Copy</string>
     <string name="escape_key_copied">Code copied</string>
@@ -1069,7 +1070,7 @@
     <string name="escape_key_expired">This key ran out. Ask for a new one.</string>
     <string name="escape_key_failed">Something went wrong. Try again.</string>
     <string name="escape_key_done_title">Locks are off</string>
-    <string name="escape_key_done">Every wait is off and the commitment lock is unlocked. Your blocks still work, but you can change them right away.</string>
+    <string name="escape_key_done">Every wait is off. Your blocks still work, but you can change them right away.</string>
     <string name="escape_key_done_still_locked">Every wait is off, but the commitment lock is still locked. Update its app, then ask for a new key.</string>
     <string name="change_delay_10m">10 minutes</string>
     <string name="change_delay_1h">1 hour</string>
@@ -1700,11 +1701,11 @@
     <string name="never_show_again">Never show again</string>
     <string name="usage_tracking_disabled_warning">Time limits stop working for apps or websites while their tracking is off.</string>
     <string name="launcher_suspension_title">Launcher suspension mode</string>
-    <string name="launcher_suspension_description">Blocked apps turn gray on your home screen, and your phone will not open them, even when Ultimate Blocker is closed. This works for focus mode and the app blocker. It needs Shizuku or the Commitment Lock app.</string>
+    <string name="launcher_suspension_description">Blocked apps turn gray on your home screen, and your phone will not open them, even when Ultimate Blocker is closed. This works for focus mode and the app blocker. It needs Shizuku.</string>
     <string name="launcher_suspension_checkbox">Pause blocked apps</string>
     <string name="launcher_suspension_warning">Paused apps unpause on their own when you uninstall Ultimate Blocker or restart your phone, even if Shizuku has stopped.</string>
     <string name="launcher_suspension_warning_device_owner">The Commitment Lock app keeps apps paused, even after you restart your phone. They unpause when you uninstall Ultimate Blocker.</string>
-    <string name="launcher_suspension_needs_shizuku">Start Shizuku or set up the Commitment Lock app first, then try again.</string>
+    <string name="launcher_suspension_needs_shizuku">Start Shizuku first, then try again.</string>
     <string name="launcher_suspension_dialog_message">Ultimate Blocker is blocking %1$s right now.</string>
 
     <!-- Units -->

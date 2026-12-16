@@ -1,0 +1,3 @@
+CHANGED:
+• Commitment Lock is no longer part of Ultimate Blocker. Tamper protection now has only the change delay and the escape key.
+• Pausing blocked apps on your home screen needs Shizuku.

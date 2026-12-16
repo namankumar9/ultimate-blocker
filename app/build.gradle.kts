@@ -78,8 +78,8 @@ android {
         applicationId = "app.ultimateblocker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "7.18"
+        versionCode = 26
+        versionName = "7.19"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "app_name", "Ultimate Blocker")
         // Changelogs are named by this code in every flavor, even where the flavor's own code differs.
@@ -88,6 +88,8 @@ android {
         // Every flavor ships every feature unless it opts out below.
         buildConfigField("Boolean", "SUPPORTS_UI_HIDER", "true")
         buildConfigField("Boolean", "SUPPORTS_ANTI_UNINSTALL", "true")
+        // Ultimate Blocker does not ship the Commitment Lock app, so nothing talks to it.
+        buildConfigField("Boolean", "SUPPORTS_COMMITMENT_LOCK", "false")
         // Holds WRITE_SECURE_SETTINGS (granted once via Shizuku) so grayscale can
         // flip secure settings directly instead of shelling out per toggle.
         buildConfigField("Boolean", "SUPPORTS_WRITE_SECURE_SETTINGS", "true")

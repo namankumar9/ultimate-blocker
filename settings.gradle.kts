@@ -28,4 +28,5 @@ dependencyResolutionManagement {
 rootProject.name = "Curbox"
 include(":app")
 include(":apitester")
-include(":antiuninstall")
+// Ultimate Blocker does not ship the Commitment Lock app. Its code stays so upstream merges stay simple.
+// include(":antiuninstall")

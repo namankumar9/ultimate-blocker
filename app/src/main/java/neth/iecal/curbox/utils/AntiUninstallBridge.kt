@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import neth.iecal.curbox.BuildConfig
 import java.util.concurrent.Executors
 
 /**
@@ -27,6 +28,9 @@ import java.util.concurrent.Executors
  * changes waiting for "After I unlock" start right away.
  *
  * It also takes escape keys, see [EscapeKey]. It checks each key itself before it unlocks.
+ *
+ * Off unless `BuildConfig.SUPPORTS_COMMITMENT_LOCK`: then every check says the app is not there,
+ * so Curbox behaves as if it was never installed.
  */
 object AntiUninstallBridge {
     private const val TAG = "AntiUninstallBridge"
@@ -47,10 +51,12 @@ object AntiUninstallBridge {
     // One thread, so a quick on then off never lands in the wrong order.
     private val executor = Executors.newSingleThreadExecutor()
 
+    private val enabled = BuildConfig.SUPPORTS_COMMITMENT_LOCK
+
     private fun dpm(context: Context) = context.getSystemService(DevicePolicyManager::class.java)
 
     /** True when the anti uninstall app has let Curbox pause apps. */
-    fun canPauseApps(context: Context): Boolean = try {
+    fun canPauseApps(context: Context): Boolean = enabled && try {
         DevicePolicyManager.DELEGATION_PACKAGE_ACCESS in
             dpm(context).getDelegatedScopes(null, context.packageName)
     } catch (e: Exception) {
@@ -59,12 +65,12 @@ object AntiUninstallBridge {
 
     /** Pauses or unpauses apps. Returns the ones Android refused. Needs [canPauseApps]. */
     fun setPaused(context: Context, packages: Collection<String>, paused: Boolean): List<String> {
-        if (packages.isEmpty()) return emptyList()
+        if (!enabled || packages.isEmpty()) return emptyList()
         return dpm(context).setPackagesSuspended(null, packages.toTypedArray(), paused).toList()
     }
 
     /** Opens the app, or null when it is not installed. */
-    fun launchIntent(context: Context): Intent? = context.packageManager.getLaunchIntentForPackage(PACKAGE)
+    fun launchIntent(context: Context): Intent? = if (!enabled) null else context.packageManager.getLaunchIntentForPackage(PACKAGE)
 
     /**
      * True while the app is locked, since that is when it stops Curbox from being uninstalled.
@@ -77,7 +83,7 @@ object AntiUninstallBridge {
         false
     }
 
-    fun isDeviceOwner(context: Context): Boolean = try {
+    fun isDeviceOwner(context: Context): Boolean = enabled && try {
         dpm(context).isDeviceOwnerApp(PACKAGE)
     } catch (e: Exception) {
         false
@@ -94,6 +100,7 @@ object AntiUninstallBridge {
 
     /** Turns system grayscale on or off in the background. */
     fun setGrayscale(context: Context, on: Boolean) {
+        if (!enabled) return
         val app = context.applicationContext
         executor.execute {
             if (!call(app, METHOD_GRAYSCALE, Bundle().apply { putBoolean(EXTRA_ON, on) })) {
@@ -106,7 +113,7 @@ object AntiUninstallBridge {
     fun turnOnAccessibility(context: Context): Boolean = call(context, METHOD_ACCESSIBILITY, null)
 
     /** Blocking. The app's escape request code, or null when it is not set up or too old to take keys. */
-    fun escapeRequest(context: Context): String? = try {
+    fun escapeRequest(context: Context): String? = if (!enabled) null else try {
         context.contentResolver.call(BRIDGE_URI, METHOD_ESCAPE_REQUEST, null, null)
             ?.takeIf { it.getBoolean(RESULT_OK) }
             ?.getString(EXTRA_REQUEST)
@@ -118,7 +125,7 @@ object AntiUninstallBridge {
     fun useEscapeKey(context: Context, key: String): Boolean =
         call(context, METHOD_ESCAPE, Bundle().apply { putString(EXTRA_KEY, key) })
 
-    private fun call(context: Context, method: String, extras: Bundle?): Boolean = try {
+    private fun call(context: Context, method: String, extras: Bundle?): Boolean = enabled && try {
         context.contentResolver.call(BRIDGE_URI, method, null, extras)?.getBoolean(RESULT_OK) == true
     } catch (e: Exception) {
         Log.w(TAG, "Anti uninstall app call $method failed", e)

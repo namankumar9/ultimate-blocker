@@ -363,7 +363,8 @@ class FragmentActivity : AppCompatActivity() {
         val dataStoreManager = DataStoreManager(this)
         if (!dataStoreManager.settings.first().askToSetUpLockAgain) return false
         dataStoreManager.updateAskToSetUpLockAgain(false)
-        if (isFinishing) return false
+        // The prompt points to the Commitment Lock app, which this build has no way to reach.
+        if (isFinishing || !neth.iecal.curbox.BuildConfig.SUPPORTS_COMMITMENT_LOCK) return false
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.old_lock_removed_title)
             .setMessage(R.string.old_lock_removed_message)
