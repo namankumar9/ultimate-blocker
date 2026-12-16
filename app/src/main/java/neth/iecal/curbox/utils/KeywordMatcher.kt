@@ -1,11 +1,36 @@
 package neth.iecal.curbox.utils
 
+import java.net.URLDecoder
 import java.util.Locale
 
 /**
+ * Keywords ready to match against URLs. Websites and paths sit in sorted arrays, so a list of
+ * hundreds of thousands of websites costs a few lookups per URL instead of a full scan.
+ */
+class CompiledKeywords internal constructor(
+    internal val regexes: List<Regex>,
+    /** Websites and words matched from the start of the URL, like "youtube.com/shorts". */
+    internal val prefixes: Array<String>,
+    /** Paths matched from the start of the URL's path, like "/shorts". */
+    internal val paths: Array<String>,
+    /** Plain words with no '.' or '/', like "youtube". They are also in [prefixes]. */
+    internal val words: List<String>,
+    /** Imported website lists. Each is compiled once and shared, see [WebsiteLists]. */
+    internal val lists: List<CompiledKeywords> = emptyList()
+) {
+    val isEmpty: Boolean
+        get() = regexes.isEmpty() && prefixes.isEmpty() && paths.isEmpty() && lists.all { it.isEmpty }
+
+    fun withLists(lists: List<CompiledKeywords>): CompiledKeywords =
+        CompiledKeywords(regexes, prefixes, paths, words, lists)
+
+    companion object {
+        val EMPTY = CompiledKeywords(emptyList(), emptyArray(), emptyArray(), emptyList())
+    }
+}
+
+/**
  * Pure URL/keyword matching logic shared by the keyword blocker and the UI.
- *
- * A compiled pattern set is a pair of (regexes, lowercase literal keywords).
  */
 object KeywordMatcher {
 
@@ -17,9 +42,11 @@ object KeywordMatcher {
      *   *  / ?     – glob wildcard (* = any chars, ? = one char)
      *   otherwise  – URL-aware literal (domain, path, or plain word)
      */
-    fun compileKeywords(keywords: Collection<String>): Pair<List<Regex>, List<String>> {
+    fun compileKeywords(keywords: Iterable<String>): CompiledKeywords {
         val regexes = mutableListOf<Regex>()
-        val literals = mutableListOf<String>()
+        val prefixes = mutableListOf<String>()
+        val paths = mutableListOf<String>()
+        val words = mutableListOf<String>()
         for (input in keywords) {
             val keyword = input.trim()
             if (keyword.isEmpty()) continue
@@ -30,10 +57,23 @@ object KeywordMatcher {
                         ?.let { regexes.add(it) }
                 keyword.contains('*') || keyword.contains('?') ->
                     regexes.add(wildcardToRegex(normalize(keyword)))
-                else -> literals.add(normalize(keyword))
+                else -> {
+                    val literal = normalize(keyword)
+                    if (literal.startsWith("/")) {
+                        paths.add(literal)
+                    } else {
+                        prefixes.add(literal)
+                        if (!literal.contains('.') && !literal.contains('/')) words.add(literal)
+                    }
+                }
             }
         }
-        return regexes to literals
+        return CompiledKeywords(
+            regexes = regexes,
+            prefixes = prefixes.toTypedArray().apply { sort() },
+            paths = paths.toTypedArray().apply { sort() },
+            words = words
+        )
     }
 
     private fun wildcardToRegex(pattern: String): Regex {
@@ -69,42 +109,60 @@ object KeywordMatcher {
         .trimEnd('/')
 
     /**
-     * URL-aware literal match. [keyword] must already be lowercase.
-     * [urlIdentifier] is a domain+path string like "youtube.com/shorts".
-     *
-     * Handles:
+     * True when [sorted] holds [text], or the part of [text] before a '/', '?' or '#'.
+     * So "youtube.com" matches "youtube.com/shorts", but "youtube.co" does not.
+     */
+    private fun hasPrefixOf(sorted: Array<String>, text: String): Boolean {
+        if (sorted.isEmpty()) return false
+        for (end in 0..text.length) {
+            if (end < text.length && text[end] != '/' && text[end] != '?' && text[end] != '#') continue
+            if (sorted.binarySearch(text.substring(0, end)) >= 0) return true
+        }
+        return false
+    }
+
+    // The URL identifier keeps the raw query, so "q=youtube+shorts" must be decoded
+    // before it can match the keyword "youtube shorts".
+    private fun decode(url: String): String =
+        runCatching { URLDecoder.decode(url, "UTF-8") }.getOrDefault(url)
+
+    /**
+     * [urlIdentifier] is a domain+path string like "youtube.com/shorts". Literals match like this:
      *   - Exact domain match:   "youtube.com"  → "youtube.com"
      *   - Domain prefix:        "youtube.com"  → "youtube.com/shorts"
      *   - www normalisation:    "www.x.com"    → "x.com/..." and vice-versa
      *   - Path segment:         "/shorts"      → "youtube.com/shorts"
-     *   - Domain word:          "youtube"      → "youtube.com", "m.youtube.com"
+     *   - Plain word anywhere:  "youtube"      → "xyzyoutube.com", "google.com/search?q=youtube"
+     *   - Domain word only:     "youtube"      → "youtube.com", "m.youtube.com"
+     *     (when [plainWordsMatchAnywhere] is false, so an allow list stays strict)
+     *
+     * Pass false for [plainWordsMatchAnywhere] when a match allows a website, so "wiki" cannot
+     * allow "youtube.com/?q=wiki".
      */
-    private fun matchesLiteral(keyword: String, urlIdentifier: String): Boolean {
-        val url = normalize(urlIdentifier)
+    fun matchesPatterns(
+        patterns: CompiledKeywords,
+        urlIdentifier: String,
+        plainWordsMatchAnywhere: Boolean = true
+    ): Boolean = matchesNormalized(patterns, normalize(urlIdentifier), plainWordsMatchAnywhere)
 
-        if (keyword.startsWith("/")) {
-            val pathStart = url.indexOf('/')
-            if (pathStart < 0) return false
-            val path = url.substring(pathStart)
-            return path == keyword || path.startsWith("$keyword/") ||
-                path.startsWith("$keyword?") || path.startsWith("$keyword#")
+    private fun matchesNormalized(
+        patterns: CompiledKeywords,
+        url: String,
+        plainWordsMatchAnywhere: Boolean
+    ): Boolean {
+        if (patterns.lists.any { matchesNormalized(it, url, plainWordsMatchAnywhere) }) return true
+        if (patterns.regexes.any { it.containsMatchIn(url) }) return true
+        if (hasPrefixOf(patterns.prefixes, url)) return true
+
+        val pathStart = url.indexOf('/')
+        if (pathStart >= 0 && hasPrefixOf(patterns.paths, url.substring(pathStart))) return true
+
+        if (patterns.words.isEmpty()) return false
+        if (plainWordsMatchAnywhere) {
+            val decoded = decode(url)
+            return patterns.words.any { decoded.contains(it) }
         }
-
-        if (url == keyword || url.startsWith("$keyword/") ||
-            url.startsWith("$keyword?") || url.startsWith("$keyword#")) return true
-
-        if (!keyword.contains('.') && !keyword.contains('/')) {
-            val domain = url.substringBefore('/').substringBefore('?').substringBefore('#')
-            if (domain.split('.').any { it == keyword }) return true
-        }
-
-        return false
-    }
-
-    fun matchesPatterns(patterns: Pair<List<Regex>, List<String>>, urlIdentifier: String): Boolean {
-        val normalizedUrl = normalize(urlIdentifier)
-        val (regexes, literals) = patterns
-        return regexes.any { it.containsMatchIn(normalizedUrl) } ||
-               literals.any { matchesLiteral(it, normalizedUrl) }
+        val domainLabels = url.substringBefore('/').substringBefore('?').substringBefore('#').split('.')
+        return patterns.words.any { it in domainLabels }
     }
 }

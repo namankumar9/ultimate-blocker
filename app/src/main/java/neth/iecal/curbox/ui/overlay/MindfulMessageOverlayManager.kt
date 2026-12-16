@@ -2,26 +2,29 @@ package neth.iecal.curbox.ui.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewTreeObserver
 import android.view.WindowManager
-import android.widget.TextView
 import kotlinx.coroutines.*
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
 import neth.iecal.curbox.anti_stimulants.MindfulMessageVariableValues
 import neth.iecal.curbox.anti_stimulants.MindfulMessageVariables
+import neth.iecal.curbox.blockers.ReelsLeft
 import neth.iecal.curbox.data.db.AppDatabase
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.MindfulMessageConfig
+import neth.iecal.curbox.utils.MindfulPictures
 import neth.iecal.curbox.utils.TimeTools
 import neth.iecal.curbox.utils.UsageStatsHelper
 
-class MindfulMessageOverlayManager(private val context: Context) {
+class MindfulMessageOverlayManager(
+    private val context: Context,
+    private val remainingUsageMillis: (String) -> Long?,
+    private val reelsLeft: (String) -> ReelsLeft?
+) {
 
     private var overlayView: View? = null
     var isOverlayVisible = false
@@ -32,7 +35,6 @@ class MindfulMessageOverlayManager(private val context: Context) {
     private var updateJob: Job? = null
 
     private var sessionStartTime = 0L
-    private var textView: TextView? = null
 
     private val usageHelper = UsageStatsHelper(context)
     private val database = AppDatabase.getInstance(context.applicationContext)
@@ -52,28 +54,7 @@ class MindfulMessageOverlayManager(private val context: Context) {
     private fun setupView(config: MindfulMessageConfig) {
         sessionStartTime = System.currentTimeMillis()
         overlayView = LayoutInflater.from(context).inflate(R.layout.mindfulmsg_overlay, null)
-        textView = overlayView?.findViewById<TextView>(R.id.mindful_txt)
-
-        val r = (config.bgColor shr 16) and 0xFF
-        val g = (config.bgColor shr 8) and 0xFF
-        val b = config.bgColor and 0xFF
-        val alpha = (config.bgOpacity * 255 / 100)
-
-        textView?.apply {
-            textSize = config.textSize
-            setTextColor(Color.argb(
-                config.textOpacity * 255 / 100,
-                (config.textColor shr 16) and 0xFF,
-                (config.textColor shr 8) and 0xFF,
-                config.textColor and 0xFF
-            ))
-            setBackgroundColor(Color.argb(alpha, r, g, b))
-            setPadding(32, 32, 32, 32)
-        }
-
-        val dm = context.resources.displayMetrics
-        val screenWidth = dm.widthPixels
-        val screenHeight = dm.heightPixels
+        overlayView?.let { MindfulMessageLook.style(it, config) }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -85,30 +66,45 @@ class MindfulMessageOverlayManager(private val context: Context) {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = (screenWidth * config.positionX).toInt()
-            y = (screenHeight * config.positionY).toInt()
         }
+        positionOverlay(params, config, 0, 0)
         layoutParams = params
 
         windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         windowManager?.addView(overlayView, params)
         isOverlayVisible = true
 
-        overlayView?.viewTreeObserver?.addOnGlobalLayoutListener(object :
-            ViewTreeObserver.OnGlobalLayoutListener {
-            override fun onGlobalLayout() {
-                overlayView?.viewTreeObserver?.removeOnGlobalLayoutListener(this)
-                val vw = overlayView?.width ?: 0
-                val vh = overlayView?.height ?: 0
-                params.x = ((screenWidth * config.positionX) - vw / 2f)
-                    .toInt().coerceIn(0, (screenWidth - vw).coerceAtLeast(0))
-                params.y = ((screenHeight * config.positionY) - vh / 2f)
-                    .toInt().coerceIn(0, (screenHeight - vh).coerceAtLeast(0))
+        // Kept for the overlay's lifetime: a rotation or a longer message relays it out,
+        // and the saved position is relative to the current screen size.
+        val view = overlayView
+        view?.viewTreeObserver?.addOnGlobalLayoutListener {
+            if (overlayView !== view) return@addOnGlobalLayoutListener
+            if (positionOverlay(params, config, view.width, view.height)) {
                 try {
-                    windowManager?.updateViewLayout(overlayView, params)
+                    windowManager?.updateViewLayout(view, params)
                 } catch (_: Exception) {}
             }
-        })
+        }
+    }
+
+    /** Centers the overlay on the saved point. Returns true when the position changed. */
+    private fun positionOverlay(
+        params: WindowManager.LayoutParams,
+        config: MindfulMessageConfig,
+        viewWidth: Int,
+        viewHeight: Int
+    ): Boolean {
+        val dm = context.resources.displayMetrics
+        val screenWidth = dm.widthPixels
+        val screenHeight = dm.heightPixels
+        val x = ((screenWidth * config.positionX) - viewWidth / 2f)
+            .toInt().coerceIn(0, (screenWidth - viewWidth).coerceAtLeast(0))
+        val y = ((screenHeight * config.positionY) - viewHeight / 2f)
+            .toInt().coerceIn(0, (screenHeight - viewHeight).coerceAtLeast(0))
+        if (params.x == x && params.y == y) return false
+        params.x = x
+        params.y = y
+        return true
     }
 
     private fun startTicker(
@@ -121,8 +117,16 @@ class MindfulMessageOverlayManager(private val context: Context) {
             val appInfo = context.packageManager.getApplicationInfo(pkgName, 0)
             context.packageManager.getApplicationLabel(appInfo).toString()
         }.getOrDefault(pkgName)
+        val noUsageLimitText = context.getString(R.string.mindful_no_usage_limit)
+        val pictureSizePx = (config.pictureSize * context.resources.displayMetrics.density).toInt()
         updateJob = scope.launch {
             try {
+                // A different picture each time the message appears. A missing file is skipped.
+                val picture = withContext(Dispatchers.IO) {
+                    config.pictures.shuffled().firstNotNullOfOrNull { name ->
+                        runCatching { MindfulPictures.decode(context, name, pictureSizePx) }.getOrNull()
+                    }
+                }
                 while (isActive) {
                     val formatted = withContext(Dispatchers.IO) {
                         val todayStats =
@@ -142,6 +146,18 @@ class MindfulMessageOverlayManager(private val context: Context) {
                         } else {
                             0
                         }
+                        val remainingUsage =
+                            if (MindfulMessageVariables.needsRemainingUsage(config.messages)) {
+                                remainingUsageMillis(pkgName)
+                            } else {
+                                null
+                            }
+                        val reelsLeftText =
+                            if (MindfulMessageVariables.needsReelsLeft(config.messages)) {
+                                formatReelsLeft(reelsLeft(pkgName), noUsageLimitText)
+                            } else {
+                                ""
+                            }
                         val todayByPackage =
                             todayStats.associate { it.packageName to it.totalTime }
                         val yesterdayByPackage =
@@ -159,6 +175,9 @@ class MindfulMessageOverlayManager(private val context: Context) {
                                 screenTimeYesterdayMs = yesterdayStats.sumOf { it.totalTime },
                                 liveSessionMs = System.currentTimeMillis() - sessionStartTime,
                                 reelCount = reelCount,
+                                remainingUsageMs = remainingUsage,
+                                noUsageLimitText = noUsageLimitText,
+                                reelsLeftText = reelsLeftText,
                                 todayUsageByPackage = todayByPackage,
                                 yesterdayUsageByPackage = yesterdayByPackage
                             ),
@@ -167,7 +186,7 @@ class MindfulMessageOverlayManager(private val context: Context) {
                         )
                     }
 
-                    textView?.text = formatted
+                    overlayView?.let { MindfulMessageLook.show(it, formatted, picture) }
 
                     delay(1000)
                 }
@@ -176,6 +195,18 @@ class MindfulMessageOverlayManager(private val context: Context) {
             } catch (e: Exception) {
                 CrashLogger(context).logNonFatalError(e)
             }
+        }
+    }
+
+    private fun formatReelsLeft(left: ReelsLeft?, noLimitText: String): String {
+        val time = left?.timeMs?.let(MindfulMessageVariables::formatRemaining)
+        val videos = left?.count?.let {
+            context.resources.getQuantityString(R.plurals.mindful_videos_left, it, it)
+        }
+        return when {
+            time != null && videos != null ->
+                context.getString(R.string.mindful_time_or_videos_left, time, videos)
+            else -> time ?: videos ?: noLimitText
         }
     }
 

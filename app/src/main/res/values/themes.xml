@@ -1,62 +1,161 @@
 <resources>
     <!-- Base application theme. -->
     <style name="Base.Theme.Curbox" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/md_theme_primary</item>
-        <item name="colorOnPrimary">@color/md_theme_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/md_theme_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/md_theme_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/md_theme_secondary</item>
-        <item name="colorOnSecondary">@color/md_theme_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/md_theme_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/md_theme_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/md_theme_tertiary</item>
-        <item name="colorOnTertiary">@color/md_theme_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/md_theme_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/md_theme_onTertiaryContainer</item>
-        <item name="colorError">@color/md_theme_error</item>
-        <item name="colorOnError">@color/md_theme_onError</item>
-        <item name="colorErrorContainer">@color/md_theme_errorContainer</item>
-        <item name="colorOnErrorContainer">@color/md_theme_onErrorContainer</item>
-        <item name="android:colorBackground">@color/md_theme_background</item>
-        <item name="colorOnBackground">@color/md_theme_onBackground</item>
-        <item name="colorSurface">@color/md_theme_surface</item>
-        <item name="colorOnSurface">@color/md_theme_onSurface</item>
-        <item name="colorSurfaceVariant">@color/md_theme_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/md_theme_onSurfaceVariant</item>
-        <item name="colorOutline">@color/md_theme_outline</item>
-        <item name="colorOutlineVariant">@color/md_theme_outlineVariant</item>
-        <item name="colorSurfaceInverse">@color/md_theme_inverseSurface</item>
-        <item name="colorOnSurfaceInverse">@color/md_theme_inverseOnSurface</item>
-        <item name="colorPrimaryInverse">@color/md_theme_inversePrimary</item>
-        <item name="colorPrimaryFixed">@color/md_theme_primaryFixed</item>
-        <item name="colorOnPrimaryFixed">@color/md_theme_onPrimaryFixed</item>
-        <item name="colorPrimaryFixedDim">@color/md_theme_primaryFixedDim</item>
-        <item name="colorOnPrimaryFixedVariant">@color/md_theme_onPrimaryFixedVariant</item>
-        <item name="colorSecondaryFixed">@color/md_theme_secondaryFixed</item>
-        <item name="colorOnSecondaryFixed">@color/md_theme_onSecondaryFixed</item>
-        <item name="colorSecondaryFixedDim">@color/md_theme_secondaryFixedDim</item>
-        <item name="colorOnSecondaryFixedVariant">@color/md_theme_onSecondaryFixedVariant</item>
-        <item name="colorTertiaryFixed">@color/md_theme_tertiaryFixed</item>
-        <item name="colorOnTertiaryFixed">@color/md_theme_onTertiaryFixed</item>
-        <item name="colorTertiaryFixedDim">@color/md_theme_tertiaryFixedDim</item>
-        <item name="colorOnTertiaryFixedVariant">@color/md_theme_onTertiaryFixedVariant</item>
-        <item name="colorSurfaceDim">@color/md_theme_surfaceDim</item>
-        <item name="colorSurfaceBright">@color/md_theme_surfaceBright</item>
-        <item name="colorSurfaceContainerLowest">@color/md_theme_surfaceContainerLowest</item>
-        <item name="colorSurfaceContainerLow">@color/md_theme_surfaceContainerLow</item>
-        <item name="colorSurfaceContainer">@color/md_theme_surfaceContainer</item>
-        <item name="colorSurfaceContainerHigh">@color/md_theme_surfaceContainerHigh</item>
-        <item name="colorSurfaceContainerHighest">@color/md_theme_surfaceContainerHighest</item>
+        <item name="colorPrimary">@color/theme_lavender_primary</item>
+        <item name="colorOnPrimary">@color/theme_lavender_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/theme_lavender_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/theme_lavender_onPrimaryContainer</item>
+        <item name="colorSecondary">@color/theme_lavender_secondary</item>
+        <item name="colorOnSecondary">@color/theme_lavender_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/theme_lavender_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/theme_lavender_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/theme_lavender_tertiary</item>
+        <item name="colorOnTertiary">@color/theme_lavender_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/theme_lavender_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/theme_lavender_onTertiaryContainer</item>
+        <item name="colorError">@color/theme_lavender_error</item>
+        <item name="colorOnError">@color/theme_lavender_onError</item>
+        <item name="colorErrorContainer">@color/theme_lavender_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/theme_lavender_onErrorContainer</item>
+        <item name="android:colorBackground">@color/theme_lavender_background</item>
+        <item name="colorOnBackground">@color/theme_lavender_onBackground</item>
+        <item name="colorSurface">@color/theme_lavender_surface</item>
+        <item name="colorOnSurface">@color/theme_lavender_onSurface</item>
+        <item name="colorSurfaceVariant">@color/theme_lavender_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/theme_lavender_onSurfaceVariant</item>
+        <item name="colorOutline">@color/theme_lavender_outline</item>
+        <item name="colorOutlineVariant">@color/theme_lavender_outlineVariant</item>
+        <item name="colorSurfaceInverse">@color/theme_lavender_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/theme_lavender_inverseOnSurface</item>
+        <item name="colorPrimaryInverse">@color/theme_lavender_inversePrimary</item>
+        <item name="colorPrimaryFixed">@color/theme_lavender_primaryFixed</item>
+        <item name="colorOnPrimaryFixed">@color/theme_lavender_onPrimaryFixed</item>
+        <item name="colorPrimaryFixedDim">@color/theme_lavender_primaryFixedDim</item>
+        <item name="colorOnPrimaryFixedVariant">@color/theme_lavender_onPrimaryFixedVariant</item>
+        <item name="colorSecondaryFixed">@color/theme_lavender_secondaryFixed</item>
+        <item name="colorOnSecondaryFixed">@color/theme_lavender_onSecondaryFixed</item>
+        <item name="colorSecondaryFixedDim">@color/theme_lavender_secondaryFixedDim</item>
+        <item name="colorOnSecondaryFixedVariant">@color/theme_lavender_onSecondaryFixedVariant</item>
+        <item name="colorTertiaryFixed">@color/theme_lavender_tertiaryFixed</item>
+        <item name="colorOnTertiaryFixed">@color/theme_lavender_onTertiaryFixed</item>
+        <item name="colorTertiaryFixedDim">@color/theme_lavender_tertiaryFixedDim</item>
+        <item name="colorOnTertiaryFixedVariant">@color/theme_lavender_onTertiaryFixedVariant</item>
+        <item name="colorSurfaceDim">@color/theme_lavender_surfaceDim</item>
+        <item name="colorSurfaceBright">@color/theme_lavender_surfaceBright</item>
+        <item name="colorSurfaceContainerLowest">@color/theme_lavender_surfaceContainerLowest</item>
+        <item name="colorSurfaceContainerLow">@color/theme_lavender_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/theme_lavender_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/theme_lavender_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/theme_lavender_surfaceContainerHighest</item>
 
         <item name="android:fontFamily">@font/inter</item>
         <item name="fontFamily">@font/inter</item>
     </style>
 
-    <style name="Theme.Curbox" parent="Base.Theme.Curbox" />
+    <style name="Theme.Curbox" parent="Base.Theme.Curbox">
+        <item name="android:windowAnimationStyle">@style/Animation.Curbox.Screen</item>
+    </style>
 
-    <style name="Theme.Curbox.Onboarding" parent="Theme.Curbox">
+    <!-- Filled in from Android 13, the first version that can paint behind moving screens. -->
+    <style name="Animation.Curbox.Screen" parent="@android:style/Animation.Activity" />
+
+    <!-- Laid over the screen's theme, so it must not have a parent: a parent would bring back the
+         default colors on top of the theme the user picked. -->
+    <style name="Theme.Curbox.Onboarding" parent="">
         <item name="android:fontFamily">@font/coolvetica</item>
         <item name="fontFamily">@font/coolvetica</item>
+    </style>
+
+    <!-- Every onboarding page shares these, so the button and the text stay put between pages. -->
+    <style name="OnboardingScroller">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:fillViewport">true</item>
+        <item name="android:overScrollMode">never</item>
+        <item name="android:scrollbars">none</item>
+    </style>
+
+    <style name="OnboardingContent">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingBottom">16dp</item>
+    </style>
+
+    <style name="OnboardingArtSlot">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginBottom">28dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:minHeight">170dp</item>
+    </style>
+
+    <style name="OnboardingHeadline">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAlignment">viewStart</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">46sp</item>
+        <item name="android:lineSpacingMultiplier">0.94</item>
+    </style>
+
+    <style name="OnboardingBody" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:textAlignment">viewStart</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="OnboardingPermissionRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="Widget.Curbox.OnboardingButton" parent="Widget.Material3.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">24dp</item>
+        <item name="android:layout_marginEnd">24dp</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:minHeight">68dp</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="Widget.Curbox.OnboardingButton.Tonal">
+        <item name="backgroundTint">?attr/colorSurfaceContainerHighest</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="rippleColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Laid over the screen's theme, so it has no parent, like Theme.Curbox.Onboarding. -->
+    <style name="Theme.Curbox.AchievementDialog" parent="">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+
+    <!-- Shows only a dialog, over whatever was on screen before. -->
+    <style name="Theme.Curbox.DialogHost" parent="Base.Theme.Curbox">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 
     <style name="Theme.Curbox.TransparentDialog" parent="Theme.Material3.DayNight">
@@ -68,4 +167,62 @@
         <item name="fontFamily">@font/inter</item>
     </style>
 
+    <style name="Theme.Curbox.WarningOverlay" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+    </style>
+
+    <style name="UsageBreakdownSectionTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">28dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textAppearance">@style/TextAppearance.Material3.LabelMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="InfoSectionTitle" parent="UsageBreakdownSectionTitle">
+        <item name="android:layout_marginTop">20dp</item>
+    </style>
+
+    <style name="Widget.Curbox.InfoCard" parent="Widget.Material3.CardView.Filled">
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
+
+    <style name="Widget.Curbox.InfoRow" parent="">
+        <item name="android:minHeight">64dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingHorizontal">20dp</item>
+        <item name="android:paddingVertical">12dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.Curbox.InfoRowChevron" parent="">
+        <item name="android:layout_width">16dp</item>
+        <item name="android:layout_height">16dp</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:src">@drawable/baseline_arrow_forward_ios_24</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="tint">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="Widget.Curbox.WaitingChange" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">?attr/colorSecondaryContainer</item>
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+    </style>
 </resources>

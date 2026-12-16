@@ -19,6 +19,8 @@ import neth.iecal.curbox.data.models.ManualFocusGroup
 import neth.iecal.curbox.data.models.PomodoroPhase
 import neth.iecal.curbox.data.models.PomodoroState
 import neth.iecal.curbox.data.models.Settings
+import neth.iecal.curbox.data.models.hasWebsites
+import neth.iecal.curbox.data.models.websiteCount
 import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.trackers.ReelsCountTracker
 import neth.iecal.curbox.utils.DataStoreManager
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
+import java.util.UUID
 
 /**
  * Turns an API command into a real change in Curbox.
@@ -133,25 +136,42 @@ object CurboxApiCommands {
             else -> minutes.coerceAtLeast(1) * 60_000L
         }
         val endTimeInMillis = now + durationMs
+        // A companion moving the same Pomodoro to its next phase keeps it as one stats session.
+        val runningPomodoro = settings.activePomodoroState
+        val cycleId = when {
+            !pomodoro.isActive -> null
+            runningPomodoro.isActive && settings.activeManualFocusGroupId.first == group.groupId ->
+                runningPomodoro.cycleId ?: UUID.randomUUID().toString()
+            else -> UUID.randomUUID().toString()
+        }
 
-        dataStore.setManualFocusStateToActive(
-            group.groupId,
-            durationMs,
-            pomodoroState = pomodoro,
-            endTimeInMillis = endTimeInMillis,
-            requireExitableSession = true
-        )
         val statsDao = AppDatabase.getInstance(context).focusStatsDao()
         // Joining a cycle during its break: breaks are rest and never count as focus time.
-        if (!(pomodoro.isActive && pomodoro.phase == PomodoroPhase.BREAK)) statsDao.insert(
-            FocusStatsEntity(
-                groupId = group.groupId,
-                startTimeInMillis = now,
-                estimatedEndTimeInMillis = endTimeInMillis,
-                actualEndTimeInMillis = 0L,
-                status = 0
-            )
+        val session = if (pomodoro.isActive && pomodoro.phase == PomodoroPhase.BREAK) null else FocusStatsEntity(
+            groupId = group.groupId,
+            startTimeInMillis = now,
+            estimatedEndTimeInMillis = endTimeInMillis,
+            actualEndTimeInMillis = 0L,
+            status = 0,
+            pomodoroCycleId = cycleId
         )
+        // Saved before the state changes, so the service sees this row and does not add its own.
+        session?.let { statsDao.insert(it) }
+        try {
+            dataStore.setManualFocusStateToActive(
+                group.groupId,
+                durationMs,
+                pomodoroState = pomodoro.copy(cycleId = cycleId),
+                endTimeInMillis = endTimeInMillis,
+                requireExitableSession = true
+            )
+        } catch (e: Exception) {
+            session?.let { statsDao.delete(it) }
+            throw e
+        }
+        for (running in statsDao.getRunningSessions()) {
+            if (running.id != session?.id) statsDao.update(running.stoppedAt(now))
+        }
         broadcast(context, FocusModeBlocker.INTENT_ACTION_REFRESH_FOCUS_MODE)
     }
 
@@ -164,8 +184,7 @@ object CurboxApiCommands {
         val sessions = statsDao.getRunningSessions()
         dataStore.setManualFocusStateToInactive(requireExitableSession = true)
         for (session in sessions) {
-            val actEnd = if (session.estimatedEndTimeInMillis < now) session.estimatedEndTimeInMillis else now
-            statsDao.update(session.copy(status = 1, actualEndTimeInMillis = actEnd))
+            statsDao.update(session.stoppedAt(now))
         }
         broadcast(context, FocusModeBlocker.INTENT_ACTION_REFRESH_FOCUS_MODE)
     }
@@ -263,10 +282,7 @@ object CurboxApiCommands {
         require(settings.blockedAppGroups.any { it.id == groupId }) {
             "Unknown app blocker group: $groupId"
         }
-        val updated = settings.blockedAppGroups.map {
-            if (it.id == groupId) it.copy(isActive = enable) else it
-        }
-        dataStore.updateAppGroups(updated)
+        dataStore.setAppGroupActive(groupId, enable)
         broadcast(context, AppBlocker.INTENT_ACTION_REFRESH_APP_BLOCKER)
     }
 
@@ -275,22 +291,18 @@ object CurboxApiCommands {
         broadcast(context, KeywordBlocker.INTENT_ACTION_REFRESH_CONFIG)
     }
 
+    // Website groups are app groups that list websites, so this toggles the whole group.
     private suspend fun setKeywordGroup(context: Context, dataStore: DataStoreManager, groupId: String, enable: Boolean) {
         val settings = dataStore.settings.first()
-        require(settings.keywordBlockerConfig.keywordGroups.any { it.id == groupId }) {
+        require(settings.blockedAppGroups.any { it.id == groupId && it.hasWebsites }) {
             "Unknown keyword group: $groupId"
         }
-        dataStore.updateKeywordBlockerConfig { config ->
-            config.copy(keywordGroups = config.keywordGroups.map {
-                if (it.id == groupId) it.copy(isActive = enable) else it
-            })
-        }
-        broadcast(context, KeywordBlocker.INTENT_ACTION_REFRESH_CONFIG)
+        dataStore.setAppGroupActive(groupId, enable)
+        broadcast(context, AppBlocker.INTENT_ACTION_REFRESH_APP_BLOCKER)
     }
 
     private suspend fun setReelBlocker(context: Context, dataStore: DataStoreManager, enable: Boolean) {
-        val settings = dataStore.settings.first()
-        dataStore.updateReelBlockerConfig(settings.reelBlockerConfig.copy(isActive = enable))
+        dataStore.setReelBlockerActive(enable)
         broadcast(context, ReelBlocker.INTENT_ACTION_REFRESH_REEL_BLOCKER)
     }
 
@@ -304,10 +316,7 @@ object CurboxApiCommands {
         require(settings.grayscaleGroups.any { it.groupId == groupId }) {
             "Unknown grayscale group: $groupId"
         }
-        val updated = settings.grayscaleGroups.map {
-            if (it.groupId == groupId) it.copy(isActive = enable) else it
-        }
-        dataStore.updateGrayscaleGroups(updated)
+        dataStore.setGrayscaleGroupActive(groupId, enable)
         broadcast(context, GrayScaleFilter.INTENT_ACTION_REFRESH_GRAYSCALE)
     }
 
@@ -407,12 +416,12 @@ object CurboxApiCommands {
                 )
             }
 
-            ApiList.KEYWORD_GROUPS -> settings.keywordBlockerConfig.keywordGroups.map { g ->
+            ApiList.KEYWORD_GROUPS -> settings.blockedAppGroups.filter { it.hasWebsites }.map { g ->
                 linkedMapOf(
                     "id" to g.id,
                     "name" to g.name,
                     "isActive" to g.isActive,
-                    "keywords" to g.selectedKeywords.size
+                    "keywords" to g.websiteCount
                 )
             }
 
@@ -421,7 +430,8 @@ object CurboxApiCommands {
                     "id" to g.groupId,
                     "name" to g.groupName,
                     "isActive" to g.isActive,
-                    "apps" to g.packages.size
+                    "apps" to g.packages.size,
+                    "excludeSelectedApps" to g.excludeSelectedApps
                 )
             }
 

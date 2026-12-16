@@ -4,11 +4,41 @@ import android.content.Context
 import android.text.format.DateFormat
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppGroupLocationConfig
+import neth.iecal.curbox.data.models.AppGroup
+import neth.iecal.curbox.data.models.AppList
 import neth.iecal.curbox.data.models.AppTimeConfig
+import neth.iecal.curbox.data.models.allPackages
+import neth.iecal.curbox.data.models.partialActivities
 import neth.iecal.curbox.data.models.TimeInterval
+import neth.iecal.curbox.data.models.hasWebsites
+import neth.iecal.curbox.data.models.websiteCount
 import neth.iecal.curbox.utils.AppGroupScheduleConflict
 import neth.iecal.curbox.utils.isAllDaySchedule
 import java.util.Calendar
+
+/**
+ * "3 Apps + 2 activities, 4 Websites • All day • Near home". App counts include the apps of
+ * linked [appLists].
+ */
+fun Context.appGroupDetails(group: AppGroup, appLists: List<AppList> = emptyList()): String {
+    val appCount = group.allPackages(appLists).size
+    val activityCount = group.partialActivities(appLists).size
+    val apps = getString(R.string.group_details_apps_only, appCount).let { apps ->
+        if (activityCount == 0) apps
+        else getString(
+            R.string.select_apps_activities_part,
+            apps,
+            resources.getQuantityString(R.plurals.activity_count, activityCount, activityCount)
+        )
+    }
+    val contents = if (!group.hasWebsites) apps
+        else getString(R.string.group_details_apps_and_websites_custom, apps, group.websiteCount)
+    val withSchedule = group.config?.schedule
+        ?.let { getString(R.string.group_details_with_schedule, contents, appGroupScheduleSummary(it)) }
+        ?: contents
+    return if (!group.locationConfig.isInEffect) withSchedule
+        else getString(R.string.group_details_with_schedule, withSchedule, appGroupLocationSummary(group.locationConfig))
+}
 
 fun Context.appGroupScheduleSummary(config: AppTimeConfig): String {
     if (config.isAllDaySchedule()) {

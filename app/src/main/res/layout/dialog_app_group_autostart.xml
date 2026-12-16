@@ -18,7 +18,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             android:text="@string/autostart_explainer"
-            android:textColor="@color/md_theme_onSurfaceVariant"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
         <RadioGroup

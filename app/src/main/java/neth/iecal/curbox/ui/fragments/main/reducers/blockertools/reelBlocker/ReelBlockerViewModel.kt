@@ -6,30 +6,39 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.application
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.data.models.ReelBlocker
 import neth.iecal.curbox.data.models.ReelCountConfig
 import neth.iecal.curbox.data.models.ReelTimeConfig
 import neth.iecal.curbox.data.models.ReelUsageConfig
 import neth.iecal.curbox.data.models.ReelBlockerConfig
+import neth.iecal.curbox.data.models.holdsWeakerChanges
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
+import neth.iecal.curbox.utils.AntiUninstallBridge
 import neth.iecal.curbox.utils.DataStoreManager
 
 class ReelBlockerViewModel(application: Application) : AndroidViewModel(application) {
     private val dataStoreManager = DataStoreManager(application)
     private val _reelBlockerConfig = MutableStateFlow(ReelBlocker())
     val reelBlockerConfig: StateFlow<ReelBlocker> = _reelBlockerConfig
+    /** Whether it works right now. [reelBlockerConfig] also has the changes that are still waiting. */
+    val isOn: StateFlow<Boolean> = dataStoreManager.settings
+        .map { it.reelBlockerConfig.isActive }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _temporaryDisableAvailable = MutableStateFlow(true)
     val temporaryDisableAvailable: StateFlow<Boolean> = _temporaryDisableAvailable
 
     init {
         viewModelScope.launch {
             dataStoreManager.settings.collectLatest { settings ->
-                _temporaryDisableAvailable.value = !settings.settingsChangeDelayConfig2.isEnabled &&
-                    !settings.settingsChangeDelayConfig2.requireTamperProtectionOff
+                _temporaryDisableAvailable.value =
+                    !settings.holdsWeakerChanges(AntiUninstallBridge.isLocked(getApplication()))
             }
         }
         viewModelScope.launch {
@@ -52,12 +61,10 @@ class ReelBlockerViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun setIsActive(isActive: Boolean) {
-        updateConfig(
-            _reelBlockerConfig.value.copy(
-                isActive = isActive,
-                temporarilyDisabledUntilMs = 0L
-            )
-        )
+        viewModelScope.launch {
+            dataStoreManager.setReelBlockerActive(isActive)
+            requestReelBlockerRefresh()
+        }
     }
 
     fun temporarilyDisable(durationMinutes: Long) {

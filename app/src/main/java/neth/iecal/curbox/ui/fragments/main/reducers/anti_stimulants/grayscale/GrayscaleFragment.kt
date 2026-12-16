@@ -1,5 +1,6 @@
 package neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.grayscale
 
+import neth.iecal.curbox.ui.views.GhostAppsTip
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -18,11 +19,14 @@ import kotlinx.coroutines.launch
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.R
 import neth.iecal.curbox.utils.GrayscaleControl
+import neth.iecal.curbox.utils.ListedGroup
 import neth.iecal.curbox.utils.ViewUtils
+import neth.iecal.curbox.utils.WaitingChange
 import neth.iecal.curbox.data.models.GrayscaleGroup
 import neth.iecal.curbox.databinding.FragmentGrayscaleBinding
 import neth.iecal.curbox.databinding.ItemGrayscaleGroupBinding
 import neth.iecal.curbox.ui.activity.FragmentActivity
+import neth.iecal.curbox.ui.views.WaitingChangeText
 import neth.iecal.curbox.utils.PermissionUtils
 import android.net.Uri
 
@@ -36,6 +40,7 @@ class GrayscaleFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: GrayscaleViewModel by activityViewModels()
+    private lateinit var groupsAdapter: GrayscaleGroupAdapter
 
     private val shizukuPermissionListener =
         rikka.shizuku.Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
@@ -82,10 +87,12 @@ class GrayscaleFragment : Fragment() {
         }
 
         binding.btnHelp.setOnClickListener {
-            ViewUtils.showHelpPopup(it, "Reduce visual stimulation by turning your screen grayscale for specific apps.", "https://curbox.app/docs/reducers/grayscale/")
+            ViewUtils.showHelpPopup(it, getString(R.string.help_grayscale), "https://curbox.app/docs/reducers/grayscale/")
         }
 
         binding.rvGrayscaleGroups.layoutManager = LinearLayoutManager(requireContext())
+        groupsAdapter = GrayscaleGroupAdapter()
+        binding.rvGrayscaleGroups.adapter = groupsAdapter
         
         return binding.root
     }
@@ -95,22 +102,29 @@ class GrayscaleFragment : Fragment() {
         
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.groups.collectLatest { groups ->
+                viewModel.listedGroups.collectLatest { groups ->
                     if (groups.isEmpty()) {
                         binding.tvEmptyState.visibility = View.VISIBLE
                         binding.rvGrayscaleGroups.visibility = View.GONE
                     } else {
                         binding.tvEmptyState.visibility = View.GONE
                         binding.rvGrayscaleGroups.visibility = View.VISIBLE
-                        binding.rvGrayscaleGroups.adapter = GrayscaleGroupAdapter(groups)
+                        groupsAdapter.submit(groups)
                     }
                 }
             }
         }
     }
 
-    inner class GrayscaleGroupAdapter(private val groupList: List<GrayscaleGroup>) :
-        RecyclerView.Adapter<GrayscaleGroupAdapter.ViewHolder>() {
+    inner class GrayscaleGroupAdapter : RecyclerView.Adapter<GrayscaleGroupAdapter.ViewHolder>() {
+
+        private var groupList: List<ListedGroup<GrayscaleGroup>> = emptyList()
+
+        @android.annotation.SuppressLint("NotifyDataSetChanged")
+        fun submit(groups: List<ListedGroup<GrayscaleGroup>>) {
+            groupList = groups
+            notifyDataSetChanged()
+        }
 
         inner class ViewHolder(val itemBinding: ItemGrayscaleGroupBinding) : RecyclerView.ViewHolder(itemBinding.root)
 
@@ -122,19 +136,32 @@ class GrayscaleFragment : Fragment() {
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val group = groupList[position]
+            val item = groupList[position]
+            val group = item.group
             holder.itemBinding.tvGroupName.text = group.groupName
             
-            holder.itemBinding.tvGroupDetails.text = getString(R.string.group_details_apps_only, group.packages.size)
+            holder.itemBinding.tvGroupDetails.text = getString(
+                if (group.excludeSelectedApps) R.string.group_details_all_apps_except else R.string.group_details_apps_only,
+                group.packages.size
+            )
             
             holder.itemBinding.switchActive.setOnCheckedChangeListener(null)
             holder.itemBinding.switchActive.isChecked = group.isActive
             holder.itemBinding.switchActive.setOnCheckedChangeListener { _, isChecked ->
-                val updatedGroup = group.copy(isActive = isChecked)
-                viewModel.updateGroup(updatedGroup)
+                // The switch shows what works right now, so it only moves once the change is live.
+                holder.itemBinding.switchActive.isChecked = group.isActive
+                viewModel.setGroupActive(group.groupId, isChecked)
+                if (isChecked) GhostAppsTip.showIfNeeded(this@GrayscaleFragment)
             }
             
+            val changes = WaitingChangeText(requireContext())
+            holder.itemBinding.waitingChange.show(item.waiting, changes.groupDetails(item, changes::grayscaleGroup)) {
+                viewModel.undoWaitingChange(group.groupId)
+            }
+
             holder.itemView.setOnClickListener {
+                // A group that is about to be deleted has nothing left to edit.
+                if (item.waiting?.effect == WaitingChange.Effect.DELETE) return@setOnClickListener
                 val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
                     putExtra("fragment", CreateGrayscaleGroupFragment.FRAGMENT_ID)
                     putExtra("group_id", group.groupId)
@@ -152,21 +179,20 @@ class GrayscaleFragment : Fragment() {
     }
 
     private fun checkGrayscalePermission() {
-        // Full and fdroid hold WRITE_SECURE_SETTINGS themselves; Shizuku is only
-        // needed once to grant it. Playstore shells out via Shizuku on every toggle.
-        val hasAccess = if (BuildConfig.SUPPORTS_WRITE_SECURE_SETTINGS) {
-            PermissionUtils.hasWriteSecureSettings(requireContext())
-        } else {
-            PermissionUtils.hasShizukuPermission()
-        }
-        if (hasAccess) {
-            binding.cardShizukuWarning.visibility = View.GONE
-            return
-        }
+        // Grayscale always works through the gray overlay. This card only offers the
+        // optional setups that give true grayscale, so hide it once one of them is ready.
+        val context = requireContext()
+        val hasFullGrayscale = GrayscaleControl.canUseSystemGrayscale(context) ||
+            GrayscaleControl.shortcutToggleAction(context) != null
+        binding.cardShizukuWarning.visibility = if (hasFullGrayscale) View.GONE else View.VISIBLE
+        if (hasFullGrayscale) return
 
-        binding.cardShizukuWarning.visibility = View.VISIBLE
-        if (BuildConfig.SUPPORTS_WRITE_SECURE_SETTINGS) {
-            binding.tvShizukuDesc.setText(R.string.grayscale_secure_settings_desc)
+        binding.btnOpenAccessibility.setOnClickListener {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
         binding.btnActionShizuku.setOnClickListener {
             when {

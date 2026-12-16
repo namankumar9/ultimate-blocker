@@ -1,11 +1,16 @@
 package neth.iecal.curbox.trackers
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.joinAll
@@ -15,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import neth.iecal.curbox.BuildConfig
+import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.data.db.AppDatabase
 import neth.iecal.curbox.data.db.WebsiteStatsDao
 import neth.iecal.curbox.data.db.WebsiteStatsEntity
@@ -63,6 +70,16 @@ class WebsiteUsageTracker {
         }
     }
 
+    // Nothing else ends the visit when the screen turns off, so the heartbeat kept counting
+    // while the phone was awake in a pocket. The browser's events start a new visit on return.
+    private var screenReceiverRegistered = false
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (destroyed || intent?.action != Intent.ACTION_SCREEN_OFF) return
+            leaveCurrentWebsite()
+        }
+    }
+
     fun setup(
         service: BaseBlockingService,
         onWebsiteObserved: (WebsiteObservation?) -> Unit = {}
@@ -73,6 +90,17 @@ class WebsiteUsageTracker {
         this.websiteStatsDao = db.websiteStatsDao()
         startObservingRecheckTime()
         mainHandler.postDelayed(heartbeat, HEARTBEAT_MS)
+        try {
+            ContextCompat.registerReceiver(
+                service,
+                screenReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            screenReceiverRegistered = true
+        } catch (e: Exception) {
+            CrashLogger(service).logNonFatalError(e)
+        }
     }
 
     private fun startObservingRecheckTime() {
@@ -117,7 +145,7 @@ class WebsiteUsageTracker {
     private fun filterOutUrlFromPlainText(inputText: String?): String? {
         if (inputText.isNullOrBlank()) return null
 
-        Log.d("website", "filtering url $inputText")
+        if (BuildConfig.DEBUG) Log.d("website", "filtering url $inputText")
         val urlRegex = Regex(
             pattern = """(?:https?://|www\.)?[^\s<>\"']+""",
             option = RegexOption.IGNORE_CASE
@@ -150,7 +178,13 @@ class WebsiteUsageTracker {
         val packageName = event.packageName?.toString() ?: return
         
         if (!URL_BAR_ID_LIST.containsKey(packageName)) {
-            mainHandler.post { if (!destroyed) leaveCurrentWebsite() }
+            // Events from the keyboard, a notification or a small popup come from other apps
+            // while the browser stays in front. Firefox sends few events while a page is read,
+            // so leaving on them lost the rest of the visit.
+            val activePackage = service.rootInActiveWindow?.packageName?.toString()
+            if (activePackage == null || !URL_BAR_ID_LIST.containsKey(activePackage)) {
+                mainHandler.post { if (!destroyed) leaveCurrentWebsite() }
+            }
             return
         }
 
@@ -166,24 +200,30 @@ class WebsiteUsageTracker {
         val urlBarInfo = URL_BAR_ID_LIST[packageName] ?: return
 
 
-        Log.d("w source node",event.source.toString())
+        if (BuildConfig.DEBUG) Log.d("w source node", event.source.toString())
         try {
-            val nodes = AccessibilityHelper.findElementById(
+            val nodes = urlBarInfo.overlayUrlBarIds.firstNotNullOfOrNull { id ->
+                AccessibilityHelper.findElementById(rootNode, id)
+                    ?.takeIf { it.isVisibleToUser && !it.text.isNullOrBlank() }
+            } ?: AccessibilityHelper.findElementById(
                 rootNode,
                 urlBarInfo.displayUrlBarId
             ) ?: AccessibilityHelper.findElementById(
                 event.source,
                 urlBarInfo.displayUrlBarId
             ) ?: return
-            Log.d("found node",nodes.toString())
+            if (BuildConfig.DEBUG) Log.d("found node", nodes.toString())
             val text = (nodes.text ?: nodes.contentDescription).toString()
 
-            if (text.isNotEmpty()) {
-                val filteredUrl = filterOutUrlFromPlainText(text)
-                val siteInfo = extractSiteInfo(filteredUrl?:text)
-                if (siteInfo.domain.isNotEmpty()) {
-                    mainHandler.post { observeWebsite(packageName, siteInfo) }
-                }
+            // Firefox's start page labels its empty address box "Search", which is not a website.
+            val filteredUrl = filterOutUrlFromPlainText(text)
+            if (filteredUrl == null) {
+                mainHandler.post { if (!destroyed) leaveCurrentWebsite() }
+                return
+            }
+            val siteInfo = extractSiteInfo(filteredUrl)
+            if (siteInfo.domain.isNotEmpty()) {
+                mainHandler.post { observeWebsite(packageName, siteInfo) }
             }
         } catch (e: Exception) {
             Log.e("WebsiteUsageTracker", "Failed to find node", e)
@@ -197,7 +237,7 @@ class WebsiteUsageTracker {
         if (destroyed) return
         if (siteInfo.urlIdentifier == currentUrlIdentifier && packageName == currentPackage) return
 
-        Log.d("saving session", siteInfo.urlIdentifier)
+        if (BuildConfig.DEBUG) Log.d("saving session", siteInfo.urlIdentifier)
         saveSession()
         currentDomain = siteInfo.domain
         currentUrlIdentifier = siteInfo.urlIdentifier
@@ -347,7 +387,7 @@ class WebsiteUsageTracker {
                         lastVisited = wallNow
                     )
                     websiteStatsDao.insertIfAbsent(entity)
-                    Log.d("saving session", entity.toString())
+                    if (BuildConfig.DEBUG) Log.d("saving session", entity.toString())
                     websiteStatsDao.addTime(
                         slice.date,
                         packageName,
@@ -380,6 +420,14 @@ class WebsiteUsageTracker {
         } finally {
             onWebsiteObserved = {}
             scope.cancel()
+            if (screenReceiverRegistered) {
+                try {
+                    service.unregisterReceiver(screenReceiver)
+                } catch (e: Exception) {
+                    CrashLogger(service).logNonFatalError(e)
+                }
+                screenReceiverRegistered = false
+            }
         }
     }
 }

@@ -26,8 +26,14 @@ class SettingsBackupCodecTest {
             isAppUsageTrackingEnabled = false
         )
         val restored = roundTrip(settings)
-        assertEquals(settings.blockedAppGroups, restored.blockedAppGroups)
-        assertEquals(settings.keywordBlockerConfig, restored.keywordBlockerConfig)
+        // Website groups from older backups become app groups that list websites.
+        assertEquals(
+            settings.blockedAppGroups + AppGroup(
+                id = "sites", selectedKeywords = listOf("example.com", "こんにちは"), config = ScheduledUsageConfig()
+            ),
+            restored.blockedAppGroups
+        )
+        assertEquals(KeywordBlocker(isActive = true), restored.keywordBlockerConfig)
         assertEquals(settings.uiHiderConfig, restored.uiHiderConfig)
         assertEquals(settings.manualFocusGroups, restored.manualFocusGroups)
         assertEquals(settings.grayscaleGroups, restored.grayscaleGroups)
@@ -41,7 +47,6 @@ class SettingsBackupCodecTest {
             activePomodoroState = PomodoroState(isActive = true),
             nextWebsiteRecheckTime = 123456L,
             serviceProtectionConfig = ServiceProtectionConfig(isEnabled = true, appBlockerLastAliveMs = 123L),
-            antiUninstallConfig2 = AntiUninstallConfig(isEnabled = true, passwordHash = "hash", unlockRequestedAtMs = 123L),
             settingsChangeDelayConfig2 = SettingsChangeDelayConfig(isEnabled = true, delayMinutes = 60,
                 pendingChanges = listOf(PendingSettingsChange(field = "APP_GROUPS", newValueJson = "[]")))
         ))
@@ -50,9 +55,6 @@ class SettingsBackupCodecTest {
         assertEquals(0L, restored.nextWebsiteRecheckTime)
         assertEquals(0L, restored.serviceProtectionConfig.appBlockerLastAliveMs)
         assertTrue(restored.serviceProtectionConfig.isEnabled)
-        assertFalse(restored.antiUninstallConfig2.isEnabled)
-        assertEquals("hash", restored.antiUninstallConfig2.passwordHash)
-        assertEquals(0L, restored.antiUninstallConfig2.unlockRequestedAtMs)
         assertTrue(restored.settingsChangeDelayConfig2.pendingChanges.isEmpty())
         assertEquals(60, restored.settingsChangeDelayConfig2.delayMinutes)
     }

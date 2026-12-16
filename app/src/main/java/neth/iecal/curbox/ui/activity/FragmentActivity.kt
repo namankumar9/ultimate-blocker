@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import neth.iecal.curbox.R
+import neth.iecal.curbox.tipjar.TipJar
 import neth.iecal.curbox.ui.fragments.installation.AccessibilityGuide
 import neth.iecal.curbox.ui.fragments.installation.onboarding.OnboardingFragment
 import neth.iecal.curbox.ui.fragments.main.focus.FocusFragment
@@ -20,37 +21,50 @@ import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.Crea
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.autodnd.AutoDndFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.autodnd.CreateAutoDndGroupFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.reelBlocker.ReelBlockerFragment
-import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.keywordBlocker.KeywordBlockerFragment
-import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.keywordBlocker.CreateKeywordGroupFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider.UiHiderFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider.UiHiderEditorFragment
-import neth.iecal.curbox.ui.fragments.main.reducers.advanced.AntiUninstallFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.advanced.ServiceProtectionFragment
-import neth.iecal.curbox.ui.fragments.main.reducers.advanced.SettingsChangeDelayFragment
+import neth.iecal.curbox.ui.fragments.main.reducers.advanced.TamperProtectionFragment
 import androidx.core.view.isVisible
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import neth.iecal.curbox.utils.BlurFadeAnimator
 import neth.iecal.curbox.utils.ExtensionPromo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import neth.iecal.curbox.data.db.AppDatabase
+import neth.iecal.curbox.ui.fragments.main.focus.achievement.FocusAchievement
+import neth.iecal.curbox.ui.fragments.main.focus.achievement.FocusAchievementDialog
+import neth.iecal.curbox.ui.fragments.main.focus.achievement.FocusTimelapse
+import neth.iecal.curbox.utils.CommunityPrompt
+import neth.iecal.curbox.utils.DataStoreManager
+import neth.iecal.curbox.ui.moveBack
+import neth.iecal.curbox.ui.moveForward
+import neth.iecal.curbox.utils.OnboardingState
+import java.time.ZoneId
 
 class FragmentActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_TAB = "tab"
         const val TAB_FOCUS = "focus"
+        private const val EXTRA_DEBUG_FOCUS_CARD = "debug_focus_card"
     }
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val sharedPreferences = getSharedPreferences("AppPreferences", android.content.Context.MODE_PRIVATE)
-        val isFirstLaunchComplete = sharedPreferences.getBoolean("isFirstLaunchComplete", false)
-        val selectedFragment = intent.getStringExtra("fragment") ?: if (!isFirstLaunchComplete) OnboardingFragment.FRAGMENT_ID else AllAppsUsageFragment.FRAGMENT_ID
+        val selectedFragment = intent.getStringExtra("fragment") ?: if (OnboardingState.shouldShow(this)) OnboardingFragment.FRAGMENT_ID else AllAppsUsageFragment.FRAGMENT_ID
 
         if (selectedFragment == OnboardingFragment.FRAGMENT_ID) {
             setTheme(R.style.Theme_Curbox_Onboarding)
@@ -62,9 +76,7 @@ class FragmentActivity : AppCompatActivity() {
         // through shortcuts or external intents.
         val strippedFromFlavor =
             (!neth.iecal.curbox.BuildConfig.SUPPORTS_UI_HIDER &&
-                (selectedFragment == UiHiderFragment.FRAGMENT_ID || selectedFragment == UiHiderEditorFragment.FRAGMENT_ID)) ||
-            (!neth.iecal.curbox.BuildConfig.SUPPORTS_ANTI_UNINSTALL &&
-                selectedFragment == AntiUninstallFragment.FRAGMENT_ID)
+                (selectedFragment == UiHiderFragment.FRAGMENT_ID || selectedFragment == UiHiderEditorFragment.FRAGMENT_ID))
         if (strippedFromFlavor) {
             finish()
             return
@@ -75,7 +87,7 @@ class FragmentActivity : AppCompatActivity() {
 
         maybeShowTermsConsent()
         // One dialog per launch. The extension announcement follows the changelog
-        // when both are due, and the donation prompt waits for a quieter launch.
+        // when both are due, and the community and donation prompts wait for a quieter launch.
         val showedAnnouncement = maybeShowWhatsNew() || ExtensionPromo.maybeShow(this)
 
         val bottomNav = findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_nav)
@@ -114,14 +126,12 @@ class FragmentActivity : AppCompatActivity() {
                 AdvancedAnalyticsFragment.FRAGMENT_ID,
             neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.mindful_messages.MindfulMessagesFragment.FRAGMENT_ID,
             neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.sip_stretch.SipStretchFragment.FRAGMENT_ID,
+            neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.nudges.NudgesFragment.FRAGMENT_ID,
             neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.scheduled_notifications.ScheduledNotificationsFragment.FRAGMENT_ID,
             neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.urge_surf.UrgeSurfFragment.FRAGMENT_ID,
-            KeywordBlockerFragment.FRAGMENT_ID,
             neth.iecal.curbox.ui.fragments.main.reducers.api.ApiFragment.FRAGMENT_ID,
-            AntiUninstallFragment.FRAGMENT_ID,
-            ServiceProtectionFragment.FRAGMENT_ID,
-            SettingsChangeDelayFragment.FRAGMENT_ID,
-            CreateKeywordGroupFragment.FRAGMENT_ID -> {
+            TamperProtectionFragment.FRAGMENT_ID,
+            ServiceProtectionFragment.FRAGMENT_ID -> {
                 // Hide bottom nav for these standalone fragments
                 bottomNav.visibility = android.view.View.GONE
                 
@@ -132,8 +142,6 @@ class FragmentActivity : AppCompatActivity() {
                     neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.AppListsFragment.FRAGMENT_ID ->
                         neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.AppListsFragment()
                     ReelBlockerFragment.FRAGMENT_ID -> ReelBlockerFragment()
-                    KeywordBlockerFragment.FRAGMENT_ID -> KeywordBlockerFragment()
-                    CreateKeywordGroupFragment.FRAGMENT_ID -> CreateKeywordGroupFragment()
                     UiHiderFragment.FRAGMENT_ID -> UiHiderFragment()
                     UiHiderEditorFragment.FRAGMENT_ID -> UiHiderEditorFragment()
                     AutoDndFragment.FRAGMENT_ID -> AutoDndFragment()
@@ -143,15 +151,15 @@ class FragmentActivity : AppCompatActivity() {
                     CreateGrayscaleGroupFragment.FRAGMENT_ID -> CreateGrayscaleGroupFragment()
                     neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.mindful_messages.MindfulMessagesFragment.FRAGMENT_ID -> neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.mindful_messages.MindfulMessagesFragment()
                     neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.sip_stretch.SipStretchFragment.FRAGMENT_ID -> neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.sip_stretch.SipStretchFragment()
+                    neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.nudges.NudgesFragment.FRAGMENT_ID -> neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.nudges.NudgesFragment()
                     neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.scheduled_notifications.ScheduledNotificationsFragment.FRAGMENT_ID -> neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.scheduled_notifications.ScheduledNotificationsFragment()
                     neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.urge_surf.UrgeSurfFragment.FRAGMENT_ID -> neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.urge_surf.UrgeSurfFragment()
                     IntentsLogFragment.FRAGMENT_ID -> IntentsLogFragment()
                     AdvancedAnalyticsFragment.FRAGMENT_ID -> AdvancedAnalyticsFragment()
                     neth.iecal.curbox.ui.fragments.main.reducers.api.ApiFragment.FRAGMENT_ID -> neth.iecal.curbox.ui.fragments.main.reducers.api.ApiFragment()
                     // Sync removed
-                    AntiUninstallFragment.FRAGMENT_ID -> AntiUninstallFragment()
+                    TamperProtectionFragment.FRAGMENT_ID -> TamperProtectionFragment()
                     ServiceProtectionFragment.FRAGMENT_ID -> ServiceProtectionFragment()
-                    SettingsChangeDelayFragment.FRAGMENT_ID -> SettingsChangeDelayFragment()
                     else -> AccessibilityGuide()
                 }
                 fragment.arguments = intent.extras
@@ -173,20 +181,104 @@ class FragmentActivity : AppCompatActivity() {
                     }
                 }
 
-                if (!showedAnnouncement) neth.iecal.curbox.utils.DonationPrompt.maybeShow(this)
+                // Finishes tips whose payment went through while Curbox was closed. Google Play
+                // refunds any it is not told about within three days.
+                if (savedInstanceState == null) TipJar.refresh(this)
+
+                // A rotation or a theme change recreates the activity but is not a new launch.
+                if (savedInstanceState == null) {
+                    lifecycleScope.launch {
+                        // Comes before the other prompts, since the user's protection is off until they act.
+                        if (maybeAskToSetUpLockAgain() || showedAnnouncement) return@launch
+                        val showedCommunity = CommunityPrompt.maybeShow(this@FragmentActivity)
+                        if (!showedCommunity) neth.iecal.curbox.utils.DonationPrompt.maybeShow(this@FragmentActivity)
+                    }
+                }
+                watchFocusAchievements()
+                if (savedInstanceState == null) maybeShowDebugFocusCard()
 
                 if (savedInstanceState == null) {
                     // The launcher "Focus mode" shortcut asks for the focus tab.
                     val initialTab = if (intent.getStringExtra(EXTRA_TAB) == TAB_FOCUS) R.id.nav_focus else R.id.nav_usage
                     bottomNav.selectedItemId = initialTab
-                    showTab(initialTab, commitNow = true)
+                    showTab(initialTab)
                 }
 
                 bottomNav.setOnItemSelectedListener { item ->
                     if (item.itemId == bottomNav.selectedItemId) return@setOnItemSelectedListener false
 
-                    switchTab(item.itemId)
+                    showTab(item.itemId, fromItemId = bottomNav.selectedItemId)
                     true
+                }
+            }
+        }
+    }
+
+    /**
+     * Debug builds only. Shows the focus card with sample numbers, without running a session:
+     * adb shell am start -n neth.iecal.curbox.debug/neth.iecal.curbox.ui.activity.FragmentActivity
+     *     --ez debug_focus_card true [--ei minutes 45] [--ez pomodoro true]
+     *     [--ez timelapse true] [--ez breaks true] [--ez tip true]
+     * The timelapse extras draw a sample timelapse first, so the video card can be tried without recording.
+     * The tip extra shows the donation ask once the focus card closes.
+     */
+    private fun maybeShowDebugFocusCard() {
+        if (!neth.iecal.curbox.BuildConfig.DEBUG) return
+        if (!intent.getBooleanExtra(EXTRA_DEBUG_FOCUS_CARD, false)) return
+        val minutes = intent.getIntExtra("minutes", 45).coerceAtLeast(1)
+        val isPomodoro = intent.getBooleanExtra("pomodoro", false)
+        neth.iecal.curbox.utils.DonationPrompt.forceNextFocusAsk = intent.getBooleanExtra("tip", false)
+        val sample = FocusAchievement(
+            endMs = System.currentTimeMillis(),
+            focusMs = minutes * 60_000L,
+            groupName = intent.getStringExtra("group") ?: "Study",
+            isPomodoro = isPomodoro,
+            rounds = if (isPomodoro) 4 else 1,
+            streakDays = intent.getIntExtra("streak", 6),
+            todayMs = (minutes + 35) * 60_000L,
+            totalMs = 42 * 60 * 60_000L
+        )
+        if (!intent.getBooleanExtra("timelapse", false)) {
+            FocusAchievementDialog.newInstance(sample).show(supportFragmentManager, FocusAchievementDialog.TAG)
+            return
+        }
+        val withBreaks = intent.getBooleanExtra("breaks", false)
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                FocusTimelapse.writeDebugSample(this@FragmentActivity, sample.endMs - sample.focusMs, sample.endMs, withBreaks)
+            }
+            if (supportFragmentManager.isStateSaved) return@launch
+            FocusAchievementDialog.newInstance(sample).show(supportFragmentManager, FocusAchievementDialog.TAG)
+        }
+    }
+
+    // Room and DataStore both notify across processes, so a session the service finishes
+    // while the app is open shows its card right away.
+    private fun watchFocusAchievements() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            FocusTimelapse.deleteStale(this@FragmentActivity, System.currentTimeMillis())
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val prefs = getSharedPreferences("AppPreferences", Context.MODE_PRIVATE)
+                combine(
+                    AppDatabase.getInstance(this@FragmentActivity).focusStatsDao().getAllSessionsFlow(),
+                    DataStoreManager(this@FragmentActivity).settings
+                ) { rows, settings ->
+                    FocusAchievement.findNew(
+                        rows,
+                        settings,
+                        prefs.getLong(FocusAchievement.PREF_LAST_CELEBRATED_END, 0L),
+                        System.currentTimeMillis(),
+                        ZoneId.systemDefault()
+                    )
+                }.flowOn(Dispatchers.Default).collect { achievement ->
+                    if (achievement == null || !prefs.getBoolean("hasAcceptedTerms", false)) return@collect
+                    if (supportFragmentManager.isStateSaved) return@collect
+                    if (supportFragmentManager.findFragmentByTag(FocusAchievementDialog.TAG) != null) return@collect
+                    prefs.edit().putLong(FocusAchievement.PREF_LAST_CELEBRATED_END, achievement.endMs).apply()
+                    FocusAchievementDialog.newInstance(achievement)
+                        .show(supportFragmentManager, FocusAchievementDialog.TAG)
                 }
             }
         }
@@ -217,24 +309,37 @@ class FragmentActivity : AppCompatActivity() {
     }
 
     // The changelog shown here is the same file fastlane ships to the stores,
-    // copied into assets/changelogs/<versionCode>.txt at build time.
+    // copied into assets/changelogs/<versionCode>.txt at build time. The Play build's own code
+    // runs ahead, so the file is picked by the shared code.
     // Returns true when the dialog was shown.
     private fun maybeShowWhatsNew(): Boolean {
         val prefs = getSharedPreferences("AppPreferences", Context.MODE_PRIVATE)
+        val currentVersion = neth.iecal.curbox.BuildConfig.VERSION_CODE
+
+        // An app that was never updated since install has nothing new to show. Record the
+        // version now, since the terms and onboarding launches below skip recording it.
+        val packageInfo = packageManager.getPackageInfo(packageName, 0)
+        if (packageInfo.firstInstallTime == packageInfo.lastUpdateTime) {
+            prefs.edit().putInt("lastSeenVersionCode", currentVersion).apply()
+            return false
+        }
 
         // A user who has not agreed to the terms yet is looking at that dialog.
         // Leave the version unrecorded so the changelog shows on the next launch.
         if (!prefs.getBoolean("hasAcceptedTerms", false)) return false
 
-        val currentVersion = neth.iecal.curbox.BuildConfig.VERSION_CODE
+        // Existing users who are shown onboarding again get the changelog after it.
+        val isFirstLaunchComplete = prefs.getBoolean("isFirstLaunchComplete", false)
+        if (isFirstLaunchComplete && OnboardingState.shouldShow(this)) return false
+
         if (prefs.getInt("lastSeenVersionCode", 0) == currentVersion) return false
         prefs.edit().putInt("lastSeenVersionCode", currentVersion).apply()
 
         // Someone still in onboarding just installed the app, so nothing is new to them.
-        if (!prefs.getBoolean("isFirstLaunchComplete", false)) return false
+        if (!isFirstLaunchComplete) return false
 
         val changelog = try {
-            assets.open("changelogs/$currentVersion.txt").bufferedReader().use { it.readText() }.trim()
+            assets.open("changelogs/${neth.iecal.curbox.BuildConfig.CHANGELOG_VERSION_CODE}.txt").bufferedReader().use { it.readText() }.trim()
         } catch (e: Exception) {
             return false
         }
@@ -245,6 +350,25 @@ class FragmentActivity : AppCompatActivity() {
             .setMessage(changelog)
             .setPositiveButton(R.string.whats_new_dismiss, null)
             .setOnDismissListener { if (!isFinishing) ExtensionPromo.maybeShow(this) }
+            .show()
+        return true
+    }
+
+    // Asked once after the update that undid the old built in lock. Returns true when shown.
+    private suspend fun maybeAskToSetUpLockAgain(): Boolean {
+        val dataStoreManager = DataStoreManager(this)
+        if (!dataStoreManager.settings.first().askToSetUpLockAgain) return false
+        dataStoreManager.updateAskToSetUpLockAgain(false)
+        if (isFinishing) return false
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.old_lock_removed_title)
+            .setMessage(R.string.old_lock_removed_message)
+            .setNegativeButton(R.string.old_lock_removed_later, null)
+            .setPositiveButton(R.string.old_lock_removed_set_up) { _, _ ->
+                startActivity(Intent(this, FragmentActivity::class.java).apply {
+                    putExtra("fragment", TamperProtectionFragment.FRAGMENT_ID)
+                })
+            }
             .show()
         return true
     }
@@ -275,13 +399,24 @@ class FragmentActivity : AppCompatActivity() {
         else -> AllAppsUsageFragment()
     }
 
-    private fun showTab(itemId: Int, commitNow: Boolean = false) {
+    /** Moves from [fromItemId] in the direction of the new tab, or shows it at once when there is none. */
+    private fun showTab(itemId: Int, fromItemId: Int? = null) {
         val tag = tabTags[itemId] ?: return
         val fm = supportFragmentManager
 
-          fm.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        // A tab from a tap moments ago may still be waiting to be added. Until it is, it can't
+        // be found by tag, so it would stay on screen under this one or be added twice.
+        fm.executePendingTransactions()
 
-        val transaction = fm.beginTransaction()
+        // Runs together with the transaction below, so a screen opened on top of
+        // the old tab moves straight to the new one.
+        fm.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+
+        val transaction = fm.beginTransaction().setReorderingAllowed(true)
+        if (fromItemId != null) {
+            val order = tabTags.keys
+            if (order.indexOf(itemId) > order.indexOf(fromItemId)) transaction.moveForward() else transaction.moveBack()
+        }
 
         for ((id, otherTag) in tabTags) {
             if (id != itemId) {
@@ -296,19 +431,6 @@ class FragmentActivity : AppCompatActivity() {
             transaction.show(target)
         }
 
-        if (commitNow) transaction.commitNow() else transaction.commit()
-    }
-
-    private fun switchTab(itemId: Int) {
-        val container = findViewById<android.view.View>(R.id.fragment_holder)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            BlurFadeAnimator.fadeOut(container) {
-                showTab(itemId, commitNow = true)
-                BlurFadeAnimator.fadeIn(container)
-            }
-        } else {
-            showTab(itemId)
-        }
+        transaction.commit()
     }
 }

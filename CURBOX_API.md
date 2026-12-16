@@ -383,7 +383,7 @@ for commands with no arguments. Only include arguments relevant to the operation
 
 ### Delayed settings and retries
 
-Restriction weakening can be held by settings change delay or by tamper protection. Stricter
+Restriction weakening can be held by the settings change delay. Stricter
 changes generally apply immediately and remove the pending value for that settings field. These
 rules also apply to API changes, because commands use the normal settings update paths.
 
@@ -442,8 +442,8 @@ val status = withContext(Dispatchers.IO) {
 | Command | Arguments | Scope |
 | --- | --- | --- |
 | `SET_APP_BLOCKER_GROUP` | `target`, `enable` | One existing app blocker group |
-| `SET_KEYWORD_BLOCKER` | `enable` | Global keyword blocker toggle |
-| `SET_KEYWORD_GROUP` | `target`, `enable` | One existing keyword group |
+| `SET_KEYWORD_BLOCKER` | `enable` | Global toggle for the unsupported browser rule |
+| `SET_KEYWORD_GROUP` | `target`, `enable` | One existing app blocker group that lists websites |
 | `SET_REEL_BLOCKER` | `enable` | Global reel blocker toggle |
 | `SET_UI_HIDER` | `enable` | Global UI hider toggle; fails on Play Store builds |
 | `SET_GRAYSCALE_GROUP` | `target`, `enable` | One existing grayscale group |
@@ -453,8 +453,10 @@ Group commands validate that the ID exists. Discover IDs with the matching list,
 opaque strings. A focus ID is not interchangeable with an app blocker or grayscale ID.
 
 Enabling a group preserves its current selected apps, schedule, limits, and warning settings. It
-does not mean its restrictions must trigger immediately. A keyword group still needs the global
-keyword blocker enabled. Several app groups may cover the same app; disabling one does not disable
+does not mean its restrictions must trigger immediately. Websites and keywords are part of app
+blocker groups and share the group's schedule and usage limit, so a keyword group ID is the same
+as its app blocker group ID. Website blocking does not depend on `SET_KEYWORD_BLOCKER`; that toggle
+only controls blocking browsers Curbox cannot read. Several app groups may cover the same app; disabling one does not disable
 the others. A global toggle does not expose individual per app reel configuration through the API.
 
 Grayscale settings can be updated even on a flavor without grayscale capability. In particular,
@@ -565,8 +567,8 @@ Do not rely on array order, assume an item exists, or use a group name as a uniq
 | `FOCUS_GROUPS` | `id`: string, `name`: string, `apps`: integer count, `websites`: integer count, `blockMode`: string, `exitable`: boolean, `autoTurnOnDnd`: boolean |
 | `FOCUS_GROUP_DETAILS` | Version 7. Same as `FOCUS_GROUPS`, but `websites` is the sorted list of the group's website keywords and `packages` the sorted list of its apps (`apps` stays a count). |
 | `APP_BLOCKER_GROUPS` | `id`: string, `name`: string, `isActive`: boolean, `apps`: integer count |
-| `KEYWORD_GROUPS` | `id`: string, `name`: string, `isActive`: boolean, `keywords`: integer count |
-| `GRAYSCALE_GROUPS` | `id`: string, `name`: string, `isActive`: boolean, `apps`: integer count |
+| `KEYWORD_GROUPS` | `id`: string, `name`: string, `isActive`: boolean, `keywords`: integer count, including the websites in imported lists. Lists the app blocker groups that have websites or keywords. |
+| `GRAYSCALE_GROUPS` | `id`: string, `name`: string, `isActive`: boolean, `apps`: integer count, `excludeSelectedApps`: boolean (when true, `apps` counts the apps that stay in color) |
 | `AUTO_DND_GROUPS` | `id`: string, `name`: string, `autoTurnOnDnd`: boolean |
 | `UI_HIDER_SCRIPTS` | `id`: string, `label`: string, `packageName`: string, `isEnabled`: boolean |
 | `UNLOCK_CONDITIONS` | `packageName`: string, `id`: string, `label`: string, `activityName`: string, `signingCertificates`: array of strings |
@@ -716,7 +718,7 @@ behavior. Otherwise, the configured unlock interval controls access. A provider 
 longer duration in its result. Other blocker groups covering the target still apply independently.
 
 Removing or switching an existing warning requirement is conservatively treated as a weakening
-and follows the normal settings change delay and tamper protection rules. Deleting a provider
+and follows the normal settings change delay rules. Deleting a provider
 registration does not remove the requirement from a saved group's warning settings.
 
 ### Declare the check activity
@@ -983,7 +985,7 @@ The sample checks no real location or practice data.
 | `FAILED` for a targeted toggle | Refresh its group list; verify that `target` is the correct kind of existing ID. |
 | `FAILED` for focus start/stop | A live session may disallow early exit, or the target group may be missing. |
 | `FAILED` when registering | Check field validation, exported/enabled activity, owning package, manifest permission, duplicate ID definition, signing certificates, and the 50 item limit. |
-| `OK` but a blocker stays enabled | The weaker change may be pending, tamper gated, or another group still blocks the target. |
+| `OK` but a blocker stays enabled | The weaker change may be pending, or another group still blocks the target. |
 | `OK` but no blocking occurs | Check accessibility service state, schedules, limits, group membership, and relevant global toggles. |
 | DND returns `OK` but does not change | Curbox lacks policy access, the filter was already changed, or Curbox did not record ownership of DND. |
 | Grayscale returns `OK` but has no effect | Check flavor capability and secure settings access; the command itself does not reject Play Store builds. |

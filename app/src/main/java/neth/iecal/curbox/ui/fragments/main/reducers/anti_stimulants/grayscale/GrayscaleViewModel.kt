@@ -14,19 +14,25 @@ import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.GrayscaleGroup
 import neth.iecal.curbox.data.models.TimeInterval
 import neth.iecal.curbox.utils.DataStoreManager
+import neth.iecal.curbox.utils.ListedGroup
 
 class GrayscaleViewModel(application: Application) : AndroidViewModel(application) {
     private val dataStoreManager = DataStoreManager(application)
     
+    /** The groups the user asked for, including changes that are still waiting. For editing. */
     private val _groups = MutableStateFlow<List<GrayscaleGroup>>(emptyList())
     val groups: StateFlow<List<GrayscaleGroup>> = _groups
+    /** The groups as they work right now. For showing. */
+    private val _listedGroups = MutableStateFlow<List<ListedGroup<GrayscaleGroup>>>(emptyList())
+    val listedGroups: StateFlow<List<ListedGroup<GrayscaleGroup>>> = _listedGroups
 
     var currentTimeConfig: AppTimeConfig = AppTimeConfig()
 
     init {
         viewModelScope.launch {
-            dataStoreManager.settingsForEditing.collectLatest { settings ->
-                _groups.value = settings.grayscaleGroups
+            dataStoreManager.liveAndRequested.collectLatest { settings ->
+                _groups.value = settings.requested.grayscaleGroups
+                _listedGroups.value = settings.grayscaleGroups()
             }
         }
     }
@@ -53,10 +59,6 @@ class GrayscaleViewModel(application: Application) : AndroidViewModel(applicatio
         updateGroups(currentGroups)
     }
 
-    fun updateGroup(group: GrayscaleGroup) = viewModelScope.launch {
-        updateGroupAndWait(group)
-    }
-
     suspend fun updateGroupAndWait(group: GrayscaleGroup) {
         val currentSettings = dataStoreManager.settingsForEditing.first()
         val currentGroups = currentSettings.grayscaleGroups.toMutableList()
@@ -66,6 +68,19 @@ class GrayscaleViewModel(application: Application) : AndroidViewModel(applicatio
             updateGroups(currentGroups)
         }
     }
+
+    fun setGroupActive(groupId: String, isActive: Boolean) = viewModelScope.launch {
+        dataStoreManager.setGrayscaleGroupActive(groupId, isActive)
+        requestGrayscaleRefresh()
+    }
+
+    fun undoWaitingChange(groupId: String) {
+        viewModelScope.launch { dataStoreManager.undoWaitingGrayscaleGroup(groupId) }
+    }
+
+    suspend fun hasWaitingChange(groupId: String): Boolean =
+        dataStoreManager.liveAndRequested.first().grayscaleGroups()
+            .any { it.group.groupId == groupId && it.waiting != null }
 
     private suspend fun updateGroups(newGroups: List<GrayscaleGroup>) {
         dataStoreManager.updateGrayscaleGroups(newGroups)

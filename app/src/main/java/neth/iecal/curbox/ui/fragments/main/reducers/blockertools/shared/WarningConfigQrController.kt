@@ -15,6 +15,7 @@ import com.journeyapps.barcodescanner.BarcodeEncoder
 import com.journeyapps.barcodescanner.ScanOptions
 import neth.iecal.curbox.R
 import neth.iecal.curbox.databinding.FragmentWarningConfigBinding
+import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.ui.activity.PortraitCaptureActivity
 import java.util.UUID
 
@@ -67,7 +68,7 @@ internal class WarningConfigQrController(
         keyListRenderer.render(
             binding.qrListContainer,
             currentKeys,
-            "QR/Barcode",
+            R.string.warning_saved_code_label,
             ::refreshKeyList
         )
     }
@@ -109,14 +110,12 @@ internal class WarningConfigQrController(
         pendingDuration = duration
         val options = ScanOptions()
         options.setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-        options.setPrompt(
-            "Scan a QR code or barcode to unlock the blocker later. You can use almost any code, even one from a product box at home, so there’s no need to print a new one!"
-        )
+        options.setPrompt(fragment.getString(R.string.warning_scan_qr_code_prompt))
         options.setCameraId(0)
         options.setBeepEnabled(false)
         options.setBarcodeImageEnabled(true)
         options.setCaptureActivity(PortraitCaptureActivity::class.java)
-        barcodeLauncher.launch(options)
+        PermissionDisclosure.CAMERA_SCAN.showIfNeeded(fragment.requireContext()) { barcodeLauncher.launch(options) }
     }
 
     private fun saveImageToGallery(bitmap: Bitmap) {

@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Only used to import past usage on request. Daily tracking does not need it. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
 <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Location based app groups. Checked from the accessibility service while in the background. -->
@@ -22,18 +26,40 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Focus timelapse: takes desk photos or screen pictures while a focus session runs. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Focus beats: plays music made on the phone while a focus session runs. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Saving a focus card to the gallery on Android 9 and older. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
     <!-- Granted once through Shizuku (pm grant) so grayscale can write secure
          settings directly. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Commitment Lock lends Curbox its rights. See utils/AntiUninstallBridge.kt. -->
+    <queries>
+        <package android:name="app.ultimateblocker.lock" />
+        <!-- The community invite and the star ask only show to people who have these apps. -->
+        <package android:name="com.discord" />
+        <package android:name="com.github.android" />
+    </queries>
+
     <application
         android:name=".Curbox"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
-        android:icon="@drawable/logo"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@drawable/logo"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Curbox"
         tools:targetApi="34">
@@ -43,7 +69,8 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Curbox.TransparentDialog" />
+            android:theme="@style/Theme.Curbox.WarningOverlay"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".ui.activity.SipStretchBreakActivity"
@@ -55,18 +82,11 @@
         <activity
             android:name=".ui.activity.UrgeSurfActivity"
             android:excludeFromRecents="true"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Curbox" />
 
-        <activity
-            android:name=".ui.activity.PendingChangeReviewActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.Curbox.TransparentDialog" />
-        
         <activity
             android:name=".ui.activity.FragmentActivity"
             android:exported="true"
@@ -111,7 +131,7 @@
         <service
             android:name=".services.AppBlockerService"
             android:exported="true"
-            android:label="Ultimate Blocker"
+            android:label="@string/app_blocker_service_label"
             android:process=":app_blocker_service"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -124,7 +144,7 @@
                 android:resource="@xml/app_blocker_service_config" />
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="App blocking and usage monitoring for digital wellbeing" />
+                android:value="@string/app_blocker_service_description" />
         </service>
 
         <!-- Holds notifications for Scheduled Notifications. Runs beside the blocker so the
@@ -146,8 +166,25 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Accessibility node inspection for building UI hider scripts" />
+                android:value="@string/ui_hider_service_description" />
         </service>
+
+        <service
+            android:name=".services.FocusTimelapseService"
+            android:exported="false"
+            android:foregroundServiceType="camera|mediaProjection" />
+
+        <service
+            android:name=".services.FocusBeatsService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Keeps Curbox running while a focus video is made, so it finishes after the user leaves.
+             A short service needs no extra permission and stops on its own after a few minutes. -->
+        <service
+            android:name=".services.FocusVideoService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <service
             android:name=".services.ServiceWatchdogJob"
@@ -169,6 +206,11 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <service
+            android:name=".services.UsageRecapJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".receivers.BootReceiver"
             android:exported="true">
@@ -176,6 +218,15 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The Commitment Lock app says when its lock changes. It only makes Curbox check again. -->
+        <receiver
+            android:name=".receivers.AntiUninstallLockReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.ultimateblocker.lock.LOCK_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -214,7 +265,7 @@
             android:resource="@xml/shortcuts" />
 
         <receiver android:name=".ui.widgets.ReelsWidgetProvider"
-            android:label="Reel Stats"
+            android:label="@string/reels_widget_label"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -226,8 +277,29 @@
         </receiver>
 
 
+        <receiver android:name=".ui.widgets.ArtWidgetProvider"
+            android:label="@string/art_widget_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_art_metadata" />
+        </receiver>
+
+        <activity
+            android:name=".ui.widgets.ArtWidgetConfigureActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.Curbox.DialogHost">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver android:name=".ui.widgets.ScreentimeWidgetProvider"
-            android:label="ScreenTime Stats"
+            android:label="@string/screentime_widget_label"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

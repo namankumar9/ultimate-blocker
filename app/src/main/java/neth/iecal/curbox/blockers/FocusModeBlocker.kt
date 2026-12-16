@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -18,11 +20,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.google.gson.Gson
 import kotlinx.coroutines.withContext
+import neth.iecal.curbox.Constants
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.db.AppDatabase
 import neth.iecal.curbox.data.db.FocusStatsEntity
+import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.FocusBlockMode
 import neth.iecal.curbox.data.models.ManualFocusGroup
 import neth.iecal.curbox.data.models.PomodoroPhase
@@ -30,8 +35,11 @@ import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.hardcoded.URL_BAR_ID_LIST
 import neth.iecal.curbox.services.AppBlockerService
 import neth.iecal.curbox.services.BaseBlockingService
+import neth.iecal.curbox.ui.activity.WarningActivity
 import neth.iecal.curbox.utils.AppSuspendHelper
+import neth.iecal.curbox.utils.CompiledKeywords
 import neth.iecal.curbox.utils.FocusModeSoundPlayer
+import neth.iecal.curbox.utils.LauncherSuspender
 import neth.iecal.curbox.utils.TimerNotification
 import neth.iecal.curbox.utils.getCurrentKeyboardPackageName
 import neth.iecal.curbox.utils.getDefaultLauncherPackageName
@@ -47,6 +55,7 @@ class FocusModeBlocker : BaseBlocker() {
         private const val TIMER_NOTIFICATION_ID = 1002
         const val INTENT_ACTION_REFRESH_FOCUS_MODE = "neth.iecal.curbox.refresh.focus_mode"
         const val INTENT_ACTION_UNSUSPEND_ALL = "neth.iecal.curbox.unsuspend_all_apps"
+        private val FOCUS_WARNING_CONFIG = AppBlockerWarningScreenConfig(message = emptyList(), isProceedDisabled = true)
     }
 
     @Volatile private var focusModeData: ManualFocusModeData? = null
@@ -58,13 +67,12 @@ class FocusModeBlocker : BaseBlocker() {
     private lateinit var soundPlayer: FocusModeSoundPlayer
     private lateinit var crashLogger: CrashLogger
     private val keywordBlocker = KeywordBlocker()
-    private var focusKeywordsPatterns = Pair(emptyList<Regex>(), emptyList<String>())
+    private var focusKeywordsPatterns = CompiledKeywords.EMPTY
     private val blockerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val statsMutex = Mutex()
+    private val warningHandler = Handler(Looper.getMainLooper())
 
     @Volatile private var essentialPackages: Set<String> = emptySet()
-
-    @Volatile private var currentlySuspendedPackages = setOf<String>()
 
     @Volatile private var isDndRequested = false
 
@@ -82,18 +90,8 @@ class FocusModeBlocker : BaseBlocker() {
             )
         }
 
-        val toSuspend = newSuspendedPackages - currentlySuspendedPackages
-        val toUnsuspend = currentlySuspendedPackages - newSuspendedPackages
+        service.launcherSuspender.setPackages(LauncherSuspender.Source.FOCUS_MODE, newSuspendedPackages)
 
-        if (toSuspend.isNotEmpty()) {
-            AppSuspendHelper.suspendApps(toSuspend.toList())
-        }
-        if (toUnsuspend.isNotEmpty()) {
-            AppSuspendHelper.unsuspendApps(toUnsuspend.toList())
-        }
-
-        currentlySuspendedPackages = newSuspendedPackages
-        
         if (isDndRequested != shouldDndBeOn) {
             isDndRequested = shouldDndBeOn
             service.syncDndState()
@@ -164,15 +162,14 @@ class FocusModeBlocker : BaseBlocker() {
         }
     }
 
-    private suspend fun reconcilePomodoroStats(settings: Settings) = statsMutex.withLock {
+    private suspend fun reconcileFocusStats(settings: Settings) = statsMutex.withLock {
         val pomodoro = settings.activePomodoroState
-        if (!pomodoro.isActive) return@withLock
         val groupId = settings.activeManualFocusGroupId.first ?: return@withLock
         val endTimeInMillis = settings.activeManualFocusGroupId.second
         val statsDao = AppDatabase.getInstance(service).focusStatsDao()
         val runningForGroup = statsDao.getRunningSessions().filter { it.groupId == groupId }
 
-        if (pomodoro.phase == PomodoroPhase.BREAK) {
+        if (pomodoro.isActive && pomodoro.phase == PomodoroPhase.BREAK) {
             for (session in runningForGroup) {
                 statsDao.update(
                     session.copy(
@@ -187,13 +184,18 @@ class FocusModeBlocker : BaseBlocker() {
         if (runningForGroup.any { it.estimatedEndTimeInMillis == endTimeInMillis }) {
             return@withLock
         }
+        val now = System.currentTimeMillis()
+        // A session or Pomodoro round that has not ended yet was given more time, so it keeps going.
+        val extended = runningForGroup.firstOrNull {
+            it.estimatedEndTimeInMillis > now && it.estimatedEndTimeInMillis < endTimeInMillis
+        }
+        if (extended != null) {
+            statsDao.update(extended.copy(estimatedEndTimeInMillis = endTimeInMillis))
+            return@withLock
+        }
+        if (!pomodoro.isActive) return@withLock
         for (session in runningForGroup) {
-            statsDao.update(
-                session.copy(
-                    status = 1,
-                    actualEndTimeInMillis = session.estimatedEndTimeInMillis
-                )
-            )
+            statsDao.update(session.stoppedAt(now))
         }
         statsDao.insert(
             FocusStatsEntity(
@@ -201,7 +203,8 @@ class FocusModeBlocker : BaseBlocker() {
                 startTimeInMillis = endTimeInMillis - pomodoro.currentPhaseDurationMs(),
                 estimatedEndTimeInMillis = endTimeInMillis,
                 actualEndTimeInMillis = 0L,
-                status = 0
+                status = 0,
+                pomodoroCycleId = pomodoro.cycleId
             )
         )
     }
@@ -218,7 +221,7 @@ class FocusModeBlocker : BaseBlocker() {
     }
 
     fun doFocusModeCheck(event: AccessibilityEvent?) {
-        val packageName = event?.packageName?.toString() ?: return
+        val packageName = event?.let(service.webAppResolver::appPackageOf) ?: return
         if (packageName == service.packageName) return
         if (!service.isDelayOver(1000)) return
 
@@ -228,26 +231,16 @@ class FocusModeBlocker : BaseBlocker() {
             return
         }
 
-        if (lastPackage != packageName) {
-            lastPackage = packageName
-            when (currentFocusModeData.focusGroupData.blockMode) {
-                FocusBlockMode.BLOCK_SELECTED -> {
-                    if (currentFocusModeData.focusGroupData.packages.contains(packageName)) {
-                        service.pressHome()
-
-                        Log.d("focus mode","home pressed $packageName")
-                        return
-                    }
-                }
-                FocusBlockMode.BLOCK_ALL_EXCEPT_SELECTED -> {
-                    if (!currentFocusModeData.focusGroupData.packages.contains(packageName)) {
-                        service.pressHome()
-                        Log.d("focus mode","home pressed $packageName")
-
-                        return
-                    }
-                }
-            }
+        val isNewApp = lastPackage != packageName
+        lastPackage = packageName
+        // A blocked app can reopen itself on top of the warning without another app in between.
+        if (isAppBlocked(currentFocusModeData.focusGroupData, packageName) &&
+            (isNewApp || service.activeAppPackage() == packageName)
+        ) {
+            service.pressHome()
+            showBlockedScreen(isPressHome = true)
+            Log.d("focus mode","home pressed $packageName")
+            return
         }
 
         if (currentFocusModeData.focusGroupData.keywords.isNotEmpty() &&
@@ -260,12 +253,51 @@ class FocusModeBlocker : BaseBlocker() {
                 if (keywordBlocker.isFocusWebsiteBlocked(packageName, focusKeywordsPatterns, currentFocusModeData.focusGroupData.blockMode)) {
                     if (now - lastBlockTime > 1500) {
                         service.pressBack()
+                        showBlockedScreen(isPressHome = false)
                         Log.d("focus mode","back pressed")
                         lastBlockTime = now
                     }
                 }
             }
         }
+    }
+
+    private fun isAppBlocked(group: ManualFocusGroup, packageName: String): Boolean =
+        when (group.blockMode) {
+            FocusBlockMode.BLOCK_SELECTED -> group.packages.contains(packageName)
+            FocusBlockMode.BLOCK_ALL_EXCEPT_SELECTED -> !group.packages.contains(packageName)
+        }
+
+    /**
+     * Called when the user taps an app that [LauncherSuspender] paused.
+     * Shows the focus screen and returns true when focus mode still blocks the app.
+     */
+    fun onSuspendedAppOpened(packageName: String): Boolean {
+        val currentFocusModeData = focusModeData ?: return false
+        if (currentFocusModeData.endTimeInMillis <= System.currentTimeMillis()) return false
+        if (!isAppBlocked(currentFocusModeData.focusGroupData, packageName)) return false
+        lastPackage = ""
+        service.pressHome()
+        showBlockedScreen(isPressHome = true)
+        return true
+    }
+
+    private fun showBlockedScreen(isPressHome: Boolean) {
+        warningHandler.removeCallbacksAndMessages(null)
+        warningHandler.postDelayed({
+            try {
+                val intent = Intent(service, WarningActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                    putExtra("mode", Constants.WARNING_SCREEN_MODE_FOCUS_MODE)
+                    putExtra("is_press_home", isPressHome)
+                    putExtra("warning_config", Gson().toJson(FOCUS_WARNING_CONFIG))
+                }
+                service.startActivity(intent)
+            } catch (e: Exception) {
+                crashLogger.logNonFatalError(e)
+            }
+        }, 100)
     }
 
     fun setupReceivers() {
@@ -350,11 +382,11 @@ class FocusModeBlocker : BaseBlocker() {
                 }
 
                 try {
-                    reconcilePomodoroStats(settings)
+                    reconcileFocusStats(settings)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
-                    Log.e("FocusMode", "Failed to reconcile Pomodoro stats", t)
+                    Log.e("FocusMode", "Failed to reconcile focus stats", t)
                     crashLogger.logNonFatalError(Exception(t))
                 }
 
@@ -393,6 +425,7 @@ class FocusModeBlocker : BaseBlocker() {
     }
 
     fun onDestroy() {
+        warningHandler.removeCallbacksAndMessages(null)
         settingsJob?.cancel()
         phaseTransitionJob?.cancel()
         if (this::notificationManager.isInitialized) {

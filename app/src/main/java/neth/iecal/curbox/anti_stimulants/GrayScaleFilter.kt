@@ -20,7 +20,10 @@ import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.blockers.BaseBlocker
 import neth.iecal.curbox.data.models.GrayscaleGroup
 import neth.iecal.curbox.data.models.TimeInterval
+import neth.iecal.curbox.data.models.runningFocusGroup
 import neth.iecal.curbox.services.BaseBlockingService
+import neth.iecal.curbox.trackers.GhostAppDetector
+import neth.iecal.curbox.ui.overlay.GrayscaleOverlayManager
 import neth.iecal.curbox.utils.GrayscaleControl
 import neth.iecal.curbox.utils.getCurrentKeyboardPackageName
 import java.util.Calendar
@@ -29,11 +32,15 @@ class GrayScaleFilter : BaseBlocker() {
 
     companion object {
         const val INTENT_ACTION_REFRESH_GRAYSCALE = "neth.iecal.curbox.refresh.grayscale"
+        private const val SHORTCUT_SETTLE_MS = 1_500L
         private const val TARGET_EVENTS_MASK = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
     }
 
     private lateinit var service: BaseBlockingService
     private val grayscaleControl = GrayscaleControl()
+    private var overlayManager: GrayscaleOverlayManager? = null
+    private var shortcutPressPending = false
+    private var shortcutWorks = true
     private var ignoredGrayScalePackages: List<String> = listOf()
     private var lastPackageName: String? = null
     private var settingsJob: Job? = null
@@ -49,16 +56,27 @@ class GrayScaleFilter : BaseBlocker() {
 
     @Volatile
     private var grayscaleGroups: List<GrayscaleGroup> = emptyList()
+    // Groups the running focus session turns on, even when paused or outside their schedule.
+    @Volatile
+    private var focusGroupIds: Set<String> = emptySet()
+    @Volatile
+    private var ghostApps: Set<String> = emptySet()
 
     fun doGrayscaleCheck(event: AccessibilityEvent?) {
         if (event == null || (event.eventType and TARGET_EVENTS_MASK) == 0) return
 
         val currentPackageName = event.packageName?.toString() ?: return
+        // Adding or removing the gray overlay sends events from our own package. Only treat
+        // them as "Curbox is open" when Curbox really owns the active window, or it flickers.
+        if (currentPackageName == service.packageName && overlayManager?.isShowing == true &&
+            service.rootInActiveWindow?.packageName?.toString() != service.packageName) return
         applyForPackage(currentPackageName)
     }
 
     private fun applyForPackage(currentPackageName: String, force: Boolean = false) {
         if (destroyed) return
+        // Without an active group grayscale is the user's own setting, so leave it alone.
+        if (!hasActiveGroup()) return
         
         // Skip check if it's the same package or system UI or keyboard
         // We don't skip Curbox here because we want to disable grayscale when user is in the app
@@ -66,10 +84,9 @@ class GrayScaleFilter : BaseBlocker() {
             currentPackageName == "com.android.systemui" ||
             ignoredGrayScalePackages.contains(currentPackageName)) return
 
-        lastPackageName = currentPackageName
-
         if (currentPackageName == service.packageName) {
-            grayscaleControl.disableGrayscale(service)
+            lastPackageName = currentPackageName
+            setGrayscale(false)
             return
         }
 
@@ -79,39 +96,85 @@ class GrayScaleFilter : BaseBlocker() {
         val currentDay = if (calDay == Calendar.SUNDAY) 6 else calDay - 2
         val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
-        var shouldGrayscale = false
+        // Groups combine like app blocker groups: the app turns gray when any group asks for it.
+        // An exception in an "everywhere except" group only stops that group, so an app another
+        // group lists by name, or that another "everywhere except" group does not except, stays gray.
+        val shouldGrayscale = grayscaleGroups.any { group ->
+            val isOn = (group.isActive && isScheduledNow(group, currentDay, currentMinutes)) ||
+                group.groupId in focusGroupIds
+            isOn && group.packages.contains(currentPackageName) != group.excludeSelectedApps
+        }
 
-        // Don't grayscale Curbox itself to ensure usability
-            for (group in grayscaleGroups) {
-                if (!group.isActive) continue
+        // A ghost app's blip may turn the screen gray but never back to color.
+        if (!force && !shouldGrayscale && currentPackageName in ghostApps) return
 
-                if (group.packages.contains(currentPackageName)) {
-                    val config = group.timeConfig
-                    val intervals = if (config.isEveryday) {
-                        config.everydayIntervals
-                    } else {
-                        config.dailyIntervals[currentDay]
-                    }
+        lastPackageName = currentPackageName
+        setGrayscale(shouldGrayscale)
+    }
 
-                    if (intervals == null || intervals.isEmpty()) {
-                        shouldGrayscale = true
-                        break
-                    } else {
-                        val isInInterval = intervals.any { isWithinInterval(currentMinutes, it) }
-                        if (isInInterval) {
-                            shouldGrayscale = true
-                            break
-                        }
-                    }
-                }
+    private fun hasActiveGroup(): Boolean =
+        grayscaleGroups.any { it.isActive || it.groupId in focusGroupIds }
+
+    private fun isScheduledNow(group: GrayscaleGroup, currentDay: Int, currentMinutes: Int): Boolean {
+        val config = group.timeConfig
+        val intervals = if (config.isEveryday) config.everydayIntervals else config.dailyIntervals[currentDay]
+        return intervals.isNullOrEmpty() || intervals.any { isWithinInterval(currentMinutes, it) }
+    }
+
+    /** Writes only when the state differs, so app switches don't keep rewriting the setting. */
+    private fun setGrayscale(enable: Boolean) {
+        if (!GrayscaleControl.canUseSystemGrayscale(service)) {
+            val shortcutAction = if (shortcutWorks) GrayscaleControl.shortcutToggleAction(service) else null
+            if (shortcutAction != null) {
+                setOverlay(false)
+                toggleThroughShortcut(enable, shortcutAction)
+            } else {
+                setOverlay(enable)
             }
-
-        if (shouldGrayscale) {
-            Log.d("GrayScaleFilter", "Enabling monochrome for $currentPackageName")
+            return
+        }
+        // Access was granted while the overlay was up: hand over to the system filter.
+        setOverlay(false)
+        if (grayscaleControl.isGrayscaleEnabled(service) == enable) return
+        if (enable) {
+            Log.d("GrayScaleFilter", "Enabling monochrome for $lastPackageName")
             grayscaleControl.enableGrayscale(service)
         } else {
-            Log.d("GrayScaleFilter", "Disabling monochrome for $currentPackageName")
+            Log.d("GrayScaleFilter", "Disabling monochrome for $lastPackageName")
             grayscaleControl.disableGrayscale(service)
+        }
+    }
+
+    /**
+     * Presses the user's accessibility shortcut, which flips system grayscale on or off.
+     * The switch lands a moment later, so a second press before then would undo the first.
+     */
+    private fun toggleThroughShortcut(enable: Boolean, action: Int) {
+        if (grayscaleControl.isGrayscaleEnabled(service) == enable) return
+        if (shortcutPressPending) return
+        shortcutPressPending = true
+        Log.d("GrayScaleFilter", "Pressing accessibility shortcut, grayscale=$enable for $lastPackageName")
+        service.performGlobalAction(action)
+        handler.postDelayed({
+            shortcutPressPending = false
+            if (destroyed) return@postDelayed
+            if (grayscaleControl.isGrayscaleEnabled(service) != enable) {
+                // Something like a confirm dialog got in the way. Use the overlay until the
+                // next refresh instead of pressing the shortcut over and over.
+                Log.w("GrayScaleFilter", "Accessibility shortcut did not switch grayscale, using overlay")
+                shortcutWorks = false
+            }
+            recheckCurrentPackage()
+        }, SHORTCUT_SETTLE_MS)
+    }
+
+    private fun setOverlay(enable: Boolean) {
+        if (enable) {
+            val manager = overlayManager ?: GrayscaleOverlayManager(service).also { overlayManager = it }
+            if (!manager.isShowing) Log.d("GrayScaleFilter", "Showing gray overlay for $lastPackageName")
+            manager.show()
+        } else {
+            overlayManager?.hide()
         }
     }
 
@@ -128,6 +191,7 @@ class GrayScaleFilter : BaseBlocker() {
     fun setup(service: BaseBlockingService) {
         this.service = service
         destroyed = false
+        shortcutWorks = true
         handler.removeCallbacks(scheduleChecker)
         handler.postDelayed(scheduleChecker, 60_000L - System.currentTimeMillis() % 60_000L)
         ignoredGrayScalePackages = listOf(
@@ -138,11 +202,27 @@ class GrayScaleFilter : BaseBlocker() {
         settingsJob?.cancel()
         settingsJob = CoroutineScope(Dispatchers.IO).launch {
             service.dataStoreManager.settings.collectLatest { settings ->
+                val hadActiveGroup = hasActiveGroup()
                 grayscaleGroups = settings.grayscaleGroups
+                focusGroupIds = settings.runningFocusGroup()?.grayscaleGroupIds.orEmpty()
+                ghostApps = GhostAppDetector.ignorableGhostApps(service, settings.ghostAppsConfig)
                 Log.d("GrayScaleFilter", "Grayscale Groups loaded: $grayscaleGroups")
-                
-                handler.post { recheckCurrentPackage() }
+
+                if (hadActiveGroup && !hasActiveGroup()) {
+                    // The last active group was removed or paused: undo the grayscale it applied.
+                    handler.post { if (!destroyed) clearGrayscale() }
+                } else {
+                    handler.post { recheckCurrentPackage() }
+                }
             }
+        }
+    }
+
+    private fun clearGrayscale() {
+        try {
+            setGrayscale(false)
+        } catch (error: Exception) {
+            CrashLogger(service).logNonFatalError(error)
         }
     }
 
@@ -178,6 +258,11 @@ class GrayScaleFilter : BaseBlocker() {
         }
         settingsJob?.cancel()
         handler.removeCallbacksAndMessages(null)
+        try {
+            overlayManager?.hide()
+        } catch (error: Exception) {
+            CrashLogger(service).logNonFatalError(error)
+        }
     }
 
     private val refreshReceiver = object : BroadcastReceiver() {

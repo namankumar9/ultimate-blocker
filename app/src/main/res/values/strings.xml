@@ -4,12 +4,14 @@
     <string name="add">Add</string>
     <string name="save">Save</string>
     <string name="write_down_a_keyword">Write down a keyword</string>
-    <string name="app_icon">app_icon</string>
+    <string name="app_icon">App icon</string>
+    <!-- The Play Store build has its own copy without the banking app tip, in src/playstore/res/values. -->
     <string name="accessibility_permission_app_blocker">
         This feature needs the Display over other apps permission to work. Please turn that on first, then turn this on. If something stops working, restart the app.\n\n
         Turning this on lets Ultimate Blocker do these things for you:\n1. Block apps\n2. Block short form content\n3. Block websites and keywords\n4. Focus Mode\n5. Hide parts of an app\'s screen that distract you\n6. See how long you spend in each app\n7. Count how much short form content you scroll, and show the count in a floating overlay\n8. See which websites you visit and for how long\n\n
         Ultimate Blocker needs accessibility access to see which app, website, or screen you are on, so it can block it the way you set and keep your usage stats. Without this, none of it can work.\n\n
-        Ultimate Blocker never shares anything without your permission.
+        Ultimate Blocker never shares anything without your permission.\n\n
+        Banking app not opening? Some banking apps only work with accessibility apps from the Play Store. If yours stops working, get Ultimate Blocker from the Play Store instead. Open Settings in Ultimate Blocker to see how to switch.
         \n\n
     </string>
     <string name="admin_permission_desc">Ultimate Blocker Tamper Protection</string>
@@ -17,33 +19,190 @@
     <string name="proceed">Proceed</string>
     <string name="cancel">Cancel</string>
     <string name="proceed_in">Please wait %1$d seconds before pressing proceed</string>
+    <string name="warning_breathe_in">Breathe in</string>
+    <string name="warning_breathe_out">Breathe out</string>
+    <string name="warning_seconds_short">%1$ds</string>
+    <string name="warning_time_step_title">How many minutes do you need?</string>
+    <string name="warning_picker_minus" translatable="false">−</string>
+    <string name="warning_picker_add_minute">Add one minute</string>
+    <string name="warning_picker_remove_minute">Remove one minute</string>
+    <string name="warning_picker_hint">Hold + to add time. Each minute is heavier than the last.</string>
+    <string name="warning_picker_hint_heavy">You unlocked %1$d times in a row, so + is heavier now. Hold it to add time.</string>
     <string name="select_all">Select all</string>
     <string name="clear_all"> Clear all</string>
     <string name="focus_start">Curb Me</string>
     <string name="focus_create_group">Create Focus Group</string>
     <string name="focus_end_session">End Session</string>
     <string name="focus_end_pomodoro">End Pomodoro</string>
+    <string name="focus_add_time">Add time</string>
+    <string name="focus_add_time_title">Keep focusing longer</string>
+    <string name="focus_add_break_time_title">Make your break longer</string>
+    <string name="focus_add_time_option">Add %1$s</string>
     <string name="focus_group">Focus Group</string>
-    <string name="focus_new_group">Create New Group</string>
+    <string name="focus_new_group">New group</string>
     <string name="focus_stats">Focus Stats</string>
     <string name="focus_sessions_label">Sessions</string>
     <string name="focus_total_time_label">Total Time</string>
-    <string name="focus_streak_label">Streak</string>
     <string name="focus_avg_duration">Avg Session</string>
     <string name="focus_completion_rate">Completed</string>
-    <string name="focus_top_tags">Top Tags</string>
     <string name="focus_duration_minutes_short">%1$d min</string>
     <string name="focus_duration_hours_short">%1$d hr</string>
     <string name="focus_duration_hours_minutes_short">%1$d hr %2$d min</string>
+    <string name="focus_stats_today">Focused today</string>
+    <string name="focus_stats_focused_on">Focused on %1$s</string>
+    <string name="focus_stats_streak">%1$s in a row. Your best is %2$s.</string>
+    <string name="focus_stats_best_streak">Your best streak is %1$s.</string>
+    <string name="focus_stats_overview">Overview</string>
+    <string name="focus_stats_daily_average">Daily average</string>
+    <string name="focus_stats_empty">No focus sessions here yet. Start one and your stats will show up here.</string>
+    <string name="focus_stats_longest">Longest</string>
+    <string name="focus_stats_pomodoro_title">Pomodoro</string>
+    <string name="focus_stats_pomodoro_hint">Each Pomodoro counts as one session. Breaks do not count as focus time.</string>
+    <string name="focus_stats_pomodoros">Pomodoros</string>
+    <string name="focus_stats_rounds">Rounds done</string>
+    <string name="focus_stats_focus_time">Focus time</string>
+    <string name="focus_stats_time_of_day">When you focus</string>
+    <string name="focus_stats_groups">Groups</string>
+    <string name="focus_stats_recent">Recent sessions</string>
+    <string name="focus_stats_finished">Finished</string>
+    <string name="focus_stats_ended_early">Ended early</string>
+    <string name="focus_stats_running">Running now</string>
     <string name="focus_pomodoro">Pomodoro timer</string>
     <string name="focus_pomodoro_summary">Repeat the selected focus time with a short break between each round.</string>
     <string name="focus_pomodoro_break_minutes">Break minutes</string>
     <string name="focus_pomodoro_intervals">Focus rounds</string>
     <string name="focus_pomodoro_focus_progress">%1$s • Focus %2$d of %3$d</string>
     <string name="focus_pomodoro_break_progress">%1$s • Break after focus %2$d of %3$d</string>
-    <plurals name="focus_top_tag_sessions">
-        <item quantity="one">• %1$s (%2$d session)</item>
-        <item quantity="other">• %1$s (%2$d sessions)</item>
+    <plurals name="focus_stats_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="focus_stats_group_detail">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="focus_stats_pomodoro_rounds">
+        <item quantity="one">Pomodoro, %1$d round</item>
+        <item quantity="other">Pomodoro, %1$d rounds</item>
+    </plurals>
+    <string name="focus_card_brand" translatable="false">curbox.app</string>
+    <!-- Shown small in front of the logo and "curbox.app" at the bottom of shared cards. -->
+    <string name="card_brand_lead">tracked with</string>
+    <string name="focus_card_theme_mono">Mono</string>
+    <string name="focus_card_edit">Edit card</string>
+    <string name="focus_card_rotate">Rotate video</string>
+    <string name="focus_card_format_story">Story 9:16</string>
+    <string name="focus_card_format_post">Post 4:5</string>
+    <string name="focus_card_format_square">Square 1:1</string>
+    <!-- How long the shared timelapse video is, such as "10 sec". -->
+    <string name="focus_card_length">%1$d sec</string>
+    <string name="focus_card_length_description">Make the video %1$d seconds long</string>
+    <string name="focus_card_music_none">No music</string>
+    <string name="focus_card_making_video">Making video</string>
+    <string name="focus_card_making_video_hint">This takes a few seconds.</string>
+    <string name="focus_card_percent">%1$d%%</string>
+    <string name="focus_card_making_video_background">You can close this or leave Ultimate Blocker. Your video keeps going.</string>
+    <string name="focus_video_channel">Focus videos</string>
+    <string name="focus_video_ready">Your focus video is ready</string>
+    <string name="focus_video_ready_text">Tap to share it.</string>
+    <string name="focus_card_save">Save card</string>
+    <string name="focus_card_saved">Saved. Find it in Focus stats under Saved cards.</string>
+    <string name="focus_card_save_gallery">Save to gallery</string>
+    <string name="focus_card_saved_gallery">Saved to your gallery.</string>
+    <string name="focus_card_save_failed">Could not save the card. Please try again.</string>
+    <string name="focus_card_storage_denied">Ultimate Blocker needs storage access to save to your gallery.</string>
+    <string name="focus_card_leave_title">Keep this timelapse?</string>
+    <string name="focus_card_leave_message">If you leave now, this timelapse is deleted. Save it to watch or share it later.</string>
+    <string name="focus_card_leave_save">Save</string>
+    <string name="focus_card_leave_discard">Leave</string>
+    <string name="focus_saved_cards">Saved cards</string>
+    <string name="focus_saved_cards_empty">Cards you save show up here. Tap Save on a focus card to keep it.</string>
+    <string name="focus_saved_card_delete_title">Delete this card?</string>
+    <string name="focus_saved_card_delete_message">It will be removed from Ultimate Blocker. Copies in your gallery stay.</string>
+    <string name="focus_card_phase_focus">focusing…</string>
+    <string name="focus_card_phase_break">on a break</string>
+    <string name="focus_timelapse_breaks">Record breaks too</string>
+    <string name="focus_timelapse_length">Video length</string>
+    <string name="focus_timelapse">Record timelapse</string>
+    <string name="focus_timelapse_summary">Ultimate Blocker takes a photo with your camera, or a picture of your screen, every few seconds. When you finish, you get a short video to share. You can pick how long it is and add music.</string>
+    <string name="focus_timelapse_camera_denied">Ultimate Blocker needs the camera to record a timelapse.</string>
+    <string name="focus_timelapse_channel">Focus timelapse</string>
+    <string name="focus_timelapse_notif_title">Recording your focus timelapse</string>
+    <string name="focus_timelapse_notif_text">Stand your phone up so the camera can see you or your desk.</string>
+    <string name="focus_timelapse_back_camera">Back camera</string>
+    <string name="focus_timelapse_front_camera">Front camera</string>
+    <string name="focus_timelapse_stop">Turn off camera</string>
+    <string name="focus_timelapse_notif_ready">Camera is on for your timelapse</string>
+    <string name="focus_timelapse_shortcut">Timelapse camera</string>
+    <string name="focus_timelapse_off">Off</string>
+    <string name="focus_timelapse_screen">Screen</string>
+    <string name="focus_timelapse_screen_denied">Ultimate Blocker needs to record your screen to make a screen timelapse.</string>
+    <string name="focus_timelapse_notif_screen_text">Ultimate Blocker saves a small picture of your screen every few seconds. Nothing leaves your phone unless you share it.</string>
+    <string name="focus_timelapse_stop_screen">Stop recording</string>
+    <string name="focus_beats">Focus beats</string>
+    <string name="focus_beats_summary">Calm music your phone makes as you go. It has no words and never repeats, so your mind stays on your work.</string>
+    <string name="focus_beats_soft">Soft beats</string>
+    <string name="focus_beats_calm">Calm drift</string>
+    <string name="focus_beats_noise">Brown noise</string>
+    <string name="focus_beats_soft_hint">Gentle drums and warm piano at a slow, steady pace.</string>
+    <string name="focus_beats_calm_hint">Slow, soft chords with no drums. Good for reading.</string>
+    <string name="focus_beats_noise_hint">A deep, steady hush, like far away waves. It covers the noise around you.</string>
+    <string name="focus_beats_upbeat">Upbeat</string>
+    <string name="focus_beats_upbeat_hint">A quicker, brighter beat to wake you up. Good for dull, easy tasks.</string>
+    <string name="focus_beats_jazz">Café jazz</string>
+    <string name="focus_beats_jazz_hint">Quiet jazz like in a café, with soft brushes and a walking bass. Good for creative work.</string>
+    <string name="focus_beats_piano">Soft piano</string>
+    <string name="focus_beats_piano_hint">Slow, quiet piano, like someone playing softly in the next room.</string>
+    <string name="focus_beats_rain">Rain</string>
+    <string name="focus_beats_rain_hint">Steady rain on a window. Sounds from nature help your mind rest while you work.</string>
+    <string name="focus_beats_ocean">Ocean waves</string>
+    <string name="focus_beats_ocean_hint">Slow waves, about six a minute. Breathe in as one rolls in, and out as it goes.</string>
+    <string name="focus_beats_night">Night drive</string>
+    <string name="focus_beats_night_hint">Steady synths in a darker key, with a bass that keeps moving. Good for coding and long, hard tasks.</string>
+    <string name="focus_beats_guitar">Guitar</string>
+    <string name="focus_beats_guitar_hint">A warm guitar, picked softly by hand. Good for writing, emails and journaling.</string>
+    <string name="focus_beats_space">Deep space</string>
+    <string name="focus_beats_space_hint">No tune at all, only slow, deep chords that drift. Good for hard thinking, like math or planning.</string>
+    <string name="focus_beats_forest">Forest</string>
+    <string name="focus_beats_forest_hint">Birds far away, wind in the leaves and a small stream. Fresh and light, good for planning your day.</string>
+    <string name="focus_beats_fire">Fireplace</string>
+    <string name="focus_beats_fire_hint">A fire crackling on a quiet night. Cozy and slow, good for reading.</string>
+    <string name="focus_beats_notif_title">Playing focus beats</string>
+    <string name="focus_beats_notif_break">Focus beats rest during your break</string>
+    <string name="focus_beats_notif_preview">Trying out focus beats</string>
+    <string name="focus_beats_stop">Turn off</string>
+    <string name="focus_card_theme_ink">Ink</string>
+    <string name="focus_card_theme_photo">Photo</string>
+    <string name="focus_card_theme_polaroid">Polaroid</string>
+    <string name="focus_card_caption">%1$s focused</string>
+    <string name="focus_card_photo_take">Take a photo</string>
+    <string name="focus_card_photo_pick">Choose from gallery</string>
+    <string name="focus_card_photo_timelapse">Use your timelapse</string>
+    <string name="focus_card_background_add">Add background</string>
+    <string name="focus_card_background_change">Change background</string>
+    <string name="focus_card_background_none">No background</string>
+    <string name="focus_card_background_title">Pick a background</string>
+    <string name="focus_card_photo_title">Add a photo of your desk</string>
+    <string name="focus_card_photo_change">Change photo</string>
+    <string name="focus_card_photo_failed">Could not load that photo.</string>
+    <string name="focus_card_camera_denied">Ultimate Blocker needs the camera to take the photo.</string>
+    <string name="focus_card_minutes">%1$d min</string>
+    <string name="focus_card_minutes_seconds">%1$d min %2$02d sec</string>
+    <string name="focus_card_hours">%1$dh</string>
+    <string name="focus_card_hours_minutes">%1$dh %2$dm</string>
+    <string name="focus_card_unit_focused">focused</string>
+    <string name="focus_card_share">Share</string>
+    <string name="focus_card_done">Done</string>
+    <string name="focus_card_share_title">Share your focus card</string>
+    <string name="focus_card_share_text">I just stayed focused for %1$s with Ultimate Blocker. curbox.app</string>
+    <string name="focus_card_share_failed">Could not share the card. Please try again.</string>
+    <plurals name="focus_card_streak">
+        <item quantity="one">%d day streak</item>
+        <item quantity="other">%d day streak</item>
+    </plurals>
+    <plurals name="focus_card_minutes_word">
+        <item quantity="one">minute focused</item>
+        <item quantity="other">minutes focused</item>
     </plurals>
     <string name="quick_setup_guide">Quick Setup Guide</string>
     <string name="curbox_needs_accessibility_permissions_to_help">Ultimate Blocker needs Accessibility permissions to help you track your screen time. The setup process varies based on how you installed the app.</string>
@@ -63,23 +222,24 @@
     <string name="sample_reels_count">1.3k</string>
     <string name="sample_percentage_increase">+100%</string>
     <string name="blocker_tools">Focus Boundaries</string>
-    <string name="app_blocker">Apps</string>
-    <string name="restrict_access_to_distracting_apps">Temporarily mute apps</string>
+    <string name="app_blocker">Apps and Websites</string>
+    <string name="restrict_access_to_distracting_apps">Limit apps and websites</string>
     <string name="reels_blocker">Short-Form Video</string>
-    <string name="disable_shortform_video_feeds">Hide short-form videos to help maintain your attention span.</string>
+    <string name="disable_shortform_video_feeds">Hide reels and shorts</string>
     <string name="auto_dnd">Auto DND</string>
+    <string name="auto_dnd_card_desc">Silence your phone at set times</string>
     <string name="autodnd_help_popup">Automatically silence notifications during your focus sessions.</string>
     <string name="blocked_keywords">Keywords And Websites</string>
     <string name="filter_specific_words_across_apps">Keep your digital space peaceful by filtering out specific topics.</string>
     <string name="stimulation_reducers">Mindful Nudges</string>
     <string name="on_screen_reminder">Gentle Prompts</string>
-    <string name="put_in_messages_and_counters_floating">Subtle on-screen cues to help you stay anchored in the present.</string>
+    <string name="put_in_messages_and_counters_floating">Show gentle reminders on screen</string>
     <string name="reel_counter">Short-Form Video Counter</string>
-    <string name="track_the_number_of_reels_consumed">Track and analyze the number of short-form content consumed</string>
+    <string name="track_the_number_of_reels_consumed">Count the short videos you watch</string>
     <string name="grayscale_filter">Grayscale Filter</string>
-    <string name="reduce_visual_stimulation">Reduce visual stimulation</string>
+    <string name="reduce_visual_stimulation">Make your screen black and white</string>
+    <string name="hello_this_is_nethical_the_creator">Hey there, thanks for using Ultimate Blocker!\n\nI\'m Nethical, an 18 year old developer born and raised in the Indo Himalayan foothills. I\'ve been programming for almost a decade, much of it building Android apps, and I\'ve been drawn to both art and science since I was young.\n\nI started Ultimate Blocker almost 3 years ago because there were no FOSS screen time tools, and the paid ones out there were poorly made. I hope it brings something positive into your life.</string>
     <string name="fuel_the_developer">About the Developer ☕</string>
-    <string name="hello_this_is_nethical_the_creator">Hey, I\'m Nethical, the person behind Ultimate Blocker. I\'m 18, fresh out of high school, and a little obsessed with tech, art, and building cool things from scratch. A while back I went looking for a free app blocker that actually did what I wanted. Nothing came close, so I built my own. Ultimate Blocker is that app, and I\'ve been pouring into it almost every day for over two years now. So happy you\'re here. I hope it helps you take your time back.</string>
     <string name="support_the_project">Support the Project ↗</string>
     <string name="join_the_focus_pack">Join the Focus Pack</string>
     <string name="dont_fix_your_screen_time_alone">Don\'t fix your screen time alone. Join our Discord of like-minded people holding each other accountable and sharing focus strategies to improve themselves.</string>
@@ -88,6 +248,8 @@
     <string name="follow_curbox">Follow Ultimate Blocker</string>
     <string name="label_instagram">Instagram</string>
     <string name="label_github">GitHub</string>
+    <string name="label_x" translatable="false">X</string>
+    <string name="developer_follow_label">Follow \@nethical6 on</string>
     <string name="curbox_github_repo">curbox-android</string>
     <string name="curbox_also_on">Ultimate Blocker Also On</string>
     <string name="label_browser_extension">Browser Extension</string>
@@ -101,16 +263,130 @@
     <string name="contributors_cloud_description">Names of the people who help build Ultimate Blocker: %1$s</string>
     <string name="view_on_github">View on GitHub ↗</string>
     <string name="donate_title">Donate</string>
-    <string name="donate_pitch">I\'ve put 1500+ hours into Ultimate Blocker, building it alongside school, exams and study, to save millions of minutes worldwide. Donate to help me keep it free and growing for everyone.</string>
-    <string name="btn_donate">Donate ❤</string>
-    <string name="cannot_donate_share">Cannot donate? Sharing the project is helpful too!</string>
-    <string name="donate_prompt_title">Can I ask you a favor?</string>
-    <string name="donate_prompt_value">You\'ve been with Ultimate Blocker for a while now, and that means a lot to me.</string>
-    <string name="donate_prompt_footer">No pressure at all. Ultimate Blocker stays free for you either way.</string>
-    <string name="donate_prompt_give">I\'ll chip in ❤</string>
-    <string name="donate_prompt_share">I\'ll share it instead</string>
+    <string name="donate_pitch">I\'ve spent over 1,500 hours building Ultimate Blocker alongside school and exams. It\'s free, has no ads, and never sells your data. Donations help me keep working on it.</string>
+    <string name="btn_donate">Donate</string>
+    <string name="cannot_donate_share">Can\'t donate? Sharing Ultimate Blocker helps too.</string>
+    <string name="donate_prompt_title">Support Ultimate Blocker</string>
+    <string name="donate_prompt_value">You\'ve been using Ultimate Blocker for a while now. I hope it\'s been helping.</string>
+    <string name="donate_prompt_footer">Ultimate Blocker stays free whether you donate or not.</string>
+    <string name="donate_prompt_give">Donate</string>
+    <string name="donate_prompt_share">Share instead</string>
     <string name="donate_prompt_later">Maybe later</string>
-    <string name="share_curbox_message">I\'ve been using Ultimate Blocker to take back control of my screen time. It\'s free, give it a try: https://curbox.app</string>
+    <string name="donate_card_donate">Donate</string>
+    <string name="donate_card_share">Share Ultimate Blocker</string>
+    <string name="donate_card_debug_next">Next card</string>
+    <string-array name="donate_card_titles">
+        <item>No ads, no data selling</item>
+        <item>Made by a student</item>
+        <item>Over 1,500 hours so far</item>
+        <item>Free for everyone</item>
+        <item>Has Ultimate Blocker helped you?</item>
+        <item>Where updates come from</item>
+    </string-array>
+    <string-array name="donate_card_bodies">
+        <item>Ultimate Blocker doesn\'t show ads or sell your data. It runs on donations from the people who use it.</item>
+        <item>I build Ultimate Blocker alongside school and exams. Donations let me spend more time on it.</item>
+        <item>That\'s how long Ultimate Blocker has taken to build. A small donation helps me keep going.</item>
+        <item>Anyone can use Ultimate Blocker for free. If it helps you, a small donation helps keep it that way.</item>
+        <item>If it has saved you some time, think about a small donation. Even a few dollars helps.</item>
+        <item>Bug fixes and new features take time. Donations give me that time.</item>
+    </string-array>
+    <string-array name="share_card_titles">
+        <item>Know someone who\'d like Ultimate Blocker?</item>
+        <item>Another way to help</item>
+        <item>Ultimate Blocker grows by word of mouth</item>
+        <item>Easier with a friend</item>
+    </string-array>
+    <string-array name="share_card_bodies">
+        <item>Send it to them. It\'s free, works offline, and has no ads.</item>
+        <item>Telling one friend about Ultimate Blocker helps it grow, and it costs nothing.</item>
+        <item>There are no ads, so most people find Ultimate Blocker because someone told them about it.</item>
+        <item>Cutting back on screen time is easier when a friend does it too. Send them Ultimate Blocker.</item>
+    </string-array>
+    <!-- share_card_bodies without the promise of no ads, for the Play Store build. Keep the order of share_card_titles. -->
+    <string-array name="share_card_bodies_ads">
+        <item>Send it to them. It\'s free for everyone.</item>
+        <item>Telling one friend about Ultimate Blocker helps it grow, and it costs nothing.</item>
+        <item>Most people find Ultimate Blocker because someone told them about it.</item>
+        <item>Cutting back on screen time is easier when a friend does it too. Send them Ultimate Blocker.</item>
+    </string-array>
+    <string name="share_curbox_message">I\'ve been using Ultimate Blocker to cut down my screen time. It\'s free and has no ads: https://curbox.app</string>
+    <string name="share_curbox_message_ads">I\'ve been using Ultimate Blocker to cut down my screen time. It\'s free: https://curbox.app</string>
+    <!-- The Play Store build takes tips through Google Play instead of donations, so its copy says tip. -->
+    <string name="tip_jar_title">Tip jar</string>
+    <string name="tip_jar_pitch">I\'ve spent over 1,500 hours building Ultimate Blocker alongside school and exams. It\'s free, has no ads, and never sells your data. Tips help me keep working on it.</string>
+    <string name="btn_tip">Leave a tip</string>
+    <string name="cannot_tip_share">Can\'t tip? Sharing Ultimate Blocker helps too.</string>
+    <string name="tip_prompt_footer">Ultimate Blocker stays free whether you tip or not.</string>
+    <string name="usage_footer_tip">Ultimate Blocker is free and has no ads. Tips keep it going.</string>
+    <!-- donate_card_bodies for the tip jar. Keep the order of donate_card_titles. -->
+    <string-array name="tip_card_bodies">
+        <item>Ultimate Blocker doesn\'t show ads or sell your data. It runs on tips from the people who use it.</item>
+        <item>I build Ultimate Blocker alongside school and exams. Tips let me spend more time on it.</item>
+        <item>That\'s how long Ultimate Blocker has taken to build. A small tip helps me keep going.</item>
+        <item>Anyone can use Ultimate Blocker for free. If it helps you, a small tip helps keep it that way.</item>
+        <item>If it has saved you some time, think about a small tip. Even the smallest one helps.</item>
+        <item>Bug fixes and new features take time. Tips give me that time.</item>
+    </string-array>
+    <!-- Shown to people who left a small tip a while ago. Thanks first, then a soft ask. -->
+    <string name="btn_tip_again">Tip again</string>
+    <string-array name="tip_again_card_titles">
+        <item>Thanks again for your tip</item>
+        <item>You helped build this</item>
+        <item>Still finding Ultimate Blocker useful?</item>
+    </string-array>
+    <string-array name="tip_again_card_bodies">
+        <item>It helped me keep working on Ultimate Blocker. If it still helps you, you can leave another one any time.</item>
+        <item>Your tip went into fixes and new features. Another small one would help me keep going.</item>
+        <item>You tipped before, and it meant a lot. If you\'d like to give again, the tip jar is open.</item>
+    </string-array>
+    <!-- Shown now and then after a long focus session closes. Keep the order of focus_ask_titles in both bodies. -->
+    <string-array name="focus_ask_titles">
+        <item>Nice focus session</item>
+        <item>That was time well spent</item>
+        <item>Another session done</item>
+    </string-array>
+    <string-array name="focus_ask_bodies">
+        <item>Ultimate Blocker helped you stay on track just now. It\'s free and made by one student. A small donation helps keep it going.</item>
+        <item>If Ultimate Blocker helps you focus like this, a small donation helps me keep building it.</item>
+        <item>Ultimate Blocker is free for everyone. If it helped you today, a small donation helps keep it that way.</item>
+    </string-array>
+    <string-array name="focus_ask_tip_bodies">
+        <item>Ultimate Blocker helped you stay on track just now. It\'s free and made by one student. A small tip helps keep it going.</item>
+        <item>If Ultimate Blocker helps you focus like this, a small tip helps me keep building it.</item>
+        <item>Ultimate Blocker is free for everyone. If it helped you today, a small tip helps keep it that way.</item>
+    </string-array>
+    <string name="tip_jar_body">If Ultimate Blocker helps you, you can leave a tip. Pick one below.</string>
+    <string name="tip_jar_one_time">One time</string>
+    <string name="tip_jar_monthly">Monthly</string>
+    <string name="tip_tier_cookie">Cookie</string>
+    <string name="tip_tier_coffee">Coffee</string>
+    <string name="tip_tier_lunch">Lunch</string>
+    <string name="tip_tier_pizza">Pizza night</string>
+    <string name="tip_tier_sprout">Sprout</string>
+    <string name="tip_tier_flower">Flower</string>
+    <string name="tip_tier_tree">Tree</string>
+    <string name="tip_jar_price_monthly">%1$s a month</string>
+    <string name="tip_jar_your_plan">Your plan</string>
+    <string name="tip_jar_button_price">Tip %1$s</string>
+    <string name="tip_jar_join_price">Tip %1$s a month</string>
+    <string name="tip_jar_switch_price">Switch to %1$s a month</string>
+    <string name="tip_jar_manage">Manage in Google Play</string>
+    <string name="tip_jar_footer">A tip doesn\'t unlock anything. Every feature stays free for everyone. Google Play takes the payment, so Ultimate Blocker never sees your card.</string>
+    <string name="tip_jar_footer_monthly">A monthly tip doesn\'t unlock anything either. Google Play takes it once a month, and you can stop it any time in Google Play.</string>
+    <string name="tip_jar_unavailable_note">Google Play isn\'t answering, so prices can\'t load. Check your connection and try again.</string>
+    <string name="tip_jar_unavailable">Google Play can\'t take tips right now. Check your connection and try again.</string>
+    <string name="tip_jar_pending">Your tip is still going through. Google Play will finish it on its own.</string>
+    <string name="tip_jar_thanks_title">Thank you!</string>
+    <string name="tip_jar_thanks_body">Your tip means a lot. It helps me keep Ultimate Blocker free for everyone.</string>
+    <string name="tip_jar_thanks_body_monthly">You now give to Ultimate Blocker every month. It helps me keep Ultimate Blocker free for everyone. You can stop any time in Google Play.</string>
+    <string name="tip_jar_thanks_close">Close</string>
+    <string name="tip_jar_thanks_toast">Your tip went through. Thank you!</string>
+    <string name="tip_jar_monthly_supporter">You give to Ultimate Blocker every month. Thank you!</string>
+    <plurals name="tip_jar_tips_given">
+        <item quantity="one">You\'ve left %d tip. Thank you!</item>
+        <item quantity="other">You\'ve left %d tips. Thank you!</item>
+    </plurals>
     <string name="extension_promo_label">New</string>
     <string name="extension_promo_title">Curbox is on your computer too</string>
     <string name="extension_promo_body">The Curbox browser extension works in Chrome and Firefox. It shows how long you spend on each website, blocks the ones that distract you, and helps you focus.</string>
@@ -119,8 +395,31 @@
     <string name="extension_promo_share">Share link</string>
     <string name="extension_promo_later">Maybe later</string>
     <string name="extension_promo_share_message">Curbox browser extension for Chrome and Firefox: %1$s</string>
-    <string name="onboarding_extension_title">Scroll on your computer too?</string>
-    <string name="onboarding_extension_desc">Curbox also has a free browser extension for Chrome and Firefox. Tap to learn more.</string>
+    <string name="ad_label">Ad</string>
+    <string name="ad_privacy_choices">Ad privacy choices</string>
+    <string name="remove_ads_title">Remove ads</string>
+    <string name="remove_ads_pitch">Pay once and Ultimate Blocker never shows ads again. It stays with your Google account, so a new phone has no ads either. Every feature stays free for everyone.</string>
+    <string name="remove_ads_button">Remove ads</string>
+    <string name="remove_ads_button_price">Remove ads for %1$s</string>
+    <string name="remove_ads_owned_title">Ads are off</string>
+    <string name="remove_ads_owned_pitch">Thank you for supporting Ultimate Blocker! Ads stay off on every phone signed in to this Google account.</string>
+    <string name="remove_ads_unavailable">Google Play can\'t sell this right now. Check your internet and try again.</string>
+    <string name="remove_ads_pending">Your payment is still going through. Ads will go away once it\'s done.</string>
+    <string name="community_prompt_label">Stay in touch</string>
+    <string name="community_prompt_title">We can\'t send you alerts</string>
+    <string name="community_prompt_body">Ultimate Blocker never connects to the internet. That keeps your data private, but it also means we can\'t warn you when something urgent happens, like a phone update that breaks blocking.</string>
+    <string name="community_prompt_body_ads">Ultimate Blocker only goes online to show ads. It can\'t send you news, so we can\'t warn you when something urgent happens, like a phone update that breaks blocking.</string>
+    <string name="community_prompt_footer">Our community pages are the only way we can get urgent news to you. Join one you already use.</string>
+    <string name="community_prompt_discord">Join on Discord</string>
+    <string name="community_prompt_telegram">Join on Telegram</string>
+    <string name="community_prompt_reddit">Join on Reddit</string>
+    <string name="community_prompt_dismiss">No thanks</string>
+    <string name="community_prompt_footer_discord">Our Discord server is the only way we can get urgent news to you. You already have Discord, so joining takes one tap.</string>
+    <string name="star_prompt_label">A free way to help</string>
+    <string name="star_prompt_title">Give Ultimate Blocker a star?</string>
+    <string name="star_prompt_body">Ultimate Blocker is free and open source. Each star on GitHub helps more people find it when they need to cut back on screen time.</string>
+    <string name="star_prompt_footer">You already have the GitHub app, so it takes one tap.</string>
+    <string name="star_prompt_open">Star on GitHub</string>
     <string name="system_diagnostics">System Diagnostics</string>
     <string name="view_and_share_application_crash_logs">View and share application crash logs to help improve Ultimate Blocker.</string>
     <string name="view_crash_logs">View Crash Logs</string>
@@ -134,7 +433,7 @@
     <string name="group_limits">LIMITS</string>
     <string name="configure_group_schedule">Active Hours</string>
     <string name="configure_group_usage">Usage Limit during active hours</string>
-    <string name="configure_reel_count_limit">Configure reel count limit</string>
+    <string name="configure_reel_count_limit">Videos allowed during active hours</string>
     <string name="schedule_section_title">SCHEDULE</string>
     <string name="location_section_title">LOCATION</string>
     <string name="location_only_here">Only active at these places</string>
@@ -155,10 +454,10 @@
     <string name="location_finding">Finding where you are…</string>
     <string name="location_not_found">Could not find your location. Turn on location and try again.</string>
     <string name="location_turned_off">Location is turned off. Turn it on in your phone settings.</string>
-    <string name="location_permission_needed">Curbox needs location access set to Allow all the time. Otherwise it cannot tell where you are while you use other apps.</string>
+    <string name="location_permission_needed">Ultimate Blocker needs location access set to Allow all the time. Otherwise it cannot tell where you are while you use other apps.</string>
     <string name="location_permission_grant">Allow location</string>
     <string name="location_permission_background_title">Allow all the time</string>
-    <string name="location_permission_background_message">On the next screen, pick Allow all the time. Curbox only checks your location on your phone. It never sends it anywhere.</string>
+    <string name="location_permission_background_message">On the next screen, pick Allow all the time. Ultimate Blocker only checks your location on your phone. It never sends it anywhere.</string>
     <string name="location_permission_denied">Location access was not allowed</string>
     <string name="location_summary_inside">Only at %1$s</string>
     <plurals name="location_place_count">
@@ -166,9 +465,34 @@
         <item quantity="other">%d places</item>
     </plurals>
     <string name="schedule_mode_title">Active hours</string>
+    <string name="schedule_mode_description">When do you want this block to be on?</string>
     <string name="schedule_mode_all_day">All day</string>
     <string name="schedule_mode_daily">Daily</string>
     <string name="schedule_mode_custom">Custom</string>
+    <string name="usage_limit_title">Usage limit</string>
+    <string name="usage_limit_description">How much time can you spend during active hours? When your time runs out, it stays blocked until active hours end.</string>
+    <string name="usage_limit_same_every_day">Same every day</string>
+    <string name="usage_limit_per_day">Different each day</string>
+    <string name="usage_limit_summary_uniform">You get %1$s each day.</string>
+    <string name="usage_limit_summary_zero">No time allowed. It stays blocked during active hours.</string>
+    <string name="usage_limit_summary_per_day">A day set to 0 stays blocked during its active hours.</string>
+    <plurals name="usage_limit_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="usage_limit_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="video_limit_title">Videos allowed</string>
+    <string name="video_limit_description">How many short videos can you watch during active hours? After that, they stay blocked until active hours end.</string>
+    <string name="video_limit_hint">Videos</string>
+    <plurals name="video_limit_summary_uniform">
+        <item quantity="one">You can watch %d video each day.</item>
+        <item quantity="other">You can watch %d videos each day.</item>
+    </plurals>
+    <string name="video_limit_summary_zero">At 0 there is no video limit. Only your time limit counts.</string>
+    <string name="video_limit_summary_per_day">A day set to 0 has no video limit. Only your time limit counts.</string>
     <string name="schedule_summary_all_day">All day, every day</string>
     <string name="schedule_summary_daily">Daily, %1$s to %2$s</string>
     <string name="schedule_summary_weekdays">Monday to Friday, %1$s to %2$s</string>
@@ -199,15 +523,15 @@
     <string name="value_zero_minutes">0m</string>
     <string name="value_zero_percent">0%</string>
     <string name="a_few_final_steps">A few final steps</string>
-    <string name="create_a_new_group">Create a new group</string>
-    <string name="use_a_focus_group_to_instantly">Use a Focus Group to instantly launch a focus session with your chosen apps and websites.</string>
-    <string name="enter_group_name">Enter Group Name</string>
+    <string name="create_a_new_group">New focus group</string>
+    <string name="use_a_focus_group_to_instantly">Save the apps and websites you want gone, so you can start focusing with one tap.</string>
+    <string name="enter_group_name">Group name</string>
     <string name="select_apps">Select Apps</string>
     <string name="selected_0">Selected: 0</string>
-    <string name="what_action_would_you_like_to">Select what happens when you open an app or a website</string>
-    <string name="block_selected">Block Selected</string>
-    <string name="block_all_except_selected">Block All Except Selected</string>
-    <string name="let_me_quit_midsessions">Let me quit mid-sessions</string>
+    <string name="what_action_would_you_like_to">What should be blocked?</string>
+    <string name="block_selected">Only my picks</string>
+    <string name="block_all_except_selected">All but my picks</string>
+    <string name="let_me_quit_midsessions">Let me quit early</string>
     <string name="save_group">Save Group</string>
     <string name="reel_limits">Reel Limits</string>
     <string name="apply_same_limit_to_every_day">Apply same limit to every day</string>
@@ -225,21 +549,35 @@
     <string name="usage_weekly_chart_description">Weekly app usage chart</string>
     <string name="crunching_numbers">Crunching numbers...</string>
     <string name="usage_welcome_title">Hello dear user</string>
-    <string name="usage_welcome_message">Your app stats will show up right here. I started keeping track the moment you installed me. Please read the docs so you can use Ultimate Blocker to its fullest.</string>
+    <string name="usage_welcome_message">Your app stats will show up right here. I started keeping track the moment you installed me.</string>
+    <string name="usage_welcome_link_docs">Docs</string>
+    <string name="usage_welcome_link_github">GitHub</string>
+    <string name="usage_welcome_link_discord">Discord</string>
+    <string name="usage_welcome_import">Bring in my past screen time</string>
+    <string name="usage_welcome_import_note">Ultimate Blocker copies your last few days from Digital Wellbeing and suggests rules that fit you. This is new, so some numbers may be a little off.</string>
     <string name="usage_welcome_read_docs">Read documentation</string>
     <string name="usage_welcome_star_repo">Star our repository</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_dismiss">Got it</string>
+    <string name="old_lock_removed_title">Set up your lock again</string>
+    <string name="old_lock_removed_message">This update took out the old lock that was built into Ultimate Blocker. So your uninstall lock and your settings delay are both off now, and any changes that were waiting have gone through.\n\nIf you still want them, take a minute to set them up again.</string>
+    <string name="old_lock_removed_set_up">Set up again</string>
+    <string name="old_lock_removed_later">Not now</string>
     <string name="no_auto_dnd_groups_yet_create">No Auto DND Groups yet. Create one!</string>
     <string name="desc_10_apps_included">10 Apps • Included</string>
     <string name="create_autodnd_group">Create Auto DND Group</string>
     <string name="configure_schedule">Configure Schedule</string>
+    <string name="active_hours">Active Hours</string>
     <string name="track_the_number_of_short_videos">Track the number of short videos you scroll</string>
     <string name="grayscale_filter_setup">Grayscale Filter Setup</string>
     <string name="no_grayscale_groups_yet_create_one">No Grayscale Groups yet. Create one!</string>
     <string name="desc_10_apps">10 Apps</string>
     <string name="create_grayscale_group">Create Grayscale Group</string>
     <string name="apps_to_greyscale">APPS TO GREYSCALE</string>
+    <string name="apps_to_keep_in_color">APPS THAT STAY IN COLOR</string>
+    <string name="grayscale_exclude_selected_title">Gray everywhere except selected apps</string>
+    <string name="grayscale_exclude_selected_desc">Turn every app gray, but keep the apps you pick in color. For example, keep Maps in color and make everything else gray.</string>
+    <string name="group_details_all_apps_except">All apps except %1$d</string>
     <string name="your_phone_is_designed_to_be">Your
         phone
         is
@@ -249,31 +587,23 @@
     <string name="you_arent_lazy_and_your_willpower">You aren’t lazy, and your willpower isn\'t broken. You\'re just fighting algorithms built by thousands of psychologists to keep you scrolling.</string>
     <string name="lets_level_the_playing_field">Reduce the load on my willpower.</string>
     <string name="how_many_hours_a_day_do">How much do you scroll a day?</string>
-    <string name="sample_usage_4_hours">4 hrs</string>
-    <string name="over_a_year_that_is_60">That is 1 full week of your life staring at a screen per year.</string>
     <string name="i_want_my_time_back">I want my time back.</string>
-    <string name="what_are_you_making_room_for">What are you making room for?</string>
-    <string name="commit_to_these_goals">Commit to these goals.</string>
-    <string name="choose_your_first_target">Choose your first target.</string>
-    <string name="instagram">Instagram</string>
-    <string name="tiktok">TikTok</string>
-    <string name="youtube">YouTube</string>
-    <string name="reddit">Reddit</string>
-    <string name="other_select_later">Other (Select later)</string>
-    <string name="daily_limit">Daily Limit</string>
     <string name="limit_15_min">15 min</string>
     <string name="limit_30_min">30 min</string>
     <string name="limit_1_hour">1 hour</string>
     <string name="limit_2_hours">2 hours</string>
-    <string name="add_friction_to_this_app">Add friction to this app</string>
-    <string name="skip_choosing_a_target_app">I\'ll pick this later</string>
+    <string name="onboarding_year_caption">Each square is one week of your year</string>
+    <string name="onboarding_pause_title">Stop the scroll.</string>
+    <string name="onboarding_pause_hold">Press and hold</string>
+    <string name="onboarding_pause_hold_longer">Hold a little longer</string>
+    <string name="onboarding_pause_done_title">That is what Ultimate Blocker does.</string>
+    <string name="onboarding_pause_done_body">It gives you a short pause when you open a distracting app. Then you choose what to do next.</string>
     <string name="give_us_the_keys">Give us the keys.</string>
     <string name="to_create_friction_and_give_you">To create friction and give you your time back, we need deep system access.</string>
     <string name="display_over_other_apps">Display over other apps</string>
     <string name="send_notifications">Send Notifications</string>
     <string name="app_blocker_accessibility">App Blocker (Accessibility)</string>
     <string name="restore_backup">Restore Backup</string>
-    <string name="enable_permissions">Enable Permissions</string>
     <string name="add_widget_to_homescreen">Add Widget to Homescreen</string>
     <string name="refresh_usage_stats">Refresh</string>
     <string name="export_data_as_csv">Export Data as CSV</string>
@@ -282,6 +612,13 @@
     <string name="reducers">Reducers</string>
     <string name="info">Info</string>
     <string name="app_version">Version %1$s</string>
+    <string name="info_section_blocking_tracking">Blocking and tracking</string>
+    <string name="info_section_look">Look and feel</string>
+    <string name="info_section_data">Your data</string>
+    <string name="info_section_about">About</string>
+    <string name="discord_row_hint">Chat with people who are cutting their screen time too</string>
+    <string name="docs_row_hint">Learn how each feature works</string>
+    <string name="browser_extension_row_hint">Curbox for Chrome and Firefox</string>
     <string name="settings">Settings</string>
     <string name="log_in">Log in</string>
     <string name="sync_across_devices">Sync across my devices</string>
@@ -307,11 +644,66 @@
     <string name="enable_mindful_messages">Enable Mindful Messages</string>
     <string name="target_apps">TARGET APPS</string>
     <string name="messages_label">MESSAGES</string>
-    <string name="messages_hint">Variables: {app_name}, {app_usage_today}, {app_usage_yesterday}, {app_opens_today}, {screentime_today}, {screentime_yesterday}, {mindful_apps_usage_today}, {live_session_duration}, {reel_count}. For a blocker group named Social, use {group_usage_today:Social} or {group_usage_yesterday:Social}.</string>
+    <string name="messages_hint">Variables: {app_name}, {app_usage_today}, {app_usage_yesterday}, {app_opens_today}, {screentime_today}, {screentime_yesterday}, {mindful_apps_usage_today}, {live_session_duration}, {reel_count}, {remaining_usage}, {reels_left}. {remaining_usage} shows the time left before the app gets blocked. {reels_left} shows how much you can still watch before short videos get blocked. For a blocker group named Social, use {group_usage_today:Social} or {group_usage_yesterday:Social}.</string>
 
 
 
     <string name="appearance">Appearance</string>
+    <string name="mindful_no_usage_limit">No limit</string>
+    <string name="mindful_switch">Show mindful messages</string>
+    <string name="mindful_intro">A small note shows on top of the apps you pick. It tells you how long you have been there, so you can stop and think.</string>
+    <string name="mindful_where_title">Show it on these apps</string>
+    <string name="mindful_message_title">Your message</string>
+    <string name="mindful_preview_caption">Preview. The numbers are only examples.</string>
+    <string name="mindful_message_placeholder">Type what you want to see. For example: Is this worth my time?</string>
+    <string name="mindful_add_info">Add live info</string>
+    <string name="mindful_add_info_hint">Live info, like your screen time, fills in by itself and stays up to date.</string>
+    <string name="mindful_look_title">Change how it looks</string>
+    <string name="mindful_text_size">Text size</string>
+    <string name="mindful_text_color">Text color</string>
+    <string name="mindful_text_strength">Text strength</string>
+    <string name="mindful_background_color">Background color</string>
+    <string name="mindful_background_strength">Background strength</string>
+    <string name="mindful_small">Small</string>
+    <string name="mindful_big">Big</string>
+    <string name="mindful_see_through">See through</string>
+    <string name="mindful_solid">Solid</string>
+    <string name="mindful_tap_to_change">Tap to change</string>
+    <string name="mindful_move_title">Where it shows on screen</string>
+    <string name="mindful_move_button">Move it</string>
+    <string name="mindful_sample_app_name">this app</string>
+    <string name="mindful_info_example">Like: %1$s</string>
+    <string name="mindful_info_section_app">About the app you are in</string>
+    <string name="mindful_info_section_phone">About your whole phone</string>
+    <string name="mindful_info_section_videos">Short videos</string>
+    <string name="mindful_info_section_groups">Your blocking groups</string>
+    <string name="mindful_info_app_name">App name</string>
+    <string name="mindful_info_app_today">Time in app today</string>
+    <string name="mindful_info_app_yesterday">Time in app yesterday</string>
+    <string name="mindful_info_app_opens">Times opened today</string>
+    <string name="mindful_info_this_visit">Time this visit</string>
+    <string name="mindful_info_time_left">Time left before block</string>
+    <string name="mindful_info_screen_today">Screen time today</string>
+    <string name="mindful_info_screen_yesterday">Screen time yesterday</string>
+    <string name="mindful_info_picked_apps_today">Time in all picked apps today</string>
+    <string name="mindful_info_videos_today">Short videos watched today</string>
+    <string name="mindful_info_videos_left">Short videos left</string>
+    <string name="mindful_info_group_today">Time in %1$s today</string>
+    <string name="mindful_info_group_yesterday">Time in %1$s yesterday</string>
+    <string name="mindful_pictures_title">Pictures</string>
+    <string name="mindful_pictures_hint">Add a photo that reminds you what matters, like your family or a goal. If you add a few, a different one shows each time.</string>
+    <string name="mindful_add_picture">Add picture</string>
+    <string name="mindful_remove_picture">Remove picture</string>
+    <string name="mindful_picture_removed">Picture removed</string>
+    <string name="mindful_picture_failed">Could not add that picture. Try another one.</string>
+    <string name="mindful_picture_size">Picture size</string>
+    <string name="mindful_picture_strength">Picture strength</string>
+    <string name="undo">Undo</string>
+    <plurals name="mindful_videos_left">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <string name="mindful_time_or_videos_left">%1$s or %2$s</string>
     <string name="reel_counter_appearance">Counter display</string>
     <string name="reel_checkpoints">Show counter only at checkpoints</string>
     <string name="reel_checkpoints_hint">When off, the counter stays visible. When on, it appears after every set number of videos.</string>
@@ -344,7 +736,7 @@
     <string name="text_opacity_label">Text Opacity: 100%</string>
     <string name="text_opacity_value">Text Opacity: %d%%</string>
     <string name="position_label">Position</string>
-    <string name="position_hint">Drag the indicator to set where the overlay appears</string>
+    <string name="position_hint">Drag it to where you want it, then tap OK.</string>
 
     <!-- Extracted Strings -->
     <string name="blocking_service_channel_name">Blocking Service</string>
@@ -364,11 +756,12 @@
     <string name="nfc_focus_not_exitable">This focus session can\'t be ended early</string>
     <string name="nfc_tag_unrecognized">Unrecognized Ultimate Blocker NFC tag</string>
 
-    <string name="onboarding_non_session_title">Non-session based installation detected</string>
-    <string name="onboarding_restricted_settings_desc">Android 13+ restricts Accessibility services for apps installed outside of app stores (like F-Droid or Play Store). To enable permissions, you\'ll need to manually allow \'Restricted settings\' for Ultimate Blocker. Alternatively, install via the F-Droid app(not website) to avoid this.</string>
-    <string name="onboarding_show_tutorial">Show tutorial to enable permissions</string>
+    <string name="onboarding_non_session_title">Did Android say no?</string>
+    <string name="onboarding_restricted_settings_desc">You installed Ultimate Blocker outside an app store, so Android may block a step. Open App info for Ultimate Blocker, tap the three dots at the top, and allow restricted settings. Then try again.</string>
+    <string name="onboarding_show_tutorial">Show me how</string>
     <string name="onboarding_shizuku_grant">Grant all permissions with Shizuku</string>
     <string name="dnd_access_dialog_title">Do Not Disturb</string>
+    <string name="dialog_add_websites">Websites</string>
     <string name="dnd_access_dialog_message">Ultimate Blocker needs this to turn on Do Not Disturb for you, so it can mute calls and alerts while you focus. Without it, Ultimate Blocker cannot silence distractions on its own.\n\n🔒 Ultimate Blocker does not collect, send, or store any of your data on a server without your permission.\n\n🛡️ Ultimate Blocker respects your peace: It uses this only to mute distractions when you ask it to.</string>
     <string name="picker_dialog_block_element">Block This Element</string>
     <string name="picker_dialog_generated_rule">Generated Rule:</string>
@@ -380,12 +773,11 @@
     <string name="picker_dialog_advanced">⚙ Advanced</string>
     <string name="picker_dialog_advanced_desc">Fine-tune matching behavior.</string>
     <string name="picker_dialog_label_optional">💬 Label (optional)</string>
-    <string name="dialog_add_websites">Add Websites</string>
     <string name="dialog_selected_count">Selected: %1$d</string>
     <string name="dialog_turn_on_dnd">Turn on do not disturb</string>
     <string name="reel_blocker_title">Block Short Form Content</string>
-    <string name="reel_blocker_allowed_apps_zero">Allowed apps (0)</string>
-    <string name="reel_blocker_allowed_apps_count">Allowed apps (%1$d)</string>
+    <string name="reel_blocker_allowed_apps_zero">App Exceptions (0)</string>
+    <string name="reel_blocker_allowed_apps_count">App Exceptions (%1$d)</string>
     <string name="allow_instagram_reels_from_dm_inbox">Allow Instagram Reels opened from DM inbox</string>
     <string name="label_show_more">Show More</string>
     <string name="label_all_time">All Time</string>
@@ -395,6 +787,12 @@
     <string name="grayscale_shizuku_title">Shizuku Permission Required</string>
     <string name="grayscale_shizuku_desc">This feature needs Shizuku permission to apply the grayscale filter correctly.</string>
     <string name="grayscale_secure_settings_desc">Ultimate Blocker needs a one time permission to change your screen colors. Grant it once with Shizuku. After that grayscale works on its own, even after you restart your phone.</string>
+    <string name="grayscale_upgrade_title">Want full grayscale? (optional)</string>
+    <string name="grayscale_upgrade_desc">Grayscale already works. Right now Ultimate Blocker fades colors with a gray layer. For true black and white, set up one of these.</string>
+    <string name="grayscale_upgrade_shortcut">No extra app needed. Open Accessibility settings, then Color correction. Choose Grayscale and turn on its shortcut. Keep Color correction as the only feature on that shortcut.</string>
+    <string name="grayscale_upgrade_shizuku">Or use Shizuku if you already have it.</string>
+    <string name="grayscale_open_accessibility_settings">Open settings</string>
+    <string name="grayscale_use_shizuku">Use Shizuku</string>
     <string name="btn_grant_permission">Grant Permission</string>
     <string name="label_group_name">Group Name</string>
     <string name="label_app_blocker">App Blocker</string>
@@ -405,29 +803,28 @@
     <string name="label_keyword_blocker_title">Keyword Blocker</string>
     <string name="label_no_keyword_groups">No keyword groups yet. Create one!</string>
     <string name="label_loading">Loading </string>
-    <string name="warning_config_title">Warning Screen Configuration</string>
-    <string name="warning_config_desc">Set what happens when your limit is met.</string>
-    <string name="label_wait_desc">Forces you to think before bypassing the block.</string>
-    <string name="label_qr_auth">QR/Barcode Authentication</string>
+    <string name="warning_config_title">Warning screen</string>
+    <string name="warning_config_desc">This screen only shows up when you open an app outside your schedule. Choose what happens next.</string>
+    <string name="label_wait_desc">A short pause gives you a moment to change your mind.</string>
+    <string name="label_qr_auth">Your codes</string>
     <string name="btn_generate_new">Generate New</string>
     <string name="btn_scan_existing">Scan Existing</string>
-    <string name="label_configured_qr">Configured QR/Barcodes:</string>
-    <string name="label_nfc_auth">NFC Authentication</string>
-    <string name="label_configured_nfc">Configured NFC tags:</string>
-    <string name="label_typing_auth">Typing Authentication</string>
-    <string name="label_typing_desc">Enter the sentence the user must type exactly to bypass the block:</string>
-    <string name="label_intent_auth">Intent unlock length</string>
-    <string name="label_intent_min_desc">I choose how many characters someone must write before they can continue.</string>
+    <string name="label_configured_qr">Saved codes</string>
+    <string name="label_nfc_auth">Your NFC tags</string>
+    <string name="label_configured_nfc">Saved tags</string>
+    <string name="label_typing_auth">Your sentence</string>
+    <string name="label_typing_desc">You will need to type this exactly, letter by letter, to get in.</string>
+    <string name="label_intent_auth">Your reason</string>
+    <string name="label_intent_min_desc">Choose how many letters your reason needs before you can go in.</string>
     <plurals name="warning_intent_chars_needed">
         <item quantity="one">Write at least %1$d character (%2$d more to go)</item>
         <item quantity="other">Write at least %1$d characters (%2$d more to go)</item>
     </plurals>
-    <string name="label_limit_unlock_frequency">Limit unlock frequency</string>
-    <string name="label_vibrate_brightness">Vibrate \u0026 max brightness on warning</string>
+    <string name="label_limit_unlock_frequency">Limit how often I can unlock</string>
+    <string name="label_vibrate_brightness">Vibrate and turn the screen to full brightness</string>
     <string name="label_reducer_analytics">Reducer Analytics</string>
-    <string name="label_logged_intents_desc">Review your past unlock reasons.</string>
+    <string name="label_logged_intents_desc">Review your past unlock reasons</string>
     <string name="label_app_pause">App Pause</string>
-    <string name="label_rather_spend_time">I would rather spend this time ...</string>
     <string name="label_recommended">Recommended</string>
     <string name="crash_title">Oops! Ultimate Blocker has crashed</string>
     <string name="crash_desc">Something went wrong. Please share these logs with the developer to help fix the issue.</string>
@@ -442,8 +839,9 @@
     <string name="hint_search_intents">Search intents or apps...</string>
     <string name="hint_unlock_challenge">Unlock Challenge</string>
     <string name="hint_unlock_method">Unlock Method</string>
-    <string name="hint_required_sentence">Required Sentence</string>
-    <string name="hint_custom_warning">Custom Warning Message</string>
+    <string name="hint_required_sentence">Sentence to type</string>
+    <string name="hint_custom_warning">Your own message</string>
+    <string name="helper_custom_warning">Put a comma between messages to add more than one. One is picked each time. To show a real comma, type \\, instead.</string>
     <string name="hint_add_website">Add website or keyword</string>
     <string name="desc_previous_week">Previous week</string>
     <string name="desc_next_week">Next week</string>
@@ -468,7 +866,11 @@
     <string name="import_keywords">Import Keywords</string>
     <string name="export_keywords">Export Keywords</string>
     <string name="download_keyword_list">Download a keyword list</string>
+    <string name="keyword_action_import">Import</string>
+    <string name="keyword_action_export">Export</string>
+    <string name="keyword_action_get_lists">Get lists</string>
     <string name="delete_group">Delete Group</string>
+    <string name="self_awareness">Self awareness</string>
     <string name="reducer_logs">Reducer logs</string>
     <string name="intent_log">Intent log</string>
     <string name="advanced">Advanced</string>
@@ -476,6 +878,7 @@
     <!-- UIHider -->
     <string name="delete">Delete</string>
     <string name="ui_hider_title">UI Hider (scripts)</string>
+    <string name="ui_hider_card_desc">Hide distracting parts of any app</string>
     <string name="ui_hider_desc">Write small scripts to analyze an app\'s UI and draw overlays, press back, or press home. Advanced; for users comfortable with simple scripting and android development. \nWe highly recommend you to join our discord to discover and request more scripts.</string>
     <string name="enable_ui_hider">Enable UI Hider</string>
     <string name="ui_hider_enable_subtitle">Run your scripts on supported apps</string>
@@ -505,8 +908,6 @@
     <string name="node_picker_notif_text">Press to open picker</string>
     <string name="node_picker_stop">Stop</string>
     <string name="node_picker_started_hint">I am ready. Open the app you want to look at, then tap my notification to start picking.</string>
-    <string name="node_picker_need_accessibility">Please turn on my accessibility service first.</string>
-    <string name="node_picker_need_overlay">Please let me draw over other apps first.</string>
     <string name="node_picker_hint">Tap any element on screen to look at it</string>
     <string name="node_picker_copied">Copied to clipboard</string>
     <string name="node_picker_up">Up</string>
@@ -574,7 +975,6 @@
     <string name="service_protection_remove_device_admin">Turn off device admin</string>
     <string name="service_protection_remove_device_admin_warning">Ultimate Blocker will no longer be a device owner or device admin. Your phone may be able to stop or remove Ultimate Blocker more easily.</string>
     <string name="service_protection_remove">Turn off</string>
-    <string name="service_protection_admin_locked">Turn off tamper protection first.</string>
     <string name="service_protection_admin_removal_started">Turning off device admin</string>
     <string name="service_protection_admin_removal_failed">Could not turn off device admin. Please try again.</string>
     <string name="service_protection_cancel">Cancel</string>
@@ -586,6 +986,24 @@
 
     <!-- Tamper protection -->
     <string name="anti_uninstall_title">Tamper protection</string>
+    <string name="tamper_card_subtitle">Make it harder to undo your rules</string>
+    <string name="tamper_subtitle">Make it harder to undo your rules in a weak moment.</string>
+    <string name="tamper_help_popup">The commitment lock stops Ultimate Blocker from being removed or switched off. The wait gives you time to think before a looser rule starts. You can use one or both.</string>
+
+    <!-- Tamper protection: the commitment lock -->
+    <string name="tamper_anti_uninstall_title">Commitment lock</string>
+    <string name="tamper_anti_uninstall_off">Stop Ultimate Blocker from being removed or switched off.</string>
+    <string name="tamper_anti_uninstall_on">On. Ultimate Blocker can\'t be removed or switched off.</string>
+    <string name="anti_uninstall_app_name">Commitment Lock</string>
+    <string name="anti_uninstall_get_message">To stop Ultimate Blocker from being removed or switched off, get the free Commitment Lock app.\n\nOnce you lock it, Ultimate Blocker can\'t be uninstalled, force stopped or turned off until you unlock it again.</string>
+    <!-- Play Store builds may not link to the app, so they say what to search for instead. -->
+    <string name="anti_uninstall_search_message">The commitment lock is free, but it needs a few more steps to set up. To find them, search Google for \"%1$s\".\n\nOnce it is locked, Ultimate Blocker can\'t be uninstalled, force stopped or turned off until you unlock it.</string>
+    <string name="anti_uninstall_search_query">how to set up Ultimate Blocker commitment lock</string>
+    <string name="anti_uninstall_set_up_message">Open the Commitment Lock app to set it up and lock it.</string>
+    <string name="anti_uninstall_unlock_message">The commitment lock is keeping Ultimate Blocker on your phone. To turn it off, open it and unlock it.</string>
+    <string name="anti_uninstall_download">Download</string>
+    <string name="anti_uninstall_open">Open</string>
+    <string name="anti_uninstall_cannot_open">No app on this phone can open it.</string>
     <string name="anti_uninstall_card_subtitle">Make it harder to remove Ultimate Blocker</string>
     <string name="anti_uninstall_subtitle">When this is on, Ultimate Blocker cannot be uninstalled until you turn it off the way you chose. Think of it like a seatbelt for your willpower.</string>
     <string name="anti_uninstall_limits_warning">This does not make it impossible to uninstall Ultimate Blocker. It only makes uninstalling more difficult.</string>
@@ -594,20 +1012,17 @@
     <string name="anti_uninstall_admin_explanation">Ultimate Blocker uses this to stop itself from being uninstalled while protection is on.</string>
     <string name="anti_uninstall_admin_needed">This permission is required to keep Ultimate Blocker installed.</string>
     <string name="anti_uninstall_help_popup">When this is on, Ultimate Blocker cannot be uninstalled and its services cannot be switched off until you turn it off using the method you picked: a password, a wait of a few days, or a one day cooldown you can stop anytime.</string>
-
     <string name="anti_uninstall_status_off_title">Protection is off</string>
     <string name="anti_uninstall_status_off_body">Ultimate Blocker can be uninstalled right now.</string>
     <string name="anti_uninstall_status_on_title">Protection is on</string>
     <string name="anti_uninstall_status_unlocking_title">Turning off soon</string>
     <string name="anti_uninstall_status_unlocking_body">Protection turns off in %1$s.</string>
-
     <string name="anti_uninstall_summary_password">Your password is required to turn off protection.</string>
     <plurals name="anti_uninstall_summary_timed">
         <item quantity="one">After you request it, protection turns off in %1$d day.</item>
         <item quantity="other">After you request it, protection turns off in %1$d days.</item>
     </plurals>
     <string name="anti_uninstall_summary_cooldown">A one day wait is required to turn off protection. The request can be cancelled at any time.</string>
-
     <string name="anti_uninstall_pick_mode">How should protection be turned off?</string>
     <string name="anti_uninstall_mode_password_title">Password</string>
     <string name="anti_uninstall_mode_password_desc">Turn off protection immediately with a password.</string>
@@ -617,58 +1032,60 @@
     <string name="anti_uninstall_mode_cooldown_desc">Request to turn off protection, then wait one day. The request can be cancelled at any time.</string>
     <string name="anti_uninstall_days_hint">Days to wait</string>
     <string name="anti_uninstall_days_error">Enter at least one day.</string>
-
     <string name="anti_uninstall_turn_on">Turn on protection</string>
     <string name="anti_uninstall_turn_off">Turn off protection</string>
     <string name="anti_uninstall_keep_on">Keep protection on</string>
     <string name="anti_uninstall_turned_on">Protection is on.</string>
     <string name="anti_uninstall_start">Start</string>
     <string name="anti_uninstall_cancel">Cancel</string>
-    <string name="anti_uninstall_save">Save</string>
-
-    <string name="anti_uninstall_set_password_title">Set a password</string>
-    <string name="anti_uninstall_enter_password_title">Enter your password</string>
-    <string name="anti_uninstall_password_hint">Password</string>
-    <string name="anti_uninstall_password_confirm_hint">Type it again</string>
-    <string name="anti_uninstall_password_too_short">Pick a password with at least four letters.</string>
-    <string name="anti_uninstall_password_mismatch">The two passwords do not match.</string>
-    <string name="anti_uninstall_wrong_password">That password is wrong.</string>
-
-    <plurals name="anti_uninstall_timed_confirm">
-        <item quantity="one">Protection will turn off on its own in %1$d day. Once the wait starts, it cannot be stopped.</item>
-        <item quantity="other">Protection will turn off on its own in %1$d days. Once the wait starts, it cannot be stopped.</item>
-    </plurals>
-    <string name="anti_uninstall_cooldown_confirm">Protection will turn off in one day. You can stop the wait anytime before then.</string>
-
     <string name="anti_uninstall_remaining">%1$dh %2$dm %3$ds</string>
     <string name="anti_uninstall_remaining_with_days">%1$dd %2$dh %3$dm %4$ds</string>
 
-    <!-- Settings change delay -->
-    <string name="change_delay_title">Settings change delay</string>
-    <string name="change_delay_card_subtitle">Weaker settings wait before they apply</string>
-    <string name="change_delay_subtitle">This helps prevent impulsive changes that weaken your rules. Stricter changes apply immediately. Weaker changes wait for the timer and can be cancelled before they apply.</string>
-    <string name="change_delay_master_title">Turn on change delay</string>
-    <string name="change_delay_master_desc">Turning this off or picking a shorter wait also has to wait out the full delay.</string>
-    <string name="change_delay_tamper_lock_title">Also require tamper protection off</string>
-    <string name="change_delay_tamper_lock_desc">Weaker changes stay pending while tamper protection is on, even after the timer ends. Turn off tamper protection to apply them.</string>
-    <string name="change_delay_duration_header">How long do weaker changes wait?</string>
-    <string name="change_delay_none">None</string>
+    <!-- Tamper protection: when looser rules start -->
+    <string name="tamper_loosen_title">When should a looser rule start?</string>
+    <string name="tamper_loosen_now">Right away</string>
+    <string name="tamper_loosen_unlock">After I unlock</string>
+    <string name="tamper_loosen_result_unlock">Looser rules start after you unlock the commitment lock. Stricter rules start right away. You also need to unlock to change this.</string>
+    <string name="tamper_unlock_needs_lock">To make looser rules wait until you unlock, turn on the commitment lock first.</string>
+    <string name="tamper_loosen_desc">Like giving Instagram more time, or turning a block off.</string>
+    <string name="tamper_loosen_result_wait">Looser rules start after %1$s. Stricter rules start right away. Picking a shorter wait later takes %1$s too.</string>
+    <string name="tamper_unsaved">Not saved yet. Nothing changes until you save.</string>
+    <string name="tamper_unsaved_title">Save your choice?</string>
+    <string name="tamper_unsaved_message">You picked \"%1$s\" but did not save it.</string>
+    <string name="tamper_unsaved_leave">Leave without saving</string>
+    <string name="escape_key_button">Locked out? Use an escape key</string>
+    <string name="escape_key_title">Escape key</string>
+    <string name="escape_key_intro">If you are stuck, the Ultimate Blocker developer can send you an escape key. It turns off every wait and unlocks the commitment lock, all at once. It works only on this phone, only once.\n\nSend them this code:</string>
+    <string name="escape_key_send">Send code</string>
+    <string name="escape_key_copy">Copy</string>
+    <string name="escape_key_copied">Code copied</string>
+    <string name="escape_key_share_text">Please send me an Ultimate Blocker escape key. My code is %1$s</string>
+    <string name="escape_key_update_anti_uninstall">Update the Commitment Lock app first. If you don\'t, the key can\'t unlock it.</string>
+    <string name="escape_key_hint">Paste the escape key</string>
+    <string name="escape_key_use">Use key</string>
+    <string name="escape_key_wrong">This key does not fit this phone. Check that you pasted all of it.</string>
+    <string name="escape_key_expired">This key ran out. Ask for a new one.</string>
+    <string name="escape_key_failed">Something went wrong. Try again.</string>
+    <string name="escape_key_done_title">Locks are off</string>
+    <string name="escape_key_done">Every wait is off and the commitment lock is unlocked. Your blocks still work, but you can change them right away.</string>
+    <string name="escape_key_done_still_locked">Every wait is off, but the commitment lock is still locked. Update its app, then ask for a new key.</string>
     <string name="change_delay_10m">10 minutes</string>
     <string name="change_delay_1h">1 hour</string>
     <string name="change_delay_4h">4 hours</string>
     <string name="change_delay_12h">12 hours</string>
     <string name="change_delay_1d">1 day</string>
     <string name="change_delay_2d">2 days</string>
-    <string name="change_delay_pending_header">Changes waiting to apply</string>
-    <string name="change_delay_pending_empty">Nothing is waiting right now.</string>
-    <string name="change_delay_applies_in">Starts working in %1$s</string>
-    <string name="change_delay_blocked_by_tamper">Waiting for tamper protection to turn off</string>
-    <string name="change_delay_deferred_toast">Saved for later. This change starts working in %1$s. You can cancel it under Settings change delay.</string>
-    <string name="change_delay_tamper_gated_toast">Saved for later. This change will not apply until tamper protection is off.</string>
-    <string name="change_delay_cancelled_toast">The waiting change was cancelled. Nothing changed.</string>
-    <string name="change_delay_pending_note">If you make a stricter change to the same tool while a change is waiting, the waiting change is removed.</string>
     <string name="change_delay_help_popup">When enabled, changes that weaken a rule wait before they apply. This gives you time to reconsider them.</string>
-    <string name="change_delay_field_app_groups">App blocker</string>
+
+    <!-- Tamper protection: waiting changes -->
+    <string name="change_delay_pending_header">Changes waiting to apply</string>
+    <string name="change_delay_applies_in">Starts working in %1$s</string>
+    <string name="change_delay_held_by_lock">Waiting for you to unlock the commitment lock</string>
+    <string name="change_delay_lock_gated_toast">Saved. This change happens after you unlock the commitment lock.</string>
+    <string name="change_delay_deferred_toast">Saved. This change happens in %1$s.</string>
+    <string name="change_delay_restarted_toast">Saved. All waiting changes here now happen in %1$s.</string>
+    <string name="change_delay_cancelled_toast">The waiting change was cancelled. Nothing changed.</string>
+    <string name="change_delay_field_app_groups">Apps and websites</string>
     <string name="change_delay_field_app_group_named">App blocker group \"%1$s\"</string>
     <string name="group_change_delay_section_title">CHANGE DELAY</string>
     <string name="group_change_delay_main">Same as Settings change delay</string>
@@ -699,18 +1116,65 @@
     <string name="group_password_edit_message">This makes \"%1$s\" weaker. Enter its edit password to apply it now, or let it wait.</string>
     <string name="group_password_apply_waiting_message">Enter this group\'s edit password to apply the waiting change now.</string>
     <string name="group_password_applied">Done. The change applied now.</string>
-    <string name="group_password_held_by_tamper">Password accepted. The change still waits for tamper protection to turn off.</string>
+    <string name="group_password_held_by_lock">Password accepted. The change still waits until you unlock the commitment lock.</string>
     <string name="group_password_not_waiting">Nothing is waiting for this group.</string>
     <string name="group_change_delay_hint">Making this group weaker, like turning it off, waits this long. It works even when Settings change delay is off. Picking a shorter wait also has to wait.</string>
     <string name="change_delay_field_app_lists">App lists</string>
     <string name="change_delay_field_auto_dnd">Auto DND</string>
     <string name="change_delay_field_reel_blocker">Reel blocker</string>
-    <string name="change_delay_field_keyword_blocker">Keyword blocker</string>
+    <string name="change_delay_field_keyword_blocker">Unsupported browsers</string>
     <string name="change_delay_field_reel_counter">Reel counter</string>
     <string name="change_delay_field_grayscale">Grayscale</string>
     <string name="change_delay_field_mindful_messages">Mindful messages</string>
     <string name="change_delay_field_ui_hider">UI hider</string>
-    <string name="change_delay_field_change_delay">Settings change delay</string>
+    <string name="change_delay_field_change_delay">Tamper protection</string>
+    <string name="waiting_turn_off">Still on. Turns off in %1$s.</string>
+    <string name="waiting_delete">Still on. Gets deleted in %1$s.</string>
+    <string name="waiting_edit">Your edits start in %1$s.</string>
+    <string name="waiting_turn_off_lock">Still on. Turns off after you unlock the commitment lock.</string>
+    <string name="waiting_delete_lock">Still on. Gets deleted after you unlock the commitment lock.</string>
+    <string name="waiting_edit_lock">Your edits start after you unlock the commitment lock.</string>
+    <string name="waiting_keep_on">Keep on</string>
+    <string name="waiting_keep">Keep it</string>
+    <string name="waiting_undo">Undo</string>
+
+    <!-- What a waiting change will do, like "Usage limit: 30m → 1h" -->
+    <string name="waiting_value_change">%1$s: %2$s → %3$s</string>
+    <string name="waiting_label_on_days">%1$s on %2$s</string>
+    <string name="waiting_script_line">%1$s: %2$s</string>
+    <string name="waiting_effect_turn_off">Turns off</string>
+    <string name="waiting_effect_turn_on">Turns on</string>
+    <string name="waiting_effect_delete">Gets deleted</string>
+    <string name="waiting_small_details">Some small details change</string>
+    <string name="waiting_apps_removed">Apps removed: %1$s</string>
+    <string name="waiting_apps_added">Apps added: %1$s</string>
+    <string name="waiting_websites_removed">Websites removed: %1$s</string>
+    <string name="waiting_websites_added">Websites added: %1$s</string>
+    <string name="waiting_website_lists_changed">Lists changed: %1$s</string>
+    <string name="waiting_website_lists_removed">Lists removed: %1$s</string>
+    <string name="waiting_website_lists_added">Lists added: %1$s</string>
+    <string name="waiting_exceptions_removed">Exceptions removed: %1$s</string>
+    <string name="waiting_exceptions_added">Exceptions added: %1$s</string>
+    <string name="waiting_times_removed">Delivery times removed: %1$s</string>
+    <string name="waiting_times_added">Delivery times added: %1$s</string>
+    <string name="waiting_scripts_added">Scripts added: %1$s</string>
+    <string name="waiting_script_edited">Script edited</string>
+    <string name="waiting_and_more">%1$s and %2$d more</string>
+    <string name="waiting_auto_add">Add newly installed apps</string>
+    <string name="waiting_way_in">Getting back in</string>
+    <string name="waiting_friend_changed">Another friend gives the unlock phrases</string>
+    <string name="waiting_warning_screen">Warning screen edited</string>
+    <string name="waiting_unlock_limit">%1$d every %2$s</string>
+    <string name="waiting_looser_rules">Looser rules start</string>
+    <string name="waiting_after_time">After %1$s</string>
+    <string name="waiting_seconds">%1$d sec</string>
+    <string name="waiting_time_range">%1$s to %2$s</string>
+    <string name="waiting_blocked">Blocked</string>
+    <string name="waiting_no_limit">No limit</string>
+    <string name="waiting_no_hours">No hours</string>
+    <string name="waiting_on">On</string>
+    <string name="waiting_off">Off</string>
+
     <string name="change_delay_review_title">Hold on</string>
     <string name="change_delay_review_message">This change weakens the %1$s rules, so it will not apply immediately. It applies in %2$s. The current rules stay active until then.</string>
     <string name="change_delay_review_message_no_timer">This change weakens the %1$s rules, so it will not apply immediately. The current rules stay active until the change is allowed.</string>
@@ -835,15 +1299,24 @@
         <item quantity="other">used by %d groups</item>
     </plurals>
     <string name="select_apps_count_plus_new">Select Apps (%1$d + new installs)</string>
-    <string name="auto_add_new_apps">Add apps you install later</string>
+    <string name="auto_add_new_apps">Add new apps automatically</string>
     <string name="group_type_time_based">Time Based</string>
     <string name="group_type_usage_based">Usage Based</string>
     <string name="group_details_apps">%1$d Apps • %2$s</string>
     <string name="group_details_keywords_only">%1$d Keywords</string>
     <string name="group_details_apps_only">%1$d Apps</string>
+    <string name="group_details_apps_and_websites">%1$d Apps, %2$d Websites</string>
+    <!-- %1$s is the apps part, like "3 Apps + 2 activities". -->
+    <string name="group_details_apps_and_websites_custom">%1$s, %2$d Websites</string>
+    <string name="group_details_with_schedule">%1$s • %2$s</string>
+    <string name="add_websites_and_keywords">Add websites and keywords</string>
+    <string name="websites_and_keywords_count">Websites and keywords (%1$d)</string>
+    <string name="websites_and_keywords_title">Websites and keywords</string>
+    <string name="websites_and_keywords_hint">Add a website like youtube.com. Time spent there counts toward this group\'s limit, together with its apps.\n\nWant to block a whole topic, like adult or gambling sites? Tap Get lists to find a ready list. Save it, then tap Import to add it here.</string>
+    <string name="please_select_at_least_one_app_or_website">Pick at least one app or website</string>
     <string name="group_no_usage_left">No time left in this schedule</string>
     <string name="group_usage_left">%1$s left in this schedule</string>
-    <string name="warning_show_on_each_open">Show this screen each time I open the selected apps</string>
+    <string name="warning_show_on_each_open">Show every time I open these apps</string>
     <string name="warning_current_app_session">Current app session</string>
 
     <!-- Sync account -->
@@ -858,7 +1331,6 @@
     <string name="crash_logs_read_error">Could not read crash logs.</string>
 
     <!-- Onboarding permissions -->
-    <string name="onboarding_app_limit_group_name">%1$s Limits</string>
     <string name="onboarding_perm_overlay_title">Screen Overlay</string>
     <string name="onboarding_perm_overlay_rationale">Ultimate Blocker needs this to show a calm pause screen on top of distracting apps when you open them. Without it, Ultimate Blocker cannot place anything over those apps to help you stop and think.</string>
     <string name="onboarding_perm_overlay_opensource">🛡️ Open Source: Think of Ultimate Blocker like a restaurant with an open kitchen. The whole codebase is public, so anyone can check that Ultimate Blocker is not doing anything sneaky. There are no closed doors here.</string>
@@ -866,20 +1338,145 @@
     <string name="onboarding_perm_notif_rationale">Ultimate Blocker needs this to stay running in the background so your blocks keep working, and to gently remind you of your goals. Without it, Android can stop Ultimate Blocker and your blocks may fail.</string>
     <string name="onboarding_perm_notif_opensource">🛡️ Not a Data Broker: Many apps hide their code because they make money by harvesting your data. Ultimate Blocker keeps all its code public, so you can check yourself that nothing is quietly sending your information away.</string>
     <string name="onboarding_perm_accessibility_title">App Blocker (Accessibility API)</string>
-    <string name="onboarding_perm_accessibility_rationale">Ultimate Blocker needs this to notice when you open a blocked app and show the blocker screen. It also uses it to count your screen time and how many reels you scroll. Without it, Ultimate Blocker cannot work at all.</string>
+    <string name="onboarding_perm_accessibility_rationale">Ultimate Blocker needs this to notice when you open a blocked app and show the blocker screen. It also uses it to count your screen time and how many reels you scroll. In your browser, it reads the address of the website you are on, so it can block sites and show how long you spend on each one. Without it, Ultimate Blocker cannot work at all.</string>
     <string name="onboarding_perm_accessibility_opensource">🛡️ Transparency for Deep Access: This is a powerful permission, which is why being open source matters so much. You do not have to take Ultimate Blocker at its word. The global community has reviewed its public code and confirmed it only blocks apps and tracks usage.</string>
+    <!-- Steps that show how to turn a permission on. The names match the phone's own settings. -->
+    <string name="guide_step">%1$d. %2$s</string>
+    <string name="guide_screen_accessibility">Accessibility</string>
+    <string name="guide_screen_app_info">App info</string>
+    <string name="guide_downloaded_apps">Downloaded apps</string>
+    <string name="guide_downloaded_services">Downloaded services</string>
+    <string name="guide_installed_apps">Installed apps</string>
+    <string name="guide_installed_services">Installed services</string>
+    <string name="guide_use_service">Use %1$s</string>
+    <string name="guide_allow_overlay">Allow display over other apps</string>
+    <string name="guide_allow">Allow</string>
+    <string name="guide_allow_restricted">Allow restricted settings</string>
+    <string name="guide_tap">Tap %1$s</string>
+    <string name="guide_tap_in_section">Under %1$s, tap %2$s</string>
+    <string name="guide_scroll_and_tap">Scroll down and tap %1$s</string>
+    <string name="guide_find_in_list">Find %1$s in the list and tap it</string>
+    <string name="guide_turn_on_switch">Turn on the switch</string>
+    <string name="guide_wait_and_tap">If you see a timer, wait for it to end. Then tap %1$s</string>
+    <string name="guide_tap_three_dots">Tap the three dots at the top</string>
+    <string name="guide_comes_back">Ultimate Blocker opens again by itself once this is on.</string>
+    <string name="guide_restricted_why">You installed Ultimate Blocker outside an app store, so Android may block the accessibility step. You can allow it in App info.</string>
+    <string name="guide_restricted_try_first">No three dots? Try to turn on accessibility for Ultimate Blocker first. Android shows them only after it has said no once.</string>
+    <string name="guide_open_app_info">Open App info</string>
+    <string name="guide_find_video">Find a video</string>
+    <string name="guide_while_using">While using the app</string>
+    <string name="guide_only_while_using">Allow only while using the app</string>
+    <string name="guide_permissions">Permissions</string>
+    <string name="guide_all_notifications">All %1$s notifications</string>
+    <string name="guide_allow_dnd">Allow Do Not Disturb</string>
+    <string name="guide_screen_notification_access">Notification access</string>
+    <string name="guide_allow_notification_access">Allow notification access</string>
+    <string name="guide_screen_usage">Usage access</string>
+    <string name="guide_allow_usage">Permit usage access</string>
+    <string name="guide_screen_battery">Battery usage</string>
+    <string name="guide_background_usage">Allow background usage</string>
+    <string name="guide_unrestricted">Unrestricted</string>
+    <string name="guide_do_not_optimize">Don\'t optimize</string>
+    <string name="guide_activate_admin">Activate this device admin app</string>
+    <string name="guide_start_now">Start now</string>
+    <string name="guide_entire_screen">Entire screen</string>
+    <string name="guide_share_screen">Share screen</string>
+    <string name="guide_start">Start</string>
+    <string name="guide_single_app">A single app</string>
+    <string name="guide_share_one_app">Share one app</string>
+    <string name="guide_share_entire_screen">Share entire screen</string>
+    <string name="guide_open_choices">Tap %1$s to see the choices</string>
+    <string name="guide_pick">Pick %1$s</string>
+
+    <!-- Shown before Curbox asks for access. Says why it is needed and what happens to the data. -->
+    <string name="disclosure_blocked">%1$s\n\nYou said no to this before, so Android will not ask again. You can still turn it on in settings.</string>
+    <string name="disclosure_dnd_reason">Ultimate Blocker needs this to turn on Do Not Disturb for you, so it can mute calls and alerts while you focus. Without it, Ultimate Blocker cannot silence distractions on its own.</string>
+    <string name="disclosure_dnd_privacy">🔒 Ultimate Blocker uses this only to turn Do Not Disturb on and off when you ask it to.</string>
+    <string name="disclosure_notification_access_reason">Ultimate Blocker needs notification access to hold your notifications until the times you pick. This lets Ultimate Blocker see notifications from all your apps as they come in.</string>
+    <string name="disclosure_notification_access_privacy">🔒 Ultimate Blocker does not save what your notifications say or send them anywhere. Your phone holds them and gives them back.</string>
+    <string name="disclosure_usage_import_reason">Ultimate Blocker needs usage access to read your past screen time from your phone. It reads which apps you opened and for how long, then adds that to your stats.</string>
+    <string name="disclosure_usage_missed_reason">Ultimate Blocker needs usage access to fill in the screen time it missed while it was off. It reads which apps you opened and for how long, then adds that to your stats.</string>
+    <string name="disclosure_usage_privacy">🔒 Your screen time is saved on your phone. Ultimate Blocker does not send it anywhere without your permission.</string>
+    <string name="disclosure_battery_title">Run in the background</string>
+    <string name="disclosure_battery_reason">Phones stop apps in the background to save battery. If Ultimate Blocker is stopped, your blocks stop too. This asks your phone to leave Ultimate Blocker running.</string>
+    <string name="disclosure_battery_privacy">🔋 Ultimate Blocker may use a little more battery. This does not give Ultimate Blocker any of your data.</string>
+    <string name="disclosure_admin_title">Device admin</string>
+    <string name="disclosure_admin_reason">Ultimate Blocker needs to be a device admin app to stop itself from being uninstalled while it is locked. Once you unlock Ultimate Blocker, you can uninstall it again.</string>
+    <string name="disclosure_admin_privacy">🔒 Ultimate Blocker asks for no other admin powers. It cannot erase your phone, change your screen lock, or read your data with this.</string>
+    <string name="disclosure_camera_title">Camera</string>
+    <string name="disclosure_camera_timelapse_reason">Ultimate Blocker needs the camera to record your focus timelapse. It takes a photo every few seconds while you focus, even when the screen is off, and turns them into a short video.</string>
+    <string name="disclosure_camera_timelapse_privacy">🔒 The photos stay on your phone unless you share the video. You see a notification the whole time the camera is in use, and you can turn it off from there.</string>
+    <string name="disclosure_camera_photo_reason">Ultimate Blocker needs the camera so you can take a photo for your focus card. It opens your camera app, and you choose when to take the photo.</string>
+    <string name="disclosure_camera_photo_privacy">🔒 The photo stays on your phone unless you share the card.</string>
+    <string name="disclosure_camera_scan_reason">Ultimate Blocker needs the camera to scan your code. It is used only while the scanner is open.</string>
+    <string name="disclosure_camera_scan_privacy">🔒 What the camera sees stays on your phone.</string>
+    <string name="disclosure_screen_title">Screen recording</string>
+    <string name="disclosure_screen_reason">Ultimate Blocker needs to record your screen to make a screen timelapse. It saves a small picture of your screen every few seconds while you focus. This can include messages, names, and anything else you open.</string>
+    <string name="disclosure_screen_privacy">🔒 The pictures stay on your phone unless you share the video. Ultimate Blocker does not record sound. You can stop at any time from the notification. Android asks you again for each new recording.</string>
+    <string name="disclosure_storage_title">Storage</string>
+    <string name="disclosure_storage_reason">Ultimate Blocker needs storage access to save this card to your gallery.</string>
+    <string name="disclosure_storage_privacy">🔒 Ultimate Blocker uses this only to save your cards. It does not look through your files.</string>
+    <string name="onboarding_permission_on">On</string>
+    <string name="onboarding_permission_off">Off</string>
+    <string name="onboarding_restore_backup">Have a backup? You can only restore it now.</string>
     <string name="onboarding_read_documentation">Read Documentation</string>
     <string name="onboarding_privacy_note">"\n\n🔒 Ultimate Blocker does not collect, send, or store any of your data on a server without your permission. Everything stays on your phone.\n\n"</string>
+    <string name="onboarding_privacy_note_ads">"\n\n🔒 Your screen time, your apps, and what Ultimate Blocker sees on your screen stay on your phone. Ultimate Blocker never sends them anywhere. The ads come from Google, which gets basic details like your phone\'s ad ID to pick them.\n\n"</string>
     <string name="onboarding_granting_permissions">Granting Permissions…</string>
     <string name="onboarding_permissions_granted">Permissions Granted!</string>
     <string name="onboarding_error_tap_retry">Error, Tap to Retry</string>
     <string name="onboarding_curb_me">Curb me!</string>
-    <string name="onboarding_need_more_permissions">I still need more permissions</string>
     <string name="screen_time_hours">%1$d hrs</string>
     <string name="screen_time_reality">That is %1$d full weeks of your life staring at a screen per year.</string>
 
     <!-- Focus setup -->
     <string name="focus_unknown_group">Unknown Group</string>
+    <string name="focus_setup_title">Ready to focus?</string>
+    <string name="focus_setup_subtitle">Pick a group. Ultimate Blocker will block it for %1$s.</string>
+    <string name="focus_setup_subtitle_pomodoro">Pick a group. Ultimate Blocker will block it in rounds of %1$s.</string>
+    <string name="focus_edit_group_title">Edit focus group</string>
+    <string name="focus_apps_row">Apps</string>
+    <string name="focus_nothing_picked">Tap to pick</string>
+    <string name="focus_mode_hint_selected">Only the apps and websites you pick get blocked. Everything else works as usual.</string>
+    <string name="focus_mode_hint_all_except">Everything gets blocked except the apps and websites you pick. For example, keep only your notes app open.</string>
+    <string name="focus_exitable_summary">Turn this off so you can\'t end the session before the timer runs out.</string>
+    <string name="focus_dnd_summary">Silence calls and alerts while you focus.</string>
+    <string name="focus_group_name_error">Give your group a name</string>
+    <string name="focus_group_pick_error">Pick at least one app or website to block</string>
+    <string name="focus_group_untitled">Untitled group</string>
+    <string name="focus_group_blocks">Blocks %1$s</string>
+    <string name="focus_group_blocks_all_except">Blocks everything except %1$s</string>
+    <string name="focus_group_blocks_everything">Blocks every app</string>
+    <string name="focus_group_blocks_nothing">Nothing picked yet</string>
+    <string name="focus_group_and">%1$s and %2$s</string>
+    <string name="focus_group_can_quit">You can quit early</string>
+    <string name="focus_group_locked">Locked until time is up</string>
+    <string name="focus_group_dnd_on">Do not disturb turns on</string>
+    <string name="desc_back_to_groups">Back</string>
+    <plurals name="focus_group_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="focus_group_websites">
+        <item quantity="one">%d website</item>
+        <item quantity="other">%d websites</item>
+    </plurals>
+    <string name="focus_grayscale_row">Gray screen</string>
+    <string name="focus_ui_hider_row">Hide parts of apps</string>
+    <string name="focus_grayscale_pick_title">Turn gray while you focus</string>
+    <string name="focus_ui_hider_pick_title">Hide while you focus</string>
+    <string name="focus_grayscale_none">You have no grayscale groups yet. Make one in Grayscale Filter first.</string>
+    <string name="focus_ui_hider_none">You have no UI hider scripts yet. Add one in UI Hider first.</string>
+    <string name="focus_group_grayscale_on">Gray screen turns on</string>
+    <string name="focus_group_ui_hider_on">Hides parts of apps</string>
+    <plurals name="focus_group_grayscale_groups">
+        <item quantity="one">%d grayscale group</item>
+        <item quantity="other">%d grayscale groups</item>
+    </plurals>
+    <plurals name="focus_group_ui_hider_scripts">
+        <item quantity="one">%d script</item>
+        <item quantity="other">%d scripts</item>
+    </plurals>
     <string name="focus_delete_group_title">Delete Focus Group</string>
     <string name="focus_delete_group_message">Are you sure you want to delete this group? All associated focus statistics will also be deleted.</string>
     <string name="focus_no_browser_title">No Browser Selected</string>
@@ -892,14 +1489,14 @@
 
     <!-- Warning screen config -->
     <string name="warning_fixed_unlock_duration_lower">Fixed unlock duration: %1$d mins</string>
-    <string name="warning_fixed_unlock_duration_input">Fixed unlock duration</string>
-    <string name="warning_wait_before_unlock_input">Wait before unlocking</string>
-    <string name="warning_intent_min_length_input">Minimum characters</string>
-    <string name="warning_math_question_count_input">Questions required</string>
+    <string name="warning_fixed_unlock_duration_input">Time you get</string>
+    <string name="warning_wait_before_unlock_input">Wait before you can go in</string>
+    <string name="warning_intent_min_length_input">Minimum letters</string>
+    <string name="warning_math_question_count_input">Right answers needed</string>
     <string name="warning_math_starting_level_input">Starting level</string>
-    <string name="warning_focus_goal_minutes_input">Required focus time</string>
-    <string name="warning_allowed_proceeds_input">Allowed proceeds</string>
-    <string name="warning_time_window_input">Time window</string>
+    <string name="warning_focus_goal_minutes_input">Focus time needed</string>
+    <string name="warning_allowed_proceeds_input">Unlocks allowed</string>
+    <string name="warning_time_window_input">Every</string>
     <string name="warning_numeric_value_minimum">Enter %1$d or more.</string>
     <string name="warning_numeric_value_too_large">This number is too large.</string>
     <string name="unit_seconds">Seconds</string>
@@ -910,8 +1507,8 @@
     <string name="warning_saved_to_gallery">Saved to Gallery!</string>
     <string name="warning_save_image_failed">Failed to save image</string>
     <string name="warning_mediastore_failed">Failed to create MediaStore entry</string>
-    <string name="warning_qr_timing_title">Unlock Timing</string>
-    <string name="warning_qr_timing_message">Configure the time behavior for this unlock method before continuing.</string>
+    <string name="warning_qr_timing_title">How much time should it give?</string>
+    <string name="warning_qr_timing_message">Choose how long the app stays open after you use this.</string>
     <string name="warning_qr_saved">QR Code Saved Successfully!</string>
     <string name="warning_scan_cancelled">Scan cancelled</string>
     <string name="warning_cancelled">Cancelled</string>
@@ -923,6 +1520,11 @@
     <string name="scanner_flashlight_on">Turn on flashlight</string>
     <string name="scanner_flashlight_off">Turn off flashlight</string>
     <string name="warning_scan_nfc_tag">Scan NFC Tag</string>
+    <string name="warning_lost_unlock_method">I lost my unlock key</string>
+    <string name="warning_lost_unlock_method_title">Lost your unlock key?</string>
+    <string name="warning_lost_unlock_method_message">Use this only if you lost your QR code, your NFC tag, or the app you unlock with, or if you cannot reach your friend. You will wait 5 minutes. Then you can turn this off without it.</string>
+    <string name="warning_lost_unlock_method_confirm">Start waiting</string>
+    <string name="warning_lost_unlock_method_wait">You can go on in %1$d:%2$02d</string>
     <string name="warning_math_progress">%1$d of %2$d solved</string>
     <string name="warning_math_answer_hint">Answer</string>
     <string name="warning_math_check_answer">Check answer</string>
@@ -932,27 +1534,27 @@
         <item quantity="one">Try again in %1$d second</item>
         <item quantity="other">Try again in %1$d seconds</item>
     </plurals>
-    <string name="warning_option_never_unlock">Never Unlock</string>
-    <string name="warning_option_never_unlock_desc">Total lockdown. No bypassing allowed.</string>
-    <string name="warning_option_require_effort">Require effort to unlock</string>
-    <string name="warning_option_require_effort_desc">In behavioral psychology, adding physical friction breaks the automatic habit loop, giving your brain a necessary pause to reconsider.</string>
-    <string name="warning_option_wait">Wait to unlock</string>
-    <string name="warning_option_wait_desc">Allows immediate access after a short wait.</string>
-    <string name="warning_option_qr">Unlock requires QR/Barcode scanning</string>
-    <string name="warning_option_qr_desc">Scan any code (like a product box) to unlock.</string>
-    <string name="warning_option_typing">Unlock requires typing a sentence</string>
-    <string name="warning_option_typing_desc">Precisely type a long sentence to prove focus.</string>
-    <string name="warning_option_intent">Unlock requires stating an intent</string>
-    <string name="warning_option_intent_desc">Briefly describe your goal before accessing.</string>
-    <string name="warning_option_nfc">Unlock requires scanning an NFC tag</string>
-    <string name="warning_option_nfc_desc">Tap a physical NFC tag to unlock.</string>
-    <string name="warning_option_adaptive_math">Adaptive math</string>
-    <string name="warning_option_adaptive_math_desc">Solve questions with adaptive difficulty.</string>
-    <string name="label_adaptive_math">Adaptive math</string>
-    <string name="label_adaptive_math_desc">Choose how many correct answers are required.</string>
-    <string name="label_adaptive_math_level_desc">Level 1 uses simple arithmetic. Level 10 combines decimals, fractions, roots, powers, and order of operations.</string>
-    <string name="label_focus_goal_unlock">Daily focus requirement</string>
-    <string name="label_focus_goal_unlock_desc">Unlocking is allowed after the selected focus time is completed today.</string>
+    <string name="warning_option_never_unlock">Never let me in</string>
+    <string name="warning_option_never_unlock_desc">The app stays blocked. There is no way around it.</string>
+    <string name="warning_option_require_effort">Make me do a task first</string>
+    <string name="warning_option_require_effort_desc">A small task breaks the habit of opening apps without thinking.</string>
+    <string name="warning_option_wait">Let me in without a task</string>
+    <string name="warning_option_wait_desc">Go in after a tap. You can still add a short wait.</string>
+    <string name="warning_option_qr">Scan a code</string>
+    <string name="warning_option_qr_desc">Scan a QR code or barcode, like the one on a cereal box. Keep it in another room.</string>
+    <string name="warning_option_typing">Type a sentence</string>
+    <string name="warning_option_typing_desc">Copy a long sentence exactly.</string>
+    <string name="warning_option_intent">Say why you are opening it</string>
+    <string name="warning_option_intent_desc">Write a short reason before you go in.</string>
+    <string name="warning_option_nfc">Tap an NFC tag</string>
+    <string name="warning_option_nfc_desc">Hold your phone to a small sticker tag you own.</string>
+    <string name="warning_option_adaptive_math">Solve math problems</string>
+    <string name="warning_option_adaptive_math_desc">Answer questions that get harder as you go.</string>
+    <string name="label_adaptive_math">Math problems</string>
+    <string name="label_adaptive_math_desc">Choose how many right answers you need to get in.</string>
+    <string name="label_adaptive_math_level_desc">Level 1 is simple adding. Level 10 uses fractions, powers, and roots.</string>
+    <string name="label_focus_goal_unlock">Focus first</string>
+    <string name="label_focus_goal_unlock_desc">You can only unlock after you finish this much focus time today.</string>
     <string name="hint_focus_group">Focus group</string>
     <string name="warning_focus_goal_group_required">Select a focus group</string>
     <string name="warning_focus_goal_checking">Checking focus progress</string>
@@ -960,10 +1562,30 @@
     <string name="warning_focus_goal_not_met">Focus goal not met. %1$d minutes remaining for %2$s.</string>
     <string name="warning_focus_goal_unavailable">The selected focus group is unavailable. Unlocking is restricted.</string>
     <string name="warning_focus_goal_check_failed">Focus progress could not be checked. Unlocking is restricted.</string>
-    <string name="warning_option_choose_time">Ask me how much time I need</string>
-    <string name="warning_option_choose_time_desc">You choose the duration during each unlock.</string>
-    <string name="warning_option_fixed_time">Only give me a fixed amount of time</string>
-    <string name="warning_option_fixed_time_desc">Automatically locks after a set duration.</string>
+    <string name="warning_option_choose_time">Ask me each time</string>
+    <string name="warning_option_choose_time_desc">Pick how long you need every time you unlock.</string>
+    <string name="warning_option_fixed_time">Give me a set amount of time</string>
+    <string name="warning_option_fixed_time_desc">The app locks again when the time is up.</string>
+    <string name="warning_section_unlock">How do you get back in?</string>
+    <string name="warning_section_task">Pick a task</string>
+    <string name="warning_section_task_desc">You must finish this before the app opens.</string>
+    <string name="warning_section_time">How much time do you get?</string>
+    <string name="warning_section_extra">Extra rules</string>
+    <string name="warning_section_more">More options</string>
+    <string name="warning_on_each_open_desc">If this is off, it only shows outside your schedule.</string>
+    <string name="warning_qr_setup_desc">Make a new code to print, or scan one you already have. Any saved code unlocks the app.</string>
+    <string name="warning_nfc_setup_desc">Write a new tag, or add one you already have. Any saved tag unlocks the app.</string>
+    <string name="warning_btn_make_code">Make new</string>
+    <string name="warning_btn_scan_code">Scan one I have</string>
+    <string name="warning_btn_write_tag">Write new</string>
+    <string name="warning_btn_add_tag">Add one I have</string>
+    <string name="warning_unlock_none_saved">Nothing saved yet.</string>
+    <string name="warning_saved_code_label">Code %1$d</string>
+    <string name="warning_saved_tag_label">Tag %1$d</string>
+    <string name="warning_timing_desc">The app locks again when this time is up.</string>
+    <string name="warning_limit_desc">For example, 3 unlocks every 1 hour.</string>
+    <string name="warning_pick_option_error">Choose one to continue.</string>
+    <string name="warning_pick_task_error">Pick a task to continue.</string>
     <string name="warning_invalid_nfc">This NFC tag is not registered</string>
     <string name="nfc_tap_title">Tap your NFC tag</string>
     <string name="nfc_tap_message">Hold your NFC tag against the back of your phone.</string>
@@ -996,6 +1618,12 @@
 
     <!-- Keyword import/export -->
     <string name="keyword_imported_count">Imported %1$d keywords</string>
+    <string name="website_list_moved_name">Earlier imports</string>
+    <string name="website_list_unnamed">Imported file</string>
+    <plurals name="website_list_row">
+        <item quantity="one">%2$s website from %1$s</item>
+        <item quantity="other">%2$s websites from %1$s</item>
+    </plurals>
     <string name="keyword_no_new_import">No new keywords to import</string>
     <string name="keyword_import_failed">Failed to import keywords</string>
     <string name="keyword_export_success">Keywords exported successfully</string>
@@ -1003,7 +1631,6 @@
     <string name="keyword_add_at_least_one">Add at least one keyword</string>
 
     <!-- Settings toasts -->
-    <string name="usage_disable_everyday_granular">Disable everyday to add granular changes</string>
     <string name="time_disable_everyday_granular">Disable everyday to set granular ranges</string>
     <string name="time_overnight_split">Overnight range split into two (up to midnight and from midnight)</string>
     <string name="uihider_enter_package">Enter a package name</string>
@@ -1011,6 +1638,7 @@
     <!-- Intents log -->
     <string name="intent_unlocked_for">Unlocked for %1$d mins</string>
 
+    <string name="usage_disable_everyday_granular">Disable everyday to add granular changes</string>
     <!-- Usage screen -->
     <string name="usage_export_daily_breakdown">Daily Breakdown (Time Series)</string>
     <string name="usage_export_total_summary">Total Summary</string>
@@ -1021,6 +1649,7 @@
     <string name="usage_short_form_videos_scrolled">Short form videos scrolled • %1$d</string>
     <string name="usage_short_form_video_duration">Duration • %1$s</string>
     <string name="usage_short_form_video_average_attention">Average attention span • %1$s</string>
+    <string name="usage_see_more_websites">See more websites…</string>
     <string name="usage_widget_pin_title">Select Widget to Pin</string>
     <string name="usage_ignore_title">Add to ignored packages?</string>
     <string name="usage_ignore_message">This action will cause the tracker to not display any stats from this app.</string>
@@ -1043,6 +1672,7 @@
     <string name="select_apps_auto_select">Auto Select %1$s</string>
     <string name="select_apps_category_fallback">Category %1$d</string>
     <string name="select_apps_add_custom_menu">Add a custom android package</string>
+    <string name="select_apps_show_all">Show all apps</string>
     <string name="select_apps_import_from_group">── Import from Group ──</string>
     <string name="select_apps_custom_hint">com.real.android.app</string>
     <string name="select_apps_add_custom_title">Add a custom package</string>
@@ -1054,32 +1684,123 @@
     <string name="usage_tracking_settings_description">Choose which usage data the accessibility service saves on this device.</string>
     <string name="app_usage_tracking">App Usage Tracking</string>
     <string name="website_usage_tracking">Website Usage Tracking</string>
-    <string name="usage_tracking_disabled_warning">Warning: Usage Based blocking options will not work for a tracking type while it is turned off.</string>
+    <string name="clear_usage_history">Clear usage history</string>
+    <string name="clear_app_usage_history">App usage</string>
+    <string name="clear_website_usage_history">Website usage</string>
+    <string name="usage_history_cleared">Usage history cleared. Today\'s usage was kept so your time limits keep working.</string>
+    <string name="ghost_apps_title">Ghost apps</string>
+    <string name="ghost_apps_description">Some apps pop up for a split second, like a chat bubble or a quick system check. Ultimate Blocker can think you left your app. Then grayscale may flicker, or an app may ask you to unlock it again. Ultimate Blocker learns these apps as you use it and then ignores their quick pop ups. The more you use it, the better it gets.</string>
+    <string name="ghost_apps_empty">No ghost apps found yet.</string>
+    <string name="ghost_apps_choose">Choose ghost apps</string>
+    <string name="ghost_apps_remove">Remove %1$s</string>
+    <string name="ghost_apps_tip_title">About ghost apps</string>
+    <string name="ghost_apps_tip_message">Some apps pop up for a split second, like a chat bubble or a quick system check. We call these ghost apps.\n\nWhen one pops up, Ultimate Blocker may think you left your app. Grayscale may flicker, or an app may ask you to unlock it again.\n\nUltimate Blocker learns which apps are ghosts as you use it. The first few times, you may still see a flicker or an extra unlock. After that, Ultimate Blocker spots the ghost app and ignores it. The more you use this feature, the better it gets.\n\nYou can see or change the list on the Info page.</string>
+    <string name="never_show_again">Never show again</string>
+    <string name="usage_tracking_disabled_warning">Time limits stop working for apps or websites while their tracking is off.</string>
+    <string name="launcher_suspension_title">Launcher suspension mode</string>
+    <string name="launcher_suspension_description">Blocked apps turn gray on your home screen, and your phone will not open them, even when Ultimate Blocker is closed. This works for focus mode and the app blocker. It needs Shizuku or the Commitment Lock app.</string>
+    <string name="launcher_suspension_checkbox">Pause blocked apps</string>
+    <string name="launcher_suspension_warning">Paused apps unpause on their own when you uninstall Ultimate Blocker or restart your phone, even if Shizuku has stopped.</string>
+    <string name="launcher_suspension_warning_device_owner">The Commitment Lock app keeps apps paused, even after you restart your phone. They unpause when you uninstall Ultimate Blocker.</string>
+    <string name="launcher_suspension_needs_shizuku">Start Shizuku or set up the Commitment Lock app first, then try again.</string>
+    <string name="launcher_suspension_dialog_message">Ultimate Blocker is blocking %1$s right now.</string>
 
     <!-- Units -->
     <string name="unit_minutes">Minutes</string>
     <string name="unit_hours">Hours</string>
     <string name="unit_days">Days</string>
-    <string name="more_from_nethical">More from Nethical</string>
-    <string name="langowage_name">Langowage</string>
-    <string name="langowage_description">Learn Japanese in 60 second matches against other players</string>
+    <string name="usage_footer_donate">Ultimate Blocker is free and has no ads. Donations keep it going.</string>
     <string name="backup_settings_title">Back up settings</string>
-    <string name="backup_settings_description">Save your settings and rules to a file. Usage history is not included. You can restore a backup only during setup.</string>
+    <string name="backup_settings_description">Save your settings, rules, and usage history to a file. You can restore a backup only during setup. Usage history is saved as tables you can also open in a spreadsheet app.</string>
     <string name="backup_save">Save backup</string>
+    <!-- Shown only outside the Play Store build. Some banking apps refuse to open while an accessibility app installed from outside the Play Store is on. -->
+    <string name="banking_app_title">Banking app not opening?</string>
+    <string name="banking_app_row_hint">Get Curbox from the Play Store instead</string>
+    <string name="banking_app_message">Some banking apps will not open while Curbox is on, because this copy of Curbox did not come from the Play Store. The Play Store version of Curbox works with them.\n\nTo switch:\n1. Save a backup on this screen.\n2. Uninstall this Curbox.\n3. Install Curbox from the Play Store.\n4. Restore your backup during setup.\n\nThe Play Store version leaves out a few extras, such as hiding parts of apps.</string>
+    <string name="banking_app_open_play_store">Open Play Store</string>
+    <string name="backup_choices_title">What should we save?</string>
+    <string name="backup_choice_settings">Settings and rules</string>
+    <string name="backup_choice_usage_history">All usage history</string>
     <string name="backup_saved">Backup saved.</string>
     <string name="backup_save_failed">Could not save the backup. Please choose a file and try again.</string>
-    <string name="backup_restore_title">Have a backup?</string>
-    <string name="backup_restore_intro">Restore your settings and rules before you finish setup. You cannot restore later.</string>
-    <string name="backup_restore_confirmation">This will replace your settings and rules. Usage history is not included. You will need to turn on uninstall protection again.</string>
-    <string name="backup_restored">Settings and rules restored.</string>
-    <string name="backup_restore_failed">Could not restore this file. Choose a valid Ultimate Blocker settings backup and try again.</string>
+    <string name="backup_restore_confirmation">The settings and rules in the backup will replace yours. Usage history in the backup will be added back. You will need to turn on uninstall protection again.</string>
+    <string name="backup_restored">Backup restored.</string>
+    <string name="backup_restore_failed">Could not restore this file. Choose a Ultimate Blocker backup and try again.</string>
     <string name="onboarding_finish_failed">Could not finish setup. Please try again.</string>
     <string name="usage_select_background_art">Select background art</string>
     <string name="usage_background_art_random">Random</string>
-    <string name="warning_option_external">Require another app</string>
-    <string name="warning_option_external_desc">Let another app check a goal before you continue</string>
-    <string name="warning_external_condition">Requirement</string>
-    <string name="warning_external_help">Connect a supported app through Ultimate Blocker API. That app checks your goal, such as reaching a place or finishing your cards. Access lasts for the unlock time you choose.</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_description">Pick the colors you like.</string>
+    <string name="theme_wallpaper">Wallpaper</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_ink">Ink</string>
+    <string name="theme_sage">Sage</string>
+    <string name="theme_sky">Sky</string>
+    <string name="theme_lavender">Lavender</string>
+    <string name="theme_blush">Blush</string>
+    <string name="theme_clay">Clay</string>
+    <string name="art_animations_title">Art animations</string>
+    <string name="art_animations_description">The art behind your usage stats moves and reacts to your touch. Turn this off if Ultimate Blocker feels slow or you want to save battery. You will still see the art.</string>
+    <string name="art_animations_checkbox">Turn off art animations</string>
+    <string name="art_animations_slow">Ultimate Blocker turned these off because they were too much for your phone. Uncheck the box to use them anyway.</string>
+    <string name="usage_art_god">God</string>
+    <string name="usage_art_black_hole">Black hole</string>
+    <string name="usage_art_galaxy">Galaxy</string>
+    <string name="usage_art_saturn">Saturn</string>
+    <string name="usage_art_flower">Flower</string>
+    <string name="usage_art_lilies">Lilies</string>
+    <string name="usage_art_lotus">Lotus</string>
+    <string name="usage_art_tulips">Tulips</string>
+    <string name="usage_art_jellyfish">Jellyfish</string>
+    <string name="usage_import_wellbeing_title">Bring in your past screen time</string>
+    <string name="usage_import_wellbeing_beta">Beta</string>
+    <string name="usage_import_wellbeing_body">Copy your last few days of app use from Digital Wellbeing. Your charts fill in, and Ultimate Blocker can suggest rules that fit you.</string>
+    <string name="usage_import_wellbeing_skip">Not now</string>
+    <string name="usage_import_wellbeing_accuracy">Imported stats may be slightly inaccurate.</string>
+    <string name="usage_import_wellbeing_button">Import</string>
+    <string name="usage_import_wellbeing_importing">Importing…</string>
+    <string name="usage_import_wellbeing_access_title">Allow usage access</string>
+    <string name="usage_import_wellbeing_nothing">No past screen time was found to import.</string>
+    <string name="usage_import_wellbeing_failed">Could not import past screen time. Please try again.</string>
+    <string name="usage_missed_import_title">Fill in missed screen time</string>
+    <string name="usage_missed_import_message">Ultimate Blocker was turned off for about %1$s, so it could not count your screen time then. Your phone kept its own record of that time. Do you want to add it to your stats?</string>
+    <string name="usage_missed_import_yes">Yes</string>
+    <string name="usage_missed_import_no">No</string>
+    <string name="usage_missed_import_done">Missed screen time was added to your stats.</string>
+    <string name="usage_missed_import_nothing">No screen time was found for the time Ultimate Blocker was off.</string>
+    <string name="usage_missed_import_failed">Could not add missed screen time. Please try again.</string>
+    <plurals name="usage_import_wellbeing_done">
+        <item quantity="one">Imported %d day of past screen time</item>
+        <item quantity="other">Imported %d days of past screen time</item>
+    </plurals>
+    <string name="warning_option_external">Finish a goal in another app</string>
+    <string name="warning_option_external_desc">Another app checks your goal first, like a run or a study session.</string>
+    <string name="warning_option_friend">Ask a friend</string>
+    <string name="warning_option_friend_desc">Your friend sends you a phrase of 4 words. They choose how much time you get.</string>
+    <string name="warning_friend_setup_title">Your friend</string>
+    <string name="warning_friend_setup_desc">Send your friend the link. They pick a secret there and send you a setup code. Paste the code below.</string>
+    <string name="warning_friend_send_link">Send link to friend</string>
+    <string name="warning_friend_setup_code">Setup code</string>
+    <string name="warning_friend_setup_invalid">This is not a full setup code. Copy all of it and try again.</string>
+    <string name="warning_friend_invite_message">Can you help me use my phone less? Open this page, pick a secret only you know, and send me the setup code. %1$s</string>
+    <string name="warning_friend_phrase_hint">Unlock phrase</string>
+    <string name="warning_friend_phrase_help">Type the 4 words from your friend.</string>
+    <string name="warning_friend_ask">Ask my friend</string>
+    <string name="warning_friend_check">Check phrase</string>
+    <string name="warning_friend_accepted">Your friend gave you %1$s.</string>
+    <string name="warning_friend_accepted_until_leaving">Your friend gave you %1$s. It ends sooner if you leave the app.</string>
+    <string name="warning_friend_wrong">This phrase is not right. Check the words.</string>
+    <string name="warning_friend_expired">This phrase is too old. Ask for a new one.</string>
+    <string name="warning_friend_used">You already used this phrase. Ask for a new one.</string>
+    <string name="warning_friend_ask_message">Can you let me use %1$s? You can make an unlock phrase here: %2$s</string>
+    <string name="warning_friend_ask_turn_off_message">Can you let me turn off a block in Ultimate Blocker? Pick \"Turn the block off\" here: %1$s</string>
+    <string name="warning_friend_not_for_turning_off">This phrase opens the app for a while. Ask for one that turns the block off.</string>
+    <string name="warning_friend_only_for_turning_off">This phrase is for turning the block off. Ask for one that gives you time.</string>
+    <string name="warning_friend_blocked_app">a blocked app</string>
+    <string name="warning_external_condition">Goal to finish</string>
+    <string name="warning_external_help">Connect a supported app with the Ultimate Blocker API. That app checks your goal, like reaching a place. Then you get the time below.</string>
+    <string name="backup_restore_title">Have a backup?</string>
+    <string name="backup_restore_intro">Restore your settings and rules before you finish setup. You cannot restore later.</string>
     <string name="warning_external_select">Choose a requirement. Connect a supported app if this list is empty.</string>
     <string name="warning_external_check">Check requirement</string>
     <string name="warning_option_password">Unlock requires a password</string>
@@ -1094,7 +1815,7 @@
     <string name="warning_external_denied">The requirement was not approved. You can try again.</string>
     <!-- Advanced analytics -->
     <string name="advanced_analytics">Advanced analytics</string>
-    <string name="advanced_analytics_desc">See where your time goes, hour by hour.</string>
+    <string name="advanced_analytics_desc">See where your time goes, hour by hour</string>
     <string name="analytics_range_7">7 days</string>
     <string name="analytics_range_14">14 days</string>
     <string name="analytics_range_30">30 days</string>
@@ -1205,7 +1926,7 @@
 
     <!-- Sip &amp; Stretch -->
     <string name="sip_stretch">Sip &amp; Stretch</string>
-    <string name="sip_stretch_card_desc">Take a short break to drink water and move after long use.</string>
+    <string name="sip_stretch_card_desc">Take breaks to drink water and stretch</string>
     <string name="enable_sip_stretch">Enable Sip &amp; Stretch</string>
     <string name="sip_stretch_intro">When you spend too long in the apps you pick, your phone takes a short break. All apps are blocked until the break ends, so you can drink water, stand up, and stretch.</string>
     <string name="sip_stretch_rest_note">Time away from these apps counts as rest. If you stay away as long as one break, the timer starts over.</string>
@@ -1227,7 +1948,7 @@
         <item>Shake out your hands and wrists.</item>
     </string-array>
     <string name="urge_surf">Urge Surfing</string>
-    <string name="urge_surf_card_desc">Ride out a strong craving instead of fighting it.</string>
+    <string name="urge_surf_card_desc">Ride out a strong craving</string>
     <string name="urge_surf_intro">A craving is like a wave. It rises, peaks, and fades, usually within a few minutes. Urge surfing helps you wait it out. You rate the craving, think about it for a moment, then play a calm puzzle or move your body for 3 minutes. Then you rate it again and see how much it dropped.</string>
     <string name="urge_surf_enable_button">Show \"I\'m struggling\" on block screens</string>
     <string name="urge_surf_enable_auto_offer">Offer help after 3 unlocks in a row</string>
@@ -1264,6 +1985,7 @@
     </string-array>
     <string name="urge_surf_reflect_body">Take a moment to really think about it.</string>
     <string name="urge_surf_continue">Continue</string>
+    <string name="urge_surf_continue_in">Continue in %d</string>
     <string name="urge_surf_choose_title">Ride it out for 3 minutes</string>
     <string name="urge_surf_choose_body">Pick one. When the time is up, you will rate the craving again.</string>
     <string name="urge_surf_puzzle_title">Play a calm puzzle</string>
@@ -1286,7 +2008,7 @@
     </plurals>
     <string name="urge_surf_go_home">Go to home screen</string>
     <string name="scheduled_notifications">Scheduled Notifications</string>
-    <string name="scheduled_notifications_card_desc">Get your notifications together at set times, not all day long.</string>
+    <string name="scheduled_notifications_card_desc">Get notifications at set times</string>
     <string name="enable_scheduled_notifications">Enable Scheduled Notifications</string>
     <string name="scheduled_notifications_intro">Notifications pull you back to your phone all day. With this on, Ultimate Blocker holds them when they come in and gives them back together at the times you pick. For example, at 9 in the morning, 1 in the afternoon, and 6 in the evening.</string>
     <string name="scheduled_notifications_delivery_times">DELIVERY TIMES</string>
@@ -1303,4 +2025,413 @@
         <item quantity="one">%d notification waited for this time.</item>
         <item quantity="other">%d notifications waited for this time.</item>
     </plurals>
+    <string name="help_reducers">Blocker tools and stimulation reducers help you regain focus.</string>
+    <string name="help_focus">Focus mode helps you stay away from distractions for a set period of time.</string>
+    <string name="help_usage">Track your application usage statistics to understand your digital habits better.</string>
+    <string name="help_app_blocker">Block distracting apps and websites and regain control over your screen time.</string>
+    <string name="help_ui_hider">Hide specific UI elements within apps using custom scripts.</string>
+    <string name="help_reel_counter">Track how many short videos you watch to build better digital habits.</string>
+    <string name="help_grayscale">Reduce visual stimulation by turning your screen grayscale for specific apps.</string>
+    <string name="warning_scan_qr_code_prompt">Scan a QR code or barcode to unlock the blocker later. You can use almost any code, even one from a product box at home, so there is no need to print a new one.</string>
+    <plurals name="website_usage_show_more">
+        <item quantity="one">Show More (%d)</item>
+        <item quantity="other">Show More (%d)</item>
+    </plurals>
+    <string name="website_usage_show_less">Show Less</string>
+    <string name="warning_unlock_dynamic_time">Asks each time</string>
+    <string name="warning_unlock_minutes">%d mins</string>
+    <string name="warning_unlock_remove">Remove</string>
+    <string name="mindful_message_default">Mindful message</string>
+    <string name="app_blocker_service_label">Ultimate Blocker</string>
+    <string name="app_blocker_service_description">App blocking and usage monitoring for digital wellbeing</string>
+    <string name="ui_hider_service_description">Accessibility node inspection for building UI hider scripts</string>
+    <string name="reels_widget_label">Reel Stats</string>
+    <string name="screentime_widget_label">ScreenTime Stats</string>
+    <string name="art_widget_label">Dot Art</string>
+    <string name="art_widget_description">A calm dot picture, with your screen time today in front.</string>
+    <string name="art_widget_pick_title">Pick a picture</string>
+    <string name="art_widget_show_screen_time">Show screen time today</string>
+    <string name="timer_notification_channel_name">App Blocker Timers</string>
+    <string name="timer_notification_channel_description">Active countdowns for blocked apps</string>
+    <string-array name="days_of_week_monday_first">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string-array name="days_of_week_sunday_first">
+        <item>Sunday</item>
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+    </string-array>
+    <string-array name="usage_days_of_week">
+        <item>Same Limit Everyday</item>
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <!-- Smart groups -->
+    <string name="app_groups_empty_title">No groups yet</string>
+    <string name="app_groups_empty_body">Not sure where to start? Ultimate Blocker can look at how you use your phone and suggest groups that fit your habits.</string>
+    <string name="app_groups_empty_smart">Show smart suggestions</string>
+    <string name="app_groups_empty_create">Make my own</string>
+    <string name="smart_groups_button">Smart groups</string>
+    <string name="smart_groups_title">Smart groups</string>
+    <string name="smart_groups_offer_title">Want a few ideas?</string>
+    <string name="smart_groups_offer_body">Your past days are in. Ultimate Blocker found small changes that could fit you.</string>
+    <string name="smart_groups_offer_open">Take a look</string>
+    <string name="smart_groups_progress">%1$d of %2$d</string>
+    <string name="smart_groups_why">Why this?</string>
+    <string name="smart_groups_skip">Skip</string>
+    <string name="smart_groups_pick">Use this</string>
+    <string name="smart_groups_review_title">Ready to start?</string>
+    <string name="smart_groups_review_body">Nothing is on yet. Check your picks first.</string>
+    <string name="smart_groups_review_empty_title">Nothing picked</string>
+    <string name="smart_groups_review_empty_body">That is fine. You can come back anytime.</string>
+    <string name="smart_groups_more">More ideas</string>
+    <string name="smart_groups_turn_on">Turn on</string>
+    <string name="smart_groups_remove">Remove %1$s</string>
+    <string name="smart_groups_loading">Looking at your habits...</string>
+    <string name="smart_groups_not_enough_data">Ultimate Blocker needs at least 3 days of usage to make good groups. Check back in a few days.</string>
+    <string name="smart_groups_nothing">Your usage looks balanced. There is nothing to suggest right now.</string>
+    <string name="smart_group_name_social">Social media</string>
+    <string name="smart_group_name_video">Videos</string>
+    <string name="smart_group_name_games">Games</string>
+    <string name="smart_group_name_news">News</string>
+    <string name="smart_group_name_websites">Websites</string>
+    <string name="smart_group_name_pause">Pause before opening</string>
+    <string name="smart_group_name_bedtime">Bedtime</string>
+    <string name="smart_group_name_morning">Calm mornings</string>
+    <string name="smart_group_name_tighten">Next step: %1$s</string>
+    <string name="smart_group_name_add_to">Add to %1$s</string>
+    <string name="smart_group_name_grayscale">Gray screens</string>
+    <string name="smart_group_name_quiet_nights">Quiet nights</string>
+    <string name="smart_group_name_batch_notifications">Notifications in batches</string>
+    <string name="smart_group_rule_limit">%1$s a day</string>
+    <string name="smart_group_rule_split">%1$s on weekdays, %2$s on weekends</string>
+    <string name="smart_group_rule_pause">Wait %1$d seconds first</string>
+    <string name="smart_group_rule_window">Fully blocked from %1$s to %2$s</string>
+    <string name="smart_group_rule_tighten">%1$s a day, down from %2$s</string>
+    <string name="smart_group_rule_add_to_limit">Shares its %1$s a day limit</string>
+    <string name="smart_group_rule_add_to_limit_split">Shares its daily limits</string>
+    <string name="smart_group_rule_add_to_block">Blocked at the same times</string>
+    <string name="smart_group_rule_add_to_pause">Pause before opening, like the rest</string>
+    <string name="smart_group_rule_grayscale">These apps turn gray while you use them</string>
+    <string name="smart_group_rule_quiet_nights">Do Not Disturb from %1$s to %2$s</string>
+    <plurals name="smart_group_rule_batch_notifications">
+        <item quantity="one">Notifications once a day</item>
+        <item quantity="other">Notifications %d times a day</item>
+    </plurals>
+    <string name="smart_group_batch_times">They arrive at %1$s.</string>
+    <string name="smart_group_now_daily">You spend about %1$s a day here now.</string>
+    <string name="smart_group_now_opens">You open these about %1$d times a day.</string>
+    <string name="smart_group_now_all_opens">You open apps about %1$d times a day.</string>
+    <string name="smart_group_now_night">You use these for about %1$s each night.</string>
+    <string name="smart_group_now_phone_night">Your phone is in use for about %1$s each night.</string>
+    <string name="smart_group_now_morning">You spend about %1$s here after waking up.</string>
+    <string name="smart_group_now_kept">You kept your limit on %1$d of the last %2$d days.</string>
+    <string name="smart_group_now_gap">You still use these for about %1$s a day then.</string>
+    <string name="smart_group_reason_limit">On a normal day you spend %1$s here. The limit is a small step below that. Small steps are easier to keep, and you can go lower later.</string>
+    <string name="smart_group_reason_split">On a normal weekday you spend %1$s here, and %2$s on a weekend day. Each part of the week gets a limit a little below that, so it fits your real days.</string>
+    <string name="smart_group_reason_pause">You open these about %1$d times a day, and most visits last about %2$s. Quick opens like these are often a habit, not a choice. A short pause where you type why you came and pick how long you need gives you a moment to decide. When the time is up, Ultimate Blocker asks again.</string>
+    <string name="smart_group_reason_bedtime">You use these apps for about %1$s each night. Late scrolling pushes sleep back. A block from %2$s to %3$s fits your nights and leaves time to wind down. These apps stay closed the whole time, because it is hard to stop at a few minutes when you are tired.</string>
+    <string name="smart_group_reason_morning">You spend about %1$s on these in the first hour after you wake up. Starting the day with your own plans, not a feed, makes the rest of the day feel calmer. These apps stay closed until the hour is over.</string>
+    <string name="smart_group_reason_tighten">You stayed under this limit on %1$d of the last %2$d days. Nice work. You are ready for the next small step.</string>
+    <string name="smart_group_reason_add_to_limit">You spend about %1$s a day on these, and they have no limit yet. They are like the apps already in %2$s, so they can share its limit instead of starting a new group.</string>
+    <string name="smart_group_reason_add_to_block">%2$s blocks other apps at these times, but you still use these for about %1$s a day then. Adding them closes the gap.</string>
+    <string name="smart_group_reason_add_to_pause">You open these about %1$d times a day, and most visits last about %2$s. %3$s already asks you to pause first, so they fit right in.</string>
+    <string name="smart_group_reason_grayscale">You spend about %1$s a day on these apps. Bright colors make feeds more fun to look at, and that keeps pulling you back. Gray takes the shine away without blocking anything.</string>
+    <string name="smart_group_reason_quiet_nights">Your phone is still in use for about %1$s each night. Do Not Disturb stops buzzes and lights from waking you up or pulling you back in.</string>
+    <string name="smart_group_reason_batch_notifications">You open apps about %1$d times a day. Each notification is a small pull back to your phone. Getting them a few times a day means fewer pulls and less stress.</string>
+    <string name="smart_group_reason_batch_instant">Chats and calls still come right away.</string>
+    <string name="smart_group_needs_access">Ultimate Blocker needs your OK for this first. Tap Allow, turn on Ultimate Blocker, then come back here.</string>
+    <string name="smart_group_grayscale_optional">Works right away by fading colors. For full gray, you can finish an optional setup later in Grayscale.</string>
+    <string name="smart_group_allow_access">Allow</string>
+    <string name="smart_group_seconds">%1$d seconds</string>
+    <string name="smart_group_saves_month">Gives you back about %1$s a month</string>
+    <string name="smart_group_more_items">+%1$d</string>
+    <plurals name="smart_groups_added">
+        <item quantity="one">Done. You can change or turn it off anytime.</item>
+        <item quantity="other">Done. You can change or turn them off anytime.</item>
+    </plurals>
+    <!-- Ends the ideas offered after the first import. It only tells about tamper protection. -->
+    <plurals name="smart_groups_tamper_title">
+        <item quantity="one">Your pick is on</item>
+        <item quantity="other">Your picks are on</item>
+    </plurals>
+    <string name="smart_groups_tamper_body">For now, any rule is easy to undo. Tamper protection can make Ultimate Blocker wait before a looser rule starts. It stays off unless you turn it on.</string>
+    <string name="smart_groups_tamper_how">How it works</string>
+    <string name="smart_groups_tamper_details">A looser rule gives you more time, like more minutes on Instagram or turning a block off. With a 1 hour wait, that change starts an hour later. Stricter rules always start right away. You pick the wait, from 10 minutes to 2 days.</string>
+    <string name="smart_groups_tamper_anti_uninstall">Tamper protection can also stop Ultimate Blocker from being removed or switched off. It is free, but needs a few more steps to set up.</string>
+    <string name="smart_groups_tamper_open">Show me</string>
+    <!-- Shown on the warning screen of groups made by smart groups. -->
+    <string-array name="smart_group_messages_limit">
+        <item>You set this limit for a reason. Future you will be glad you kept it.</item>
+        <item>The feed never ends. You get to decide when it stops.</item>
+        <item>Is this what you want to be doing right now?</item>
+        <item>Take three slow breaths. The urge will fade in a minute or two.</item>
+    </string-array>
+    <string-array name="smart_group_messages_pause">
+        <item>What did you come here to do?</item>
+        <item>Is this a choice, or a habit?</item>
+        <item>Notice the urge. You do not have to follow it.</item>
+    </string-array>
+    <string-array name="smart_group_messages_bedtime">
+        <item>Nothing here matters as much as a good night of sleep.</item>
+        <item>Tomorrow you will feel better with more rest.</item>
+        <item>Put the phone down and let your mind slow down.</item>
+    </string-array>
+    <string-array name="smart_group_messages_morning">
+        <item>Start the day with your own plans, not someone else\'s feed.</item>
+        <item>Your morning sets the tone. Give it something good.</item>
+    </string-array>
+    <string name="breakdown_section_daily">Day by day</string>
+    <string name="breakdown_section_hours">Time of day</string>
+    <string name="breakdown_section_short_videos">Short videos</string>
+    <string name="breakdown_section_websites">Top websites</string>
+    <string name="breakdown_see_all_websites">See all websites</string>
+    <string name="breakdown_daily_average">Daily average</string>
+    <string name="breakdown_trend_more">%1$d%% more than the %2$d days before</string>
+    <string name="breakdown_trend_less">%1$d%% less than the %2$d days before</string>
+    <string name="breakdown_trend_same">About the same as the %1$d days before</string>
+    <string name="breakdown_day_selected">%1$s • %2$s</string>
+    <string name="breakdown_hours_peak">You use it most around %1$s.</string>
+    <string name="breakdown_hours_selected">%1$s to %2$s • %3$s</string>
+    <string name="breakdown_tile_opens">Opens</string>
+    <string name="breakdown_tile_per_open">Per open</string>
+    <string name="breakdown_tile_peak_hour">Busiest hour</string>
+    <string name="breakdown_tile_videos">Videos</string>
+    <string name="breakdown_tile_video_time">Time spent</string>
+    <string name="breakdown_tile_per_video">Attention span</string>
+    <string name="breakdown_none">None</string>
+    <string name="breakdown_no_rules">No rules for this app yet. Add one to help you use it less.</string>
+    <string name="breakdown_total">TOTAL</string>
+    <string name="usage_recap_settings">Screen time recaps</string>
+    <string name="usage_recap_daily_option">Every night</string>
+    <string name="usage_recap_weekly_option">At the end of each week</string>
+    <string name="usage_recap_monthly_option">At the end of each month</string>
+    <string name="usage_recap_channel_name">Screen time recaps</string>
+    <string name="usage_recap_daily_title">Today: %1$s of screen time</string>
+    <string name="usage_recap_yesterday_title">Yesterday: %1$s of screen time</string>
+    <string name="usage_recap_weekly_title">Your week: %1$s of screen time</string>
+    <string name="usage_recap_monthly_title">%1$s: %2$s of screen time</string>
+    <string name="usage_recap_less_than_usual_day">%1$s less than a usual day</string>
+    <string name="usage_recap_more_than_usual_day">%1$s more than a usual day</string>
+    <string name="usage_recap_same_as_usual_day">About the same as a usual day</string>
+    <string name="usage_recap_daily_average">About %1$s a day</string>
+    <string name="usage_recap_daily_average_with_change">About %1$s a day, %2$s</string>
+    <string name="usage_recap_less_than_last_week">%1$d%% less than last week</string>
+    <string name="usage_recap_more_than_last_week">%1$d%% more than last week</string>
+    <string name="usage_recap_same_as_last_week">about the same as last week</string>
+    <string name="usage_recap_less_than_last_month">%1$d%% less than last month</string>
+    <string name="usage_recap_more_than_last_month">%1$d%% more than last month</string>
+    <string name="usage_recap_same_as_last_month">about the same as last month</string>
+    <string name="usage_recap_busiest_hour">Busiest hour: %1$s</string>
+    <string name="usage_recap_busiest_day">Busiest day: %1$s (%2$s)</string>
+    <string name="usage_recap_top_apps">Most used: %1$s</string>
+    <string name="usage_recap_app_and_time">%1$s %2$s</string>
+    <string name="nudges">Nudges</string>
+    <string name="nudges_card_desc">A heads up when you\'ve been on your phone too long</string>
+    <string name="nudges_intro">Ultimate Blocker notices when you slip into autopilot, like a long scroll, lots of short videos, or opening the same apps again and again. Then it sends a quick, friendly ping so you can choose what to do next.</string>
+    <string name="nudges_enable">Send me nudges</string>
+    <string name="nudges_intensity">HOW OFTEN</string>
+    <string name="nudges_intensity_chill">Chill</string>
+    <string name="nudges_intensity_balanced">Balanced</string>
+    <string name="nudges_intensity_strict">Strict</string>
+    <string name="nudges_intensity_chill_desc">Only speaks up when things really pile up. About 30 minutes of scrolling or 40 short videos. At most 4 nudges a day.</string>
+    <string name="nudges_intensity_balanced_desc">A nudge after about 20 minutes of scrolling or 25 short videos. At most 6 nudges a day.</string>
+    <string name="nudges_intensity_strict_desc">Steps in early. About 12 minutes of scrolling or 15 short videos. At most 10 nudges a day.</string>
+    <string name="nudges_late_night">Bedtime nudges</string>
+    <string name="nudges_late_night_desc">A gentle reminder when you are still scrolling around bedtime.</string>
+    <string name="nudges_bedtime">Bedtime: %1$s</string>
+    <string name="nudges_pick_bedtime">When do you want to go to bed?</string>
+    <string name="nudges_preview">Show me an example</string>
+    <string name="nudges_preview_app">Instagram</string>
+    <string name="nudges_notifications_off">Notifications are off for Ultimate Blocker. Turn them on to get nudges.</string>
+    <string name="nudges_how_it_works">Nudges watch social, video, game, and news apps, plus the apps in your active block groups. Chat and email never count, and neither does time you spend typing. Ultimate Blocker waits for a good moment, like when you scroll to the next post. Long videos and games get more time. Ultimate Blocker stays quiet during calls and when Do Not Disturb is on. If one kind of nudge never helps you, Ultimate Blocker sends it less often.</string>
+    <string name="nudges_ignored_apps">Apps to skip (%1$d)</string>
+    <string name="nudges_ignored_apps_0">Apps to skip (0)</string>
+    <string name="nudges_ignored_apps_desc">Ultimate Blocker never nudges you in these apps. Good for apps you use for work, study, or reading.</string>
+    <string name="nudges_reason_title">Your why</string>
+    <string name="nudges_reason_desc">Why do you want to use your phone less? When you keep scrolling, Ultimate Blocker will remind you in your own words. Your words work better than ours.</string>
+    <string name="nudges_reason_hint">Like: read more books</string>
+    <string name="nudge_channel_name">Nudges</string>
+    <string name="nudge_channel_desc">Friendly pings when you have been on your phone for a while</string>
+    <string name="nudge_action_done">Close app</string>
+    <string name="nudge_action_snooze">5 more min</string>
+    <string name="nudge_action_snooze_reels">5 more videos</string>
+    <string name="nudge_action_help">Help me stop</string>
+    <plurals name="nudge_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="nudge_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="nudge_two_apps">%1$s and %2$s</string>
+    <string name="nudge_many_apps">%1$s, %2$s and more</string>
+    <!-- Nudge lines are "Title|Body". Each one must make sense on its own, so say what happened first.
+         A pop up cuts the body off after about 45 letters, so keep the point inside that. -->
+    <!-- %1$s apps used in this sitting, %3$s time spent on them -->
+    <string-array name="nudge_session">
+        <item>%3$s on %1$s|Still enjoying it, or ready to stop?</item>
+        <item>%3$s on %1$s|Did you find what you came for?</item>
+        <item>%3$s on %1$s|Want to keep going, or take a break?</item>
+        <item>%3$s on %1$s|Is this a good place to stop?</item>
+    </string-array>
+    <string-array name="nudge_session_again">
+        <item>Still on %1$s|It\'s been %3$s. Time for a break?</item>
+        <item>%3$s on %1$s now|It will still be there later. Stop here?</item>
+        <item>%3$s on %1$s now|Look up and rest your eyes for a bit.</item>
+        <item>Still on %1$s|%3$s so far. Want to do something else?</item>
+    </string-array>
+    <string-array name="nudge_session_video">
+        <item>%3$s on %1$s|Want to stop before the next video?</item>
+        <item>%3$s on %1$s|Watch more, or is that enough for now?</item>
+        <item>%3$s on %1$s|Good time to get up and stretch.</item>
+    </string-array>
+    <string-array name="nudge_session_game">
+        <item>%3$s on %1$s|Want to stop after this round?</item>
+        <item>%3$s on %1$s|Finish up, then take a break?</item>
+        <item>%3$s on %1$s|Good time to rest your eyes.</item>
+    </string-array>
+    <!-- %2$d short videos watched in this sitting -->
+    <string-array name="nudge_reels">
+        <item>You watched %2$d short videos|Want to make this the last one?</item>
+        <item>%2$d short videos so far|Is this a good place to stop?</item>
+        <item>%2$d short videos in one go|Do you remember the first one?</item>
+    </string-array>
+    <string-array name="nudge_reels_again">
+        <item>Now at %2$d short videos|You\'re still swiping. Time for a break?</item>
+        <item>%2$d short videos so far|Put the phone down for 2 minutes?</item>
+        <item>That\'s %2$d short videos|That\'s a lot for one sitting. Stop here?</item>
+    </string-array>
+    <!-- %1$s apps used in this sitting, %3$s time spent on them, %5$s the reason the user typed in -->
+    <string-array name="nudge_reason">
+        <item>%3$s on %1$s|Your reason to stop: \"%5$s\"</item>
+        <item>Why you want less phone time|You wrote: \"%5$s\"</item>
+    </string-array>
+    <!-- %1$s apps the user keeps opening, %2$d times opened in the last hour -->
+    <string-array name="nudge_reopen">
+        <item>%2$d visits in the last hour|You keep opening %1$s.</item>
+        <item>Just checking again?|%2$d times in the last hour on %1$s.</item>
+    </string-array>
+    <!-- %1$s the app on screen, %3$s time in social, video, game, and news apps today, %5$s the same for a usual day -->
+    <string-array name="nudge_over_usual">
+        <item>More scrolling than usual|%3$s today, usually about %5$s. That counts apps like %1$s.</item>
+        <item>Over your usual time|%3$s today. Most days it\'s %5$s. That counts apps like %1$s.</item>
+    </string-array>
+    <!-- %1$s the app on screen, %3$s time left until bedtime -->
+    <string-array name="nudge_bedtime_soon">
+        <item>Bedtime in %3$s|Good time to finish up on %1$s.</item>
+        <item>%3$s until bedtime|Finish this, then put the phone away?</item>
+    </string-array>
+    <!-- %1$s the app on screen, %4$s the time now, %5$s the bedtime -->
+    <string-array name="nudge_late_night">
+        <item>It\'s past your bedtime|It\'s %4$s. Your bedtime is %5$s.</item>
+        <item>It\'s %4$s|Past your %5$s bedtime. Time to sleep?</item>
+    </string-array>
+    <string-array name="nudge_late_night_again">
+        <item>It\'s %4$s now|Close %1$s and get some sleep?</item>
+        <item>Still up at %4$s?|%1$s can wait until morning.</item>
+    </string-array>
+    <!-- %1$s the app on screen -->
+    <string-array name="nudge_snooze_over">
+        <item>Your 5 minutes are up|Ready to close %1$s?</item>
+        <item>That was 5 more minutes|Time to close %1$s, like you planned?</item>
+    </string-array>
+    <!-- %1$s the app on screen, %2$d short videos the user asked for -->
+    <string-array name="nudge_snooze_over_reels">
+        <item>That was %2$d more videos|Ready to close %1$s?</item>
+        <item>Your %2$d videos are done|Time to close %1$s, like you planned?</item>
+    </string-array>
+    <!-- %1$s the app the user closed -->
+    <string-array name="nudge_win_listened">
+        <item>You closed %1$s|Nice work. Enjoy your break.</item>
+        <item>Nice, you stopped|Closing %1$s is the hard part.</item>
+        <item>Good stop|%1$s is closed. Enjoy your break.</item>
+    </string-array>
+    <!-- %1$s the app the user closed, %2$d times they stopped after a nudge today -->
+    <string-array name="nudge_win_progress">
+        <item>You closed %1$s|You\'ve stopped %2$d times today. Nice.</item>
+        <item>Nice, you stopped again|That\'s %2$d times today.</item>
+    </string-array>
+    <!-- %2$d times the user stopped after a nudge, ever -->
+    <string-array name="nudge_win_milestone">
+        <item>%2$d good stops in all|You listened to %2$d nudges so far. Great job.</item>
+    </string-array>
+    <string-array name="nudge_win_kept_word">
+        <item>You kept your word|5 more, then you closed %1$s. Nice.</item>
+        <item>You stopped when you said|%1$s is closed. Well done.</item>
+    </string-array>
+    <string-array name="nudge_win_goodnight">
+        <item>Good night|%1$s is closed. Sleep well.</item>
+        <item>Time to sleep|You closed %1$s. See you tomorrow.</item>
+    </string-array>
+    <string-array name="nudge_win_comeback">
+        <item>You closed it again|Good. Stopping twice counts too.</item>
+        <item>Nice, %1$s is closed|It took two tries, and that\'s fine.</item>
+    </string-array>
+    <!-- The user closed an app after a nudge, then opened it again. %1$s the app, %3$s how long the break was -->
+    <string-array name="nudge_relapse">
+        <item>Back on %1$s?|Your break was %3$s. Close it again?</item>
+        <item>You opened %1$s again|Still want that break?</item>
+    </string-array>
+    <!-- Same, but they opened a different app. %1$s the new app, %5$s the app they closed -->
+    <string-array name="nudge_relapse_other_app">
+        <item>Now on %1$s?|You just closed %5$s for a break.</item>
+        <item>From %5$s to %1$s|Still want that break?</item>
+    </string-array>
+    <!-- %1$s the app on screen, %4$s the time now -->
+    <string-array name="nudge_relapse_late_night">
+        <item>It\'s %4$s|You were about to sleep. Close %1$s?</item>
+        <item>Back on %1$s at %4$s?|It can wait until morning.</item>
+    </string-array>
+
+    <!-- Story cards: pictures of screen time to share -->
+    <string name="story_card_open">Share your screen time</string>
+    <string name="story_card_screen_time">Screen time</string>
+    <!-- %1$s is what the card says, like "YouTube: 47m", %2$s the date -->
+    <string name="story_card_description">Story card. %1$s, %2$s</string>
+    <!-- %1$s is an app name, "Screen time" or one of the attention span lines below, %2$s the time -->
+    <string name="story_card_summary">%1$s: %2$s</string>
+    <!-- %1$s is an app name -->
+    <string name="story_card_attention_on">My attention span on %1$s</string>
+    <string name="story_card_attention">My attention span</string>
+    <string name="story_card_short_videos">Short videos</string>
+    <string name="story_card_attention_label">attention span per video</string>
+    <string name="story_card_videos">Videos watched</string>
+    <string name="story_card_video_time">Time on videos</string>
+    <string name="story_card_seconds">%1$ds</string>
+    <string name="story_card_detail_total">Total</string>
+    <string name="story_card_detail_top_apps">Top 3 apps</string>
+    <string name="story_card_detail_top_sites">Top 3 sites</string>
+    <string name="story_card_detail_three_days">Last 3 days</string>
+    <string name="story_card_detail_week">Last 7 days</string>
+    <string name="story_card_color_milk">Milk</string>
+    <string name="story_card_color_blush">Blush</string>
+    <string name="story_card_color_butter">Butter</string>
+    <string name="story_card_color_sage">Sage</string>
+    <string name="story_card_color_sky">Sky</string>
+    <string name="story_card_color_night">Night</string>
+    <string name="story_card_no_time">0m</string>
+    <string name="story_card_share_title">Share your story card</string>
+    <!-- %1$s is what the card says, like "YouTube: 47m" -->
+    <string name="story_card_share_text">%1$s. Tracked with curbox.app</string>
+    <string name="anti_uninstall_password_too_short">Pick a password with at least four letters.</string>
+    <string name="anti_uninstall_password_mismatch">The two passwords do not match.</string>
+    <string name="anti_uninstall_wrong_password">That password is wrong.</string>
+    <string name="change_delay_none">None</string>
 </resources>

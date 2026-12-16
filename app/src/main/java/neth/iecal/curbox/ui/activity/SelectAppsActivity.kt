@@ -112,6 +112,10 @@ class SelectAppsActivity : AppCompatActivity() {
 
     private fun isChecked(packageName: String) =
         packageName in selectedAppList || packageName in coveredByLists
+    private var showAllApps = false
+    // Packages added by "Show all apps" that the normal launcher list doesn't contain.
+    private val extraPackages = hashSetOf<String>()
+    private var searchQuery = ""
 
     // Unified list of (groupName -> packages) from all blocker types
     private var allGroups: List<Pair<String, Set<String>>> = emptyList()
@@ -210,6 +214,11 @@ class SelectAppsActivity : AppCompatActivity() {
                 if (intent.getBooleanExtra(EXTRA_OFFER_SAVE_AS_LIST, true)) {
                     popupMenu.menu.add(0, 1001, 0, getString(R.string.select_apps_save_as_list))
                 }
+                if (!intent.hasExtra("APP_LIST")) {
+                    popupMenu.menu.add(0, 1002, 0, getString(R.string.select_apps_show_all))
+                        .setCheckable(true)
+                        .isChecked = showAllApps
+                }
 
                 if (allGroups.isNotEmpty()) {
                     popupMenu.menu.add(0, 1999, 0, getString(R.string.select_apps_import_from_group)).isEnabled = false
@@ -226,6 +235,10 @@ class SelectAppsActivity : AppCompatActivity() {
                         }
                         menuItem.itemId == 1001 -> {
                             saveSelectionAsList()
+                            true
+                        }
+                        menuItem.itemId == 1002 -> {
+                            setShowAllApps(!showAllApps)
                             true
                         }
                         menuItem.itemId >= 2000 -> {
@@ -350,11 +363,10 @@ class SelectAppsActivity : AppCompatActivity() {
 
         val sortedAppItemList = sortSelectedItemsToTop(appItemList)
         binding.appList.layoutManager = LinearLayoutManager(this)
-        val filteredList = sortedAppItemList.toMutableList()
         if (intent.hasExtra(EXTRA_AUTO_ADD_NEW_APPS)) {
             newInstallsChecked = intent.getBooleanExtra(EXTRA_AUTO_ADD_NEW_APPS, false)
         }
-        val adapter = ApplicationAdapter(filteredList, selectedAppList).also { appsAdapter = it }
+        val adapter = ApplicationAdapter(sortedAppItemList, selectedAppList).also { appsAdapter = it }
         binding.appList.adapter = adapter
         if (intent.hasExtra(EXTRA_SELECTED_ACTIVITIES)) {
             selectedActivities = LinkedHashSet(intent.getStringArrayListExtra(EXTRA_SELECTED_ACTIVITIES).orEmpty())
@@ -378,22 +390,56 @@ class SelectAppsActivity : AppCompatActivity() {
                 return false
             }
 
-            @SuppressLint("NotifyDataSetChanged")
             override fun onQueryTextChange(newText: String?): Boolean {
-                val query = newText?.trim() ?: ""
-                filteredList.clear()
-                filteredList.addAll(
-                    appItemList.filter {
-                        it.displayName.contains(query, ignoreCase = true)
-                    }
-                )
-                // The "New installs" row is not an app, so keep it out of search results.
-                appsAdapter?.showNewInstallsRow = query.isEmpty()
-                appsAdapter?.notifyDataSetChanged()
+                searchQuery = newText?.trim() ?: ""
+                refreshVisibleApps()
                 return true
             }
         })
         updateSelectAllButton()
+    }
+
+    private fun refreshVisibleApps() {
+        val query = searchQuery
+        appsAdapter?.showNewInstallsRow = query.isEmpty()
+        appsAdapter?.updateData(
+            if (query.isEmpty()) {
+                sortSelectedItemsToTop(appItemList)
+            } else {
+                appItemList.filter {
+                    it.displayName.contains(query, ignoreCase = true) ||
+                        it.packageName.contains(query, ignoreCase = true)
+                }
+            }
+        )
+        updateSelectAllButton()
+    }
+
+    private fun setShowAllApps(show: Boolean) {
+        showAllApps = show
+        if (!show) {
+            // Ticked packages stay visible so the user can still see what is selected.
+            appItemList.removeAll { it.packageName in extraPackages && it.packageName !in selectedAppList }
+            extraPackages.clear()
+            refreshVisibleApps()
+            return
+        }
+        lifecycleScope.launch {
+            val shown = appItemList.mapTo(hashSetOf()) { it.packageName }
+            val extras = withContext(Dispatchers.IO) {
+                packageManager.getInstalledApplications(0)
+                    .filter { it.packageName !in shown && it.packageName !in ignoredApps }
+                    .map { AppItem(it.packageName, it, it.loadLabel(packageManager).toString()) }
+            }
+            if (!showAllApps) return@launch
+            extras.filter { item -> appItemList.none { it.packageName == item.packageName } }
+                .forEach {
+                    extraPackages.add(it.packageName)
+                    appItemList.add(it)
+                }
+            appItemList.sortBy { it.displayName.lowercase() }
+            refreshVisibleApps()
+        }
     }
 
     fun sortSelectedItemsToTop(appItemList: List<AppItem>): List<AppItem> {

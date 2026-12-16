@@ -7,6 +7,7 @@ class ReelAppConfig {
     companion object {
         const val INSTAGRAM_PACKAGE = "com.instagram.android"
         const val INSTAGRAM_DM_REEL_MARKER = "\u001Fcurbox:instagram_dm_inbox:\u001F"
+        const val INSTAGRAM_HOME_FEED_MARKER = "\u001Fcurbox:instagram_home_feed:\u001F"
 
         /** Marks the script report line that carries the reel position, such as a recycler row. */
         const val REEL_POSITION_MARKER = "\u001Fcurbox:reel_position:\u001F"
@@ -41,6 +42,18 @@ class ReelAppConfig {
                 return null
             }
 
+            # The newer Home screen plays reels in its For you tab, inside the Feed and For you pager.
+            fn isInHomeFeed(viewer) {
+                parent = viewer.parent()
+                steps = 0
+                while parent != null and steps < 8 {
+                    if parent.id == "$packageName:id/merged_feed_view_pager" { return true }
+                    parent = parent.parent()
+                    steps = steps + 1
+                }
+                return false
+            }
+
             # The pager keeps its neighbours attached, so only the page that fills it is current.
             fn findFullPage(viewer) {
                 for overlay in findAll(id="$packageName:id/clips_item_overlay_component") {
@@ -54,6 +67,7 @@ class ReelAppConfig {
 
             prefix = ""
             if findOnScreen("reply_bar_container_scroll_view") != null { prefix = "$INSTAGRAM_DM_REEL_MARKER" }
+            if isInHomeFeed(viewer) { prefix = prefix + "$INSTAGRAM_HOME_FEED_MARKER" }
 
             # A blank result keeps the reel screen active while a swipe is in progress.
             page = findFullPage(viewer)
@@ -115,6 +129,130 @@ class ReelAppConfig {
             return "$REEL_POSITION_MARKER" + str(row) + "\n" + author + "\n" + text
         """.trimIndent()
 
+        private fun facebookScript() = """
+            ${isOnScreenFunction()}
+
+            # Facebook strips view IDs and translates labels, so a reel is known by its shape:
+            # following the first child of a page leads to a video frame that covers it.
+            # Posts in the news feed start with a small header instead.
+            # Facebook can leave a page pushed partly sideways, so the frame may be narrower.
+            fn isReelPage(page) {
+                if not isOnScreen(page) or page.w < screen.width * 0.9 { return false }
+                node = page
+                for depth in range(8) {
+                    node = node.child(0)
+                    if node == null or node.w < page.w * 0.5 or node.h < page.h * 0.5 { return false }
+                    if node.class == "android.widget.FrameLayout" { return true }
+                }
+                return false
+            }
+
+            fn findViewer() {
+                for list in findAll(class="androidx.recyclerview.widget.RecyclerView") {
+                    if isOnScreen(list) and list.w >= screen.width * 0.9 and list.h >= screen.height * 0.7 {
+                        for page in list.children() {
+                            if isReelPage(page) { return list }
+                        }
+                    }
+                }
+                return null
+            }
+
+            # The Reels tab shows a strip of the next reel, so the current page does not fill the list.
+            fn findCurrentPage(viewer) {
+                for page in viewer.children() {
+                    if isReelPage(page) and page.h >= viewer.h * 0.85 { return page }
+                }
+                return null
+            }
+
+            fn findAuthor(content) {
+                # Links and hashtags are buttons too, but only the author repeats its text as description.
+                for button in content.findAll(class="android.widget.Button") {
+                    if button.text != null and button.text == button.desc { return button.text }
+                }
+                # Group reels and ads use plain text instead, placed right beside the profile photo.
+                for node in content.findAll() {
+                    if node.text != null {
+                        # Right to left languages mirror the page, so measure from the nearest side.
+                        inset = min(node.left - content.left, content.right - node.right)
+                        if inset > content.w * 0.05 and inset < content.w * 0.2 { return node.text }
+                    }
+                }
+                return null
+            }
+
+            viewer = findViewer()
+            if viewer == null {
+                # Older Facebook versions label the reel screen instead.
+                if isOnScreen(find(desc="Reels tab details")) { return "" }
+                return null
+            }
+
+            # A blank result keeps the reel screen active while a swipe is in progress.
+            page = findCurrentPage(viewer)
+            if page == null { return "" }
+
+            # The first line must stay the author because the counter dedupes by it.
+            content = page.child(0)
+            if content == null { return "" }
+            author = findAuthor(content)
+            if author == null { return "" }
+            if content.desc == null { return author }
+            return author + "\n" + content.desc
+        """.trimIndent()
+
+        private fun snapchatScript() = """
+            ${isOnScreenFunction()}
+
+            # Spotlight videos also play inside Discover. Their like button sits directly on the page.
+            swiping = false
+            for like in findAll(id="com.snapchat.android:id/favorite") {
+                page = like.parent()
+                if isOnScreen(like) and page != null {
+                    if page.w >= screen.width * 0.8 and page.h >= screen.height * 0.7 {
+                        comparator = ""
+                        sound = ""
+                        for node in page.children() {
+                            if node.text != null { comparator = comparator + node.text + "\n" }
+                            if node.class == "android.widget.LinearLayout" { sound = node.subtreeText(2, 200) }
+                        }
+                        # Some videos have no author or caption, so the sound helps tell them apart.
+                        return comparator + sound
+                    }
+                    swiping = true
+                }
+            }
+            # A blank result keeps the reel screen active while a swipe is in progress.
+            if swiping or isOnScreen(find(id="com.snapchat.android:id/spotlight_container")) { return "" }
+
+            # Stories draw their own controls, which Android cannot look up by ID. Walking the whole
+            # window is too slow, so only search the page that fills the screen.
+            for page in root().children() {
+                if page.class == "android.widget.FrameLayout" and isOnScreen(page) and
+                    page.w >= screen.width * 0.95 and page.h >= screen.height * 0.7 {
+                    title = null
+                    date = null
+                    hasLike = false
+                    hasSubscribe = false
+                    for node in page.findAll() {
+                        if node.id == "chrome_title" { title = node.text }
+                        if node.id == "chrome_subtitle" { date = node.text }
+                        if node.id == "context_vertical_actions/context_vertical_action_favorite" { hasLike = true }
+                        if node.id == "context_chrome_header/chrome_subscribe_button" { hasSubscribe = true }
+                    }
+                    if title != null {
+                        # Shows have a like button. The date tells two episodes of one show apart.
+                        if hasLike and date != null { return title + "\n" + date }
+                        # Creator stories offer a subscribe button. Every snap has the same title, so a story counts once.
+                        if hasLike or hasSubscribe { return title }
+                    }
+                }
+            }
+            # Ads and stories of friends have neither button, so they do not count.
+            return null
+        """.trimIndent()
+
         val reelData: Map<String, ReelAppData> = mapOf(
             INSTAGRAM_PACKAGE to instagramData(INSTAGRAM_PACKAGE),
             "com.myinsta.android" to instagramData("com.myinsta.android"),
@@ -158,30 +296,17 @@ class ReelAppConfig {
             ),
 
             "com.facebook.katana" to ReelAppData(
-                scriptSource = """
-                    ${isOnScreenFunction()}
-
-                    reel = find(desc="Reels tab details")
-                    if not isOnScreen(reel) { return null }
-
-                    comparator = reel.parent()
-                    if comparator == null { return "" }
-                    return comparator.subtreeText(16, 4000)
-                """.trimIndent()
+                scriptSource = facebookScript(),
+                eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED or
+                    AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                pagerClassName = "androidx.recyclerview.widget.RecyclerView"
             ),
 
             "com.snapchat.android" to ReelAppData(
-                scriptSource = """
-                    ${isOnScreenFunction()}
-
-                    viewer = find(id="com.snapchat.android:id/spotlight_container")
-                    if not isOnScreen(viewer) { return null }
-
-                    comparator = find(id="com.snapchat.android:id/opera_viewer")
-                    if comparator == null { return "" }
-                    return comparator.subtreeText(32, 20000)
-                """.trimIndent(),
+                scriptSource = snapchatScript(),
+                comparisonResultCleanser = ::cleanSnapchatComparator,
                 eventType = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                countsFirstReel = true
             ),
 
             "com.zhiliaoapp.musically" to ReelAppData(
@@ -217,6 +342,17 @@ class ReelAppConfig {
                     AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
             )
         )
+
+        private val SNAPCHAT_VIEW_COUNT = Regex("[0-9][0-9.,]*[KMB]?")
+
+        /**
+         * The view count changes over time, and opening a long caption replaces its shortened end,
+         * so neither can identify a video.
+         */
+        private fun cleanSnapchatComparator(value: String): String = value.lines()
+            .map { it.trim() }
+            .filterNot { it.isEmpty() || SNAPCHAT_VIEW_COUNT.matches(it) }
+            .joinToString("\n") { it.take(30) }
 
         private fun cleanYouTubeComparator(value: String): String {
             val compact = value.replace("\n", "")

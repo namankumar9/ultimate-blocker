@@ -121,6 +121,10 @@ class TimerNotification(
         val startTimeRealtime = SystemClock.elapsedRealtime()
         val endTimeRealtime = startTimeRealtime + totalMillis
 
+        // Posted once; the system chronometer renders the ticking time. Re-posting every
+        // second makes some devices wake the screen or ambient display on each update.
+        showNotification(totalMillis, isCountdown)
+
         while (currentCoroutineContext().isActive) {
             val now = SystemClock.elapsedRealtime()
             val remainingMillis = endTimeRealtime - now
@@ -129,8 +133,6 @@ class TimerNotification(
 
             val displayMillis = if (isCountdown) remainingMillis else (totalMillis - remainingMillis)
             _elapsedMillis.value = displayMillis
-
-            updateNotificationUI(displayMillis)
 
             onTickCallback?.let { cb ->
                 withContext(Dispatchers.Main) { cb(displayMillis) }
@@ -141,21 +143,14 @@ class TimerNotification(
         }
     }
 
-    private fun updateNotificationUI(remainingMillis: Long) {
+    private fun showNotification(totalMillis: Long, isCountdown: Boolean) {
         runCatching {
-            val hours = remainingMillis / 3_600_000
-            val minutes = (remainingMillis % 3_600_000) / 60_000
-            val seconds = (remainingMillis % 60_000) / 1_000
-
-            val timeString = if (hours > 0) {
-                "%02d:%02d:%02d".format(hours, minutes, seconds)
-            } else {
-                "%02d:%02d".format(minutes, seconds)
-            }
-
+            val now = System.currentTimeMillis()
             val notification = notificationBuilder
-                .setContentText(timeString)
-                .setContentInfo(timeString)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(isCountdown)
+                .setWhen(if (isCountdown) now + totalMillis else now)
                 .build()
 
             notificationManager.notify(notificationId, notification)
@@ -172,10 +167,10 @@ class TimerNotification(
         runCatching {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "App Blocker Timers",
+                context.getString(neth.iecal.curbox.R.string.timer_notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Active countdowns for blocked apps"
+                description = context.getString(neth.iecal.curbox.R.string.timer_notification_channel_description)
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)

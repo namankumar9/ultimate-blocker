@@ -19,13 +19,14 @@ enum class GatedSettingsField {
     CHANGE_DELAY,
     APP_LISTS,
     SIP_STRETCH,
-    SCHEDULED_NOTIFICATIONS
+    SCHEDULED_NOTIFICATIONS,
+    GHOST_APPS
 }
 
 /**
  * A settings change that weakens a restriction and is waiting out the delay.
  * [newValueJson] is the Gson form of the field's new value, captured at the moment
- * the user asked for the change.
+ * the user asked for the change. Both times are on [Settings.waitClock], not the phone's clock.
  */
 data class PendingSettingsChange(
     val field: String = "",
@@ -55,8 +56,9 @@ data class SettingsChangeDelayConfig(
     val delayMinutes: Int = DEFAULT_DELAY_MINUTES,
     val pendingChanges: List<PendingSettingsChange> = emptyList(),
     /**
-     * When on, a weakening change stays parked for as long as tamper protection is on,
-     * regardless of [delayMinutes]. It only releases once the user turns tamper protection off.
+     * "After I unlock": while the Commitment Lock app is locked, a weaker change waits until
+     * it is unlocked, on top of [delayMinutes]. The name is from when Curbox had its own lock, and
+     * stays so the choice saved back then still loads.
      */
     val requireTamperProtectionOff: Boolean = false
 ) {
@@ -67,11 +69,26 @@ data class SettingsChangeDelayConfig(
         const val MAX_DELAY_MINUTES = 2880
     }
 
-    fun nextCheckAtMs(nowMs: Long, tamperProtectionEnabled: Boolean): Long? {
-        val blocked = requireTamperProtectionOff && tamperProtectionEnabled
+    /** Whether the lock holds every waiting change back right now, however long it has waited. */
+    fun isHeldByLock(isLocked: Boolean): Boolean = requireTamperProtectionOff && isLocked
+
+    /**
+     * When the next waiting change could start. Changes the lock holds back are left out, since
+     * only unlocking can start them, and checking again right away would never end.
+     */
+    fun nextCheckAtMs(nowMs: Long, isLocked: Boolean): Long? {
+        val held = isHeldByLock(isLocked)
         return pendingChanges.asSequence()
             .map { it.appliesAtMs }
-            .filter { !blocked || it > nowMs }
+            .filter { !held || it > nowMs }
             .minOrNull()?.coerceAtLeast(nowMs)
     }
 }
+
+/**
+ * Whether a change that weakens a rule would be held back right now, by the delay or by the lock.
+ * [isLocked] comes from [neth.iecal.curbox.utils.AntiUninstallBridge.isLocked].
+ */
+fun Settings.holdsWeakerChanges(isLocked: Boolean): Boolean =
+    (settingsChangeDelayConfig2.isEnabled && settingsChangeDelayConfig2.delayMinutes > 0) ||
+        settingsChangeDelayConfig2.isHeldByLock(isLocked)

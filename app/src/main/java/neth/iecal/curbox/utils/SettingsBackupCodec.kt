@@ -11,8 +11,9 @@ import neth.iecal.curbox.data.models.PomodoroState
 import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.data.models.SettingsChangeDelayConfig
 import neth.iecal.curbox.data.models.UiHiderConfig
+import neth.iecal.curbox.data.models.WaitClock
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
-import neth.iecal.curbox.data.models.upgradeLegacyKeywordGroupConfigs
+import neth.iecal.curbox.data.models.moveKeywordGroupsIntoAppGroups
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -24,19 +25,28 @@ object SettingsBackupCodec {
     private const val VERSION = 1
     private val gson = Gson()
 
-    fun encode(settings: Settings): ByteArray {
+    /** A backup's settings, and the websites of their imported lists keyed by list ID. */
+    data class Backup(val settings: Settings, val websiteLists: Map<String, List<String>>)
+
+    fun encode(settings: Settings, websiteLists: Map<String, List<String>> = emptyMap()): ByteArray {
         val portable = portableSettings(settings)
         val root = JsonObject().apply {
             addProperty("format", FORMAT)
             addProperty("version", VERSION)
             add("settings", gson.toJsonTree(portable))
+            // One website per line. Older versions ignore this and restore the groups without them.
+            if (websiteLists.isNotEmpty()) add("websiteLists", JsonObject().apply {
+                websiteLists.forEach { (id, websites) -> addProperty(id, websites.joinToString("\n")) }
+            })
         }
         return gson.toJson(root).toByteArray(Charsets.UTF_8).also {
             require(it.size <= MAX_BYTES) { "Backup is too large" }
         }
     }
 
-    fun decode(input: InputStream): Settings {
+    fun decode(input: InputStream): Settings = decodeBackup(input).settings
+
+    fun decodeBackup(input: InputStream): Backup {
         val bytes = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
         while (true) {
@@ -54,7 +64,16 @@ object SettingsBackupCodec {
         validateJson(payload)
         val settings = gson.fromJson(payload, Settings::class.java)
         validateSettings(settings)
-        return portableSettings(settings).also(::validateSettings)
+        return Backup(portableSettings(settings).also(::validateSettings), websiteLists(root))
+    }
+
+    private fun websiteLists(root: JsonObject): Map<String, List<String>> {
+        val lists = root.get("websiteLists") ?: return emptyMap()
+        require(lists.isJsonObject) { "Invalid website lists" }
+        return lists.asJsonObject.entrySet().associate { (id, websites) ->
+            require(websites.isJsonPrimitive && websites.asJsonPrimitive.isString) { "Invalid website list" }
+            id to websites.asString.lines().filter(String::isNotBlank)
+        }
     }
 
     fun forDevice(settings: Settings, supportsUiHider: Boolean, supportsGrayscale: Boolean): Settings {
@@ -65,14 +84,11 @@ object SettingsBackupCodec {
         )
     }
 
-    private fun portableSettings(settings: Settings): Settings = settings.copy(
+    private fun portableSettings(backup: Settings): Settings {
+        val settings = backup.moveKeywordGroupsIntoAppGroups()
+        return settings.copy(
         blockedAppGroups = settings.blockedAppGroups.upgradeLegacyAppGroupConfigs().map {
             it.copy(isActive = it.isActive || it.temporarilyDisabledUntilMs > 0L, temporarilyDisabledUntilMs = 0L)
-        },
-        keywordBlockerConfig = settings.keywordBlockerConfig.upgradeLegacyKeywordGroupConfigs().let { config ->
-            config.copy(keywordGroups = config.keywordGroups.map {
-                it.copy(isActive = it.isActive || it.temporarilyDisabledUntilMs > 0L, temporarilyDisabledUntilMs = 0L)
-            })
         },
         reelBlockerConfig = settings.reelBlockerConfig.upgradeLegacyConfig().let {
             it.copy(isActive = it.isActive || it.temporarilyDisabledUntilMs > 0L, temporarilyDisabledUntilMs = 0L)
@@ -80,11 +96,16 @@ object SettingsBackupCodec {
         activeManualFocusGroupId = Pair(null, 0L),
         activePomodoroState = PomodoroState(),
         nextWebsiteRecheckTime = 0L,
+        missedUsageGaps = emptyList(),
         serviceProtectionConfig = settings.serviceProtectionConfig.copy(appBlockerLastAliveMs = 0L),
-        // Device admin must be granted on this installation before protection can be enabled.
-        antiUninstallConfig2 = settings.antiUninstallConfig2.copy(isEnabled = false, unlockRequestedAtMs = 0L),
-        settingsChangeDelayConfig2 = settings.settingsChangeDelayConfig2.copy(pendingChanges = emptyList())
-    )
+        settingsChangeDelayConfig2 = settings.settingsChangeDelayConfig2.copy(pendingChanges = emptyList()),
+        waitClock = WaitClock(),
+        antiUninstallConfig2 = null,
+        askToSetUpLockAgain = false,
+        // The picture files stay on this phone and are not part of the backup.
+        mindfulMessageConfig = settings.mindfulMessageConfig.copy(pictures = emptyList())
+        )
+    }
 
     // Bound nesting before handing the document to Gson's parser.
     private fun validateDepth(json: String) {
@@ -136,13 +157,13 @@ object SettingsBackupCodec {
             require(daily.size == 7 && daily.all { it in 0..Long.MAX_VALUE / 60_000L })
         }
         fun warning(config: AppBlockerWarningScreenConfig) {
-            require(config.message.isNotEmpty())
             require(config.timeInterval > 0 && config.proceedDelayInSecs >= 0)
             require(config.allowedProceeds >= 0 && config.proceedsTimeWindowMn in 1..Long.MAX_VALUE / 60_000L)
             require(config.qrKeys.values.all { it == -1L || it > 0L })
             require(config.nfcKeys.values.all { it == -1L || it > 0L })
             // A password unlock without a usable hash could never be opened.
             require(!config.isPasswordRequirementEnabled || WarningPassword.isValidHash(config.passwordHash))
+            require(!config.isFriendUnlockRequirementEnabled || FriendUnlock.isKey(config.friendUnlockKey))
         }
         settings.blockedAppGroups.forEach {
             require(it.selectedActivities.all { key -> BlockedActivity.parse(key) != null })
@@ -171,9 +192,9 @@ object SettingsBackupCodec {
         settings.manualFocusGroups.forEach { requireNotNull(it.blockMode) }
         settings.autoDndGroups.forEach { schedule(it.timeConfig) }
         settings.grayscaleGroups.forEach { schedule(it.timeConfig) }
-        requireNotNull(settings.antiUninstallConfig2.mode)
         require(settings.settingsChangeDelayConfig2.delayMinutes in 0..SettingsChangeDelayConfig.MAX_DELAY_MINUTES)
         require(settings.mindfulMessageConfig.textSize.isFinite() && settings.mindfulMessageConfig.textSize > 0f)
+        require(settings.mindfulMessageConfig.pictureSize > 0)
         require(settings.reelCounterOverlayConfig.textSize.isFinite() && settings.reelCounterOverlayConfig.textSize > 0f)
         require(settings.mindfulMessageConfig.positionX.isFinite() && settings.mindfulMessageConfig.positionY.isFinite())
         require(settings.reelCounterOverlayConfig.positionX.isFinite() && settings.reelCounterOverlayConfig.positionY.isFinite())

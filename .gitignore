@@ -16,6 +16,7 @@ build/
 local.properties
 /test-code*
 .idea/
-agents.md
 AGENT.md
 /local
+# Escape key signing keys must never be committed. See tools/escape-key.
+*.pem

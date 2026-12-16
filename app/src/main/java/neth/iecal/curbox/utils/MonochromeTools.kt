@@ -1,6 +1,9 @@
 package neth.iecal.curbox.utils
 
+import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import neth.iecal.curbox.BuildConfig
@@ -12,6 +15,10 @@ class GrayscaleControl {
         private const val DALTONIZER_ENABLED = "accessibility_display_daltonizer_enabled"
         // 0 = full monochrome
         private const val MONOCHROME_MODE = 0
+        private const val BUTTON_TARGETS = "accessibility_button_targets"
+        private const val SHORTCUT_TARGETS = "accessibility_shortcut_target_service"
+        private val DALTONIZER_COMPONENT =
+            ComponentName("com.android.server.accessibility", "Daltonizer")
 
         /**
          * Grants WRITE_SECURE_SETTINGS to the app through Shizuku. Needed only once;
@@ -32,6 +39,42 @@ class GrayscaleControl {
                 }
             )
         }
+
+        /**
+         * True when Curbox can turn on the system monochrome filter, by writing the setting
+         * itself, through the Commitment Lock app, or through Shizuku. Without it, the gray
+         * overlay is used.
+         */
+        fun canUseSystemGrayscale(context: Context): Boolean {
+            if (BuildConfig.SUPPORTS_WRITE_SECURE_SETTINGS &&
+                PermissionUtils.hasWriteSecureSettings(context)) return true
+            if (AntiUninstallBridge.canWriteSettings(context)) return true
+            return PermissionUtils.hasShizukuPermission()
+        }
+
+        /**
+         * The global action that toggles system grayscale through the user's own
+         * accessibility button or volume key shortcut, or null when neither is set up for it.
+         * The shortcut must hold only Color correction, or Android asks which feature to run,
+         * and Color correction must be in grayscale mode, or it would tint the screen instead.
+         */
+        fun shortcutToggleAction(context: Context): Int? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+            val resolver = context.contentResolver
+            if (Settings.Secure.getInt(resolver, DALTONIZER, -1) != MONOCHROME_MODE) return null
+            return when {
+                targetsOnlyDaltonizer(Settings.Secure.getString(resolver, BUTTON_TARGETS)) ->
+                    AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_BUTTON
+                targetsOnlyDaltonizer(Settings.Secure.getString(resolver, SHORTCUT_TARGETS)) ->
+                    AccessibilityService.GLOBAL_ACTION_ACCESSIBILITY_SHORTCUT
+                else -> null
+            }
+        }
+
+        private fun targetsOnlyDaltonizer(targets: String?): Boolean {
+            val parts = targets?.split(':')?.filter { it.isNotBlank() } ?: return false
+            return parts.size == 1 && ComponentName.unflattenFromString(parts[0]) == DALTONIZER_COMPONENT
+        }
     }
 
     private val commandListener = object : ShizukuRunner.CommandResultListener {
@@ -49,6 +92,10 @@ class GrayscaleControl {
      */
     fun enableGrayscale(context: Context) {
         if (writeDaltonizer(context, enable = true)) return
+        if (AntiUninstallBridge.canWriteSettings(context)) {
+            AntiUninstallBridge.setGrayscale(context, on = true)
+            return
+        }
         ShizukuRunner.executeCommand(
             withSelfGrant(
                 context,
@@ -64,6 +111,10 @@ class GrayscaleControl {
      */
     fun disableGrayscale(context: Context) {
         if (writeDaltonizer(context, enable = false)) return
+        if (AntiUninstallBridge.canWriteSettings(context)) {
+            AntiUninstallBridge.setGrayscale(context, on = false)
+            return
+        }
         ShizukuRunner.executeCommand(
             withSelfGrant(context, "settings put secure $DALTONIZER_ENABLED 0"),
             commandListener

@@ -82,6 +82,8 @@ android {
         versionName = "7.16"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "app_name", "Ultimate Blocker")
+        // Changelogs are named by this code in every flavor, even where the flavor's own code differs.
+        buildConfigField("int", "CHANGELOG_VERSION_CODE", "$versionCode")
 
         // Every flavor ships every feature unless it opts out below.
         buildConfigField("Boolean", "SUPPORTS_UI_HIDER", "true")
@@ -89,6 +91,15 @@ android {
         // Holds WRITE_SECURE_SETTINGS (granted once via Shizuku) so grayscale can
         // flip secure settings directly instead of shelling out per toggle.
         buildConfigField("Boolean", "SUPPORTS_WRITE_SECURE_SETTINGS", "true")
+        // Pauses apps through Shizuku, kept by a shell watchdog script that outlives Curbox.
+        buildConfigField("Boolean", "SUPPORTS_SHIZUKU_SUSPENSION", "true")
+        // Turns the blocker back on and keeps the app out of doze through Shizuku.
+        buildConfigField("Boolean", "SUPPORTS_SHIZUKU_SELF_HEAL", "true")
+        // Links to the donation page. Play only allows donations to tax exempt charities
+        // outside its own billing.
+        buildConfigField("Boolean", "SUPPORTS_DONATIONS", "true")
+        // One time and monthly tips through Google Play, in place of the donation page.
+        buildConfigField("Boolean", "SUPPORTS_TIP_JAR", "false")
     }
 
     productFlavors {
@@ -106,16 +117,34 @@ android {
             buildConfigField("Boolean", "FDROID_VARIANT", "true")
         }
 
-        // Play Store policy build: offline, strips the UI hider and anti
-        // uninstall (no device admin), see src/playstore/AndroidManifest.xml.
+        // Play Store policy build: offline, strips the UI hider, anti
+        // uninstall (no device admin), Shizuku app pausing, Shizuku self heal
+        // and donation links, see src/playstore/AndroidManifest.xml. It takes
+        // tips through the Google Play app on the phone instead.
         create("playstore") {
             dimension = "version"
             versionNameSuffix = "-playstore"
+            // Play test builds already used codes 8 and 9, so Play stays 2 ahead of the other
+            // flavors. Its changelog still follows the shared code.
+            versionCode = defaultConfig.versionCode!! + 2
             buildConfigField("Boolean", "FDROID_VARIANT", "true")
             buildConfigField("Boolean", "SUPPORTS_UI_HIDER", "false")
             buildConfigField("Boolean", "SUPPORTS_ANTI_UNINSTALL", "false")
             buildConfigField("Boolean", "SUPPORTS_WRITE_SECURE_SETTINGS", "false")
+            buildConfigField("Boolean", "SUPPORTS_SHIZUKU_SUSPENSION", "false")
+            buildConfigField("Boolean", "SUPPORTS_SHIZUKU_SELF_HEAL", "false")
+            buildConfigField("Boolean", "SUPPORTS_DONATIONS", "false")
+            buildConfigField("Boolean", "SUPPORTS_TIP_JAR", "true")
         }
+    }
+
+    sourceSets {
+        // The app pausing watchdog script, left out of the Play Store build.
+        getByName("fdroid").assets.srcDir("src/shizukuSuspension/assets")
+        getByName("full").assets.srcDir("src/shizukuSuspension/assets")
+        // An empty stand in for the Play Store tip jar, so these builds hold no billing library.
+        getByName("fdroid").java.srcDir("src/noTipJar/java")
+        getByName("full").java.srcDir("src/noTipJar/java")
     }
 
     buildTypes {
@@ -187,6 +216,7 @@ dependencies {
     implementation (libs.provider)
 
     implementation(libs.gson)
+    implementation(libs.androidx.recyclerview)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
@@ -195,6 +225,11 @@ dependencies {
 
     implementation(libs.mpandroidchart)
 
+    // The tip jar. Play Store build only. Billing brings Google's usage logging, which uploads
+    // over the internet. Billing catches its absence and works without it, so the build stays offline.
+    "playstoreImplementation"(libs.billing) {
+        exclude(group = "com.google.android.datatransport")
+    }
 }
 androidComponents {
     onVariants { variant ->

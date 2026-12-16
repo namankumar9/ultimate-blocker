@@ -5,17 +5,16 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.content.res.ColorStateList
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.SearchView
-import androidx.appcompat.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
-import android.content.res.ColorStateList
-import androidx.core.content.ContextCompat
 import com.google.android.material.color.MaterialColors
 import neth.iecal.curbox.utils.ViewUtils
+import androidx.appcompat.widget.PopupMenu
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -33,19 +32,24 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupAutostartConfig
 import neth.iecal.curbox.data.models.AutostartMode
-import neth.iecal.curbox.data.models.allPackages
-import neth.iecal.curbox.data.models.partialActivities
 import neth.iecal.curbox.ui.activity.FragmentActivity
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.DisableWarningGate
+import neth.iecal.curbox.ui.fragments.main.usage.SmartGroupsBottomSheet
+import neth.iecal.curbox.ui.views.WaitingChangeText
+import neth.iecal.curbox.ui.views.WaitingChangeView
 import neth.iecal.curbox.utils.AppGroupAutostartDialog
 import neth.iecal.curbox.utils.AutostartSchedule
 import neth.iecal.curbox.utils.DataStoreManager
-import neth.iecal.curbox.utils.TimeTools
 import neth.iecal.curbox.utils.GroupPasswordPrompt
+import neth.iecal.curbox.utils.ListedGroup
+import neth.iecal.curbox.utils.TimeTools
 import neth.iecal.curbox.utils.TemporaryDisableDialog
+import neth.iecal.curbox.utils.WaitingChange
 import neth.iecal.curbox.utils.scheduleConflictsWith
 import java.text.Collator
 
@@ -57,28 +61,30 @@ class AppBlockerGroupsFragment : Fragment() {
         /** Search and sort appear once the list grows past this many groups. */
         private const val TOOLS_MIN_GROUPS = 16
 
-        private val DIFF = object : DiffUtil.ItemCallback<AppGroup>() {
-            override fun areItemsTheSame(oldItem: AppGroup, newItem: AppGroup) =
-                oldItem.id == newItem.id
+        private val DIFF = object : DiffUtil.ItemCallback<ListedGroup<AppGroup>>() {
+            override fun areItemsTheSame(oldItem: ListedGroup<AppGroup>, newItem: ListedGroup<AppGroup>) =
+                oldItem.group.id == newItem.group.id
 
-            override fun areContentsTheSame(oldItem: AppGroup, newItem: AppGroup) =
+            override fun areContentsTheSame(oldItem: ListedGroup<AppGroup>, newItem: ListedGroup<AppGroup>) =
                 oldItem == newItem
         }
     }
 
     private lateinit var rvGroups: RecyclerView
-    private lateinit var tvEmptyState: TextView
+    private lateinit var emptyState: View
     private lateinit var fabAddGroup: FloatingActionButton
+    private lateinit var tvNoMatch: TextView
     private lateinit var tvLongPressHint: TextView
     private lateinit var layoutTools: LinearLayout
     private lateinit var searchGroups: SearchView
 
-    private var allGroups: List<AppGroup> = emptyList()
+    private var allGroups: List<ListedGroup<AppGroup>> = emptyList()
     private var searchQuery = ""
     private var sortByName = false
 
     private val viewModel: AppBlockerSettingViewModel by activityViewModels()
     private val adapter = AppGroupAdapter()
+    private val disableWarningGate = DisableWarningGate(this)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -87,8 +93,9 @@ class AppBlockerGroupsFragment : Fragment() {
         val view = inflater.inflate(R.layout.fragment_app_blocker_groups, container, false)
         
         rvGroups = view.findViewById(R.id.rv_app_groups)
-        tvEmptyState = view.findViewById(R.id.tv_empty_state)
+        emptyState = view.findViewById(R.id.empty_state)
         fabAddGroup = view.findViewById(R.id.fab_add_group)
+        tvNoMatch = view.findViewById(R.id.tv_no_match)
         tvLongPressHint = view.findViewById(R.id.tv_long_press_hint)
         layoutTools = view.findViewById(R.id.layout_group_tools)
         searchGroups = view.findViewById(R.id.search_groups)
@@ -106,24 +113,26 @@ class AppBlockerGroupsFragment : Fragment() {
             }
         })
         view.findViewById<Button>(R.id.btn_sort_groups).setOnClickListener { showSortMenu(it) }
-
-        view.findViewById<Button>(R.id.btn_help).setOnClickListener {
-            ViewUtils.showHelpPopup(it, "Block distracting apps and regain control over your screen time.", "https://curbox.app/docs/reducers/app-pause/")
-        }
-
-
         view.findViewById<Button>(R.id.btn_app_lists).setOnClickListener {
             startActivity(Intent(requireContext(), FragmentActivity::class.java).apply {
                 putExtra("fragment", AppListsFragment.FRAGMENT_ID)
             })
         }
 
-        fabAddGroup.setOnClickListener {
-            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", CreateAppGroupFragment.FRAGMENT_ID)
+        view.findViewById<Button>(R.id.btn_smart_groups).setOnClickListener {
+            if (childFragmentManager.findFragmentByTag(SmartGroupsBottomSheet.TAG) == null) {
+                SmartGroupsBottomSheet().show(childFragmentManager, SmartGroupsBottomSheet.TAG)
             }
-            startActivity(intent)
         }
+        view.findViewById<Button>(R.id.btn_create_own).setOnClickListener { openCreateGroup() }
+
+        view.findViewById<Button>(R.id.btn_help).setOnClickListener {
+            ViewUtils.showHelpPopup(it, getString(R.string.help_app_blocker), "https://curbox.app/docs/reducers/app-pause/")
+        }
+        view.findViewById<Button>(R.id.btn_menu).setOnClickListener(::showOptionsMenu)
+
+
+        fabAddGroup.setOnClickListener { openCreateGroup() }
 
         rvGroups.layoutManager = LinearLayoutManager(requireContext())
         rvGroups.adapter = adapter
@@ -136,7 +145,7 @@ class AppBlockerGroupsFragment : Fragment() {
         
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.groups.collectLatest { groups ->
+                viewModel.listedGroups.collectLatest { groups ->
                     allGroups = groups
                     showGroups()
                 }
@@ -172,13 +181,27 @@ class AppBlockerGroupsFragment : Fragment() {
         layoutTools.visibility = if (showTools) View.VISIBLE else View.GONE
 
         val matching = if (searchQuery.isEmpty()) allGroups
-            else allGroups.filter { it.name.contains(searchQuery, ignoreCase = true) }
-        val shown = if (showTools && sortByName) matching.sortedWith(compareBy(Collator.getInstance()) { it.name }) else matching
+            else allGroups.filter { it.group.name.contains(searchQuery, ignoreCase = true) }
+        val shown = if (showTools && sortByName) {
+            matching.sortedWith(compareBy(Collator.getInstance()) { it.group.name })
+        } else matching
 
-        tvEmptyState.setText(if (allGroups.isEmpty()) R.string.no_app_groups_yet_create_one else R.string.app_groups_no_match)
-        tvEmptyState.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        val showEmpty = allGroups.isEmpty()
+        if ((emptyState.visibility == View.VISIBLE) != showEmpty) {
+            emptyState.animate().cancel()
+            if (showEmpty) {
+                emptyState.alpha = 0f
+                emptyState.visibility = View.VISIBLE
+                emptyState.animate().alpha(1f).setDuration(250)
+            } else {
+                emptyState.visibility = View.GONE
+            }
+        }
+        // The empty state has its own create button, so the extra one would repeat it.
+        if (showEmpty) fabAddGroup.hide() else fabAddGroup.show()
+        tvNoMatch.visibility = if (!showEmpty && shown.isEmpty()) View.VISIBLE else View.GONE
         rvGroups.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
-        tvLongPressHint.visibility = if (allGroups.isEmpty()) View.GONE else View.VISIBLE
+        tvLongPressHint.visibility = if (showEmpty) View.GONE else View.VISIBLE
         adapter.submitList(shown) { onShown?.invoke() }
     }
 
@@ -199,13 +222,14 @@ class AppBlockerGroupsFragment : Fragment() {
     }
 
     inner class AppGroupAdapter :
-        ListAdapter<AppGroup, AppGroupAdapter.ViewHolder>(DIFF) {
+        ListAdapter<ListedGroup<AppGroup>, AppGroupAdapter.ViewHolder>(DIFF) {
 
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val tvName: TextView = view.findViewById(R.id.tv_group_name)
             val tvDetails: TextView = view.findViewById(R.id.tv_group_details)
             val tvRemaining: TextView = view.findViewById(R.id.tv_group_remaining)
             val switchActive: SwitchMaterial = view.findViewById(R.id.switch_group_active)
+            val waitingChange: WaitingChangeView = view.findViewById(R.id.waiting_change)
             val btnAutostart: ImageButton = view.findViewById(R.id.btn_group_autostart)
         }
 
@@ -216,29 +240,11 @@ class AppBlockerGroupsFragment : Fragment() {
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val group = getItem(position)
+            val item = getItem(position)
+            val group = item.group
             holder.tvName.text = group.name
 
-            val appCount = group.allPackages(viewModel.appLists.value).size
-            val activityCount = group.partialActivities(viewModel.appLists.value).size
-            val details = group.config?.let { config ->
-                getString(
-                    R.string.group_details_apps,
-                    appCount,
-                    requireContext().appGroupScheduleSummary(config.schedule)
-                )
-            } ?: getString(R.string.group_details_apps_only, appCount)
-            // "3 Apps • All day" becomes "3 Apps + 2 activities • All day".
-            val withActivities = if (activityCount == 0) details else details.replaceFirst(
-                getString(R.string.group_details_apps_only, appCount),
-                getString(
-                    R.string.select_apps_activities_part,
-                    getString(R.string.group_details_apps_only, appCount),
-                    resources.getQuantityString(R.plurals.activity_count, activityCount, activityCount)
-                )
-            )
-            holder.tvDetails.text = if (!group.locationConfig.isInEffect) withActivities
-            else "$withActivities • ${requireContext().appGroupLocationSummary(group.locationConfig)}"
+            holder.tvDetails.text = requireContext().appGroupDetails(group, viewModel.appLists.value)
 
             holder.tvRemaining.visibility = View.GONE
             holder.tvRemaining.tag = group.id
@@ -276,71 +282,27 @@ class AppBlockerGroupsFragment : Fragment() {
                 }
             }
 
+            val changes = WaitingChangeText(requireContext())
+            holder.waitingChange.show(item.waiting, changes.groupDetails(item, changes::appGroup)) {
+                viewModel.undoWaitingChange(group.id)
+            }
+
             holder.switchActive.setOnCheckedChangeListener(null)
             holder.switchActive.isChecked = group.isActive
 
             holder.switchActive.setOnCheckedChangeListener { _, isChecked ->
-                val pos = holder.adapterPosition
-                if (pos == RecyclerView.NO_POSITION) return@setOnCheckedChangeListener
-                if (isChecked && !group.isActive) {
-                    val conflicts = group.copy(isActive = true)
-                        .scheduleConflictsWith(viewModel.groups.value, viewModel.appLists.value)
-                    if (conflicts.isNotEmpty()) {
-                        holder.switchActive.setOnCheckedChangeListener(null)
-                        holder.switchActive.isChecked = false
-                        holder.switchActive.post {
-                            if (pos in 0 until itemCount) notifyItemChanged(pos)
-                        }
-                        MaterialAlertDialogBuilder(requireContext())
-                            .setTitle(R.string.schedule_conflict_title)
-                            .setMessage(requireContext().appGroupConflictMessage(conflicts))
-                            .setNegativeButton(R.string.schedule_conflict_cancel, null)
-                            .setNeutralButton(R.string.schedule_conflict_edit_group) { _, _ ->
-                                openGroup(group.id)
-                            }
-                            .setPositiveButton(R.string.schedule_conflict_keep_both) { _, _ ->
-                                viewModel.updateGroupActiveState(group.id, true)
-                            }
-                            .show()
-                    } else {
-                        viewModel.updateGroupActiveState(group.id, true)
-                    }
-                } else if (!isChecked && group.isActive && group.editPasswordHash.isNotEmpty()) {
-                    holder.switchActive.setOnCheckedChangeListener(null)
-                    holder.switchActive.isChecked = true
-                    holder.switchActive.post {
-                        if (pos in 0 until itemCount) notifyItemChanged(pos)
-                    }
-                    turnOffWithPassword(group.id)
-                } else if (!isChecked &&
-                    group.isActive &&
-                    viewModel.temporaryDisableAvailable.value &&
-                    // A group with its own delay must wait it out, like any other change.
-                    (group.changeDelayMinutes ?: 0) == 0
-                ) {
-                    holder.switchActive.setOnCheckedChangeListener(null)
-                    holder.switchActive.isChecked = true
-                    holder.switchActive.post {
-                        if (pos in 0 until itemCount) notifyItemChanged(pos)
-                    }
-                    TemporaryDisableDialog.show(
-                        this@AppBlockerGroupsFragment,
-                        getString(R.string.temporary_disable_title, group.name)
-                    ) { minutes ->
-                        viewModel.temporarilyDisableGroup(group.id, minutes)
-                    }
-                } else {
-                    viewModel.updateGroupActiveState(group.id, isChecked)
-                }
+                // The switch shows what works right now, so it only moves once the change is live.
+                holder.switchActive.isChecked = group.isActive
+                if (isChecked) turnOnGroup(group) else askToTurnOffGroup(item)
             }
 
             // Blue when an autostart is set, muted when it is off, like the row's other hints.
             val autostartOn = group.autostartConfig.mode != AutostartMode.None
-            val tint = if (autostartOn) {
-                MaterialColors.getColor(holder.btnAutostart, com.google.android.material.R.attr.colorPrimary)
-            } else {
-                ContextCompat.getColor(requireContext(), R.color.md_theme_onSurfaceVariant)
-            }
+            val tint = MaterialColors.getColor(
+                holder.btnAutostart,
+                if (autostartOn) com.google.android.material.R.attr.colorPrimary
+                else com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
             holder.btnAutostart.imageTintList = ColorStateList.valueOf(tint)
             holder.btnAutostart.setOnClickListener {
                 AppGroupAutostartDialog.show(
@@ -351,13 +313,62 @@ class AppBlockerGroupsFragment : Fragment() {
             }
 
             holder.itemView.setOnClickListener {
-                openGroup(group.id)
+                // A group that is about to be deleted has nothing left to edit.
+                if (item.waiting?.effect != WaitingChange.Effect.DELETE) openGroup(group.id)
             }
             holder.itemView.setOnLongClickListener {
                 showGroupOptions(group)
                 true
             }
         }
+    }
+
+    private fun turnOnGroup(group: AppGroup) {
+        val conflicts = group.copy(isActive = true)
+            .scheduleConflictsWith(viewModel.groups.value, viewModel.appLists.value)
+        if (conflicts.isEmpty()) {
+            viewModel.setGroupActive(group.id, true)
+            return
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.schedule_conflict_title)
+            .setMessage(requireContext().appGroupConflictMessage(conflicts))
+            .setNegativeButton(R.string.schedule_conflict_cancel, null)
+            .setNeutralButton(R.string.schedule_conflict_edit_group) { _, _ -> openGroup(group.id) }
+            .setPositiveButton(R.string.schedule_conflict_keep_both) { _, _ ->
+                viewModel.setGroupActive(group.id, true)
+            }
+            .show()
+    }
+
+    private fun askToTurnOffGroup(item: ListedGroup<AppGroup>) {
+        val effect = item.waiting?.effect
+        if (effect == WaitingChange.Effect.TURN_OFF || effect == WaitingChange.Effect.DELETE) return
+        disableWarningGate.launch(
+            Constants.WARNING_SCREEN_MODE_APP_BLOCKER,
+            item.group.id,
+            item.group.warningScreenConfig
+        ) {
+            turnOffGroup(item.group)
+        }
+    }
+
+    private fun turnOffGroup(group: AppGroup) {
+        if (group.editPasswordHash.isNotEmpty()) {
+            turnOffWithPassword(group.id)
+            return
+        }
+        // A group with its own delay must wait it out, like any other change.
+        if (viewModel.temporaryDisableAvailable.value && (group.changeDelayMinutes ?: 0) == 0) {
+            TemporaryDisableDialog.show(
+                this,
+                getString(R.string.temporary_disable_title, group.name)
+            ) { minutes ->
+                viewModel.temporarilyDisableGroup(group.id, minutes)
+            }
+            return
+        }
+        viewModel.setGroupActive(group.id, false)
     }
 
     /**
@@ -367,7 +378,7 @@ class AppBlockerGroupsFragment : Fragment() {
     private fun turnOffWithPassword(groupId: String) {
         viewLifecycleOwner.lifecycleScope.launch {
             val live = viewModel.liveGroup(groupId)
-            val turnOffAndWait = { viewModel.updateGroupActiveState(groupId, false) }
+            val turnOffAndWait = { viewModel.setGroupActive(groupId, false) }
             if (live == null || live.editPasswordHash.isEmpty()) {
                 turnOffAndWait()
                 return@launch
@@ -430,6 +441,27 @@ class AppBlockerGroupsFragment : Fragment() {
                 }
             }
             .show()
+    }
+
+    private fun showOptionsMenu(anchor: View) {
+        val popup = PopupMenu(requireContext(), anchor)
+        popup.menuInflater.inflate(R.menu.menu_keyword_blocker, popup.menu)
+        popup.menu.findItem(R.id.menu_help).isVisible = false
+        popup.menu.findItem(R.id.menu_block_unsupported_browsers).isChecked =
+            viewModel.blockUnsupportedBrowsers.value
+        popup.setOnMenuItemClickListener { item ->
+            if (item.itemId != R.id.menu_block_unsupported_browsers) return@setOnMenuItemClickListener false
+            viewModel.setBlockUnsupportedBrowsers(!item.isChecked)
+            true
+        }
+        popup.show()
+    }
+
+    private fun openCreateGroup() {
+        val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
+            putExtra("fragment", CreateAppGroupFragment.FRAGMENT_ID)
+        }
+        startActivity(intent)
     }
 
     private fun openGroup(groupId: String) {

@@ -21,9 +21,10 @@ import neth.iecal.curbox.services.AppBlockerService
 
 /**
  * The brain behind the Service Protection screen and the watchdog. It checks how well protected the
- * service is and, when Shizuku is available, repairs the things an OEM battery manager tends to
- * break: it turns the accessibility service back on and re keeps the app out of doze and background
- * limits.
+ * service is and repairs the things an OEM battery manager tends to break: it turns the
+ * accessibility service back on through Shizuku or the Commitment Lock app, and with Shizuku
+ * also keeps the app out of doze and background limits. The Play Store build does neither through
+ * Shizuku, see `BuildConfig.SUPPORTS_SHIZUKU_SELF_HEAL`.
  *
  * Nothing here can make the app truly un killable. A force stop still wins. The goal is only to make
  * the service hard to kill and fast to bring back.
@@ -76,7 +77,7 @@ object ServiceProtectionManager {
                 Log.i(TAG, "Restarted stuck accessibility service")
                 true
             }
-            canSelfHeal() -> {
+            canHealThroughShizuku() -> {
                 runShell(
                     "settings put secure enabled_accessibility_services '$without'; sleep 1; " +
                         "settings put secure enabled_accessibility_services '$with'; " +
@@ -100,9 +101,13 @@ object ServiceProtectionManager {
         return splitter.toList()
     }
 
-    /** Shizuku is the only thing that lets us silently turn services back on, so it gates self healing. */
-    fun canSelfHeal(): Boolean =
+    /** Shizuku or the Commitment Lock app can silently turn the service back on, so either allows self healing. */
+    fun canSelfHeal(context: Context): Boolean = canHealThroughShizuku() || AntiUninstallBridge.canWriteSettings(context)
+
+    fun hasShizuku(): Boolean =
         PermissionUtils.isShizukuAvailable() && PermissionUtils.hasShizukuPermission()
+
+    private fun canHealThroughShizuku(): Boolean = BuildConfig.SUPPORTS_SHIZUKU_SELF_HEAL && hasShizuku()
 
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         return try {
@@ -130,19 +135,20 @@ object ServiceProtectionManager {
         }
 
     /** True only when the permission is declared in the merged manifest (install time grant). */
-    private fun canRequestIgnoreBatteryOptimizations(context: Context): Boolean =
+    fun canRequestIgnoreBatteryOptimizations(context: Context): Boolean =
         context.checkSelfPermission(android.Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
     /**
-     * Checks both services and, if either is off and Shizuku can help, turns them back on. Always
-     * re applies the doze and background exemptions so they survive system house keeping.
+     * Checks the service and, if it is off and Shizuku or the anti uninstall app can help, turns it
+     * back on. With Shizuku it always re applies the doze and background exemptions so they survive
+     * system house keeping.
      *
-     * Safe to call from anywhere. The actual shell work runs on its own thread inside [ShizukuRunner].
+     * Safe to call from anywhere. The repair itself runs on another thread.
      */
     fun healNow(context: Context) {
         try {
-            if (!canSelfHeal()) return
+            if (!canSelfHeal(context)) return
             reinforceBackgroundExecution(context)
             if (!isAppBlockerEnabled(context)) {
                 reEnableAccessibilityServices(context)
@@ -152,8 +158,24 @@ object ServiceProtectionManager {
         }
     }
 
-    /** Adds the Curbox accessibility service back into the secure settings list, via Shizuku. */
+    /** Adds the Curbox accessibility service back into the secure settings list. */
     private fun reEnableAccessibilityServices(context: Context) {
+        if (!AntiUninstallBridge.canWriteSettings(context)) {
+            if (canHealThroughShizuku()) reEnableThroughShizuku(context)
+            return
+        }
+        val app = context.applicationContext
+        // Waits for the anti uninstall app's answer, so it runs off the caller's thread.
+        Thread {
+            if (AntiUninstallBridge.turnOnAccessibility(app)) {
+                Log.i(TAG, "Re enabled accessibility service via the anti uninstall app")
+            } else if (canHealThroughShizuku()) {
+                reEnableThroughShizuku(app)
+            }
+        }.start()
+    }
+
+    private fun reEnableThroughShizuku(context: Context) {
         val wanted = listOf(
             ComponentName(context, AppBlockerService::class.java).flattenToString()
         )
@@ -181,7 +203,7 @@ object ServiceProtectionManager {
 
     /** Keeps the app out of doze and lets it run freely in the background. Needs Shizuku. */
     fun reinforceBackgroundExecution(context: Context) {
-        if (!canSelfHeal()) return
+        if (!canHealThroughShizuku()) return
         val pkg = context.packageName
         runShell(
             "dumpsys deviceidle whitelist +$pkg; " +
@@ -196,7 +218,7 @@ object ServiceProtectionManager {
      * a clear warning in the UI. Needs Shizuku.
      */
     fun setDeviceOwner(context: Context) {
-        if (!canSelfHeal()) return
+        if (!hasShizuku()) return
         val admin = ComponentName(context, AdminReceiver::class.java).flattenToString()
         runShell("dpm set-device-owner '$admin'")
     }
@@ -206,19 +228,37 @@ object ServiceProtectionManager {
         return dpm.isDeviceOwnerApp(context.packageName)
     }
 
-    /** Returns false when tamper protection still requires the device admin. */
-    @Suppress("DEPRECATION")
-    suspend fun removeDeviceAdmin(context: Context): Boolean {
-        if (!BuildConfig.SUPPORTS_ANTI_UNINSTALL) return false
-        if (DataStoreManager(context).settings.first().antiUninstallConfig2.isEnabled) return false
+    private fun adminComponent(context: Context) =
+        ComponentName(context.applicationContext, AdminReceiver::class.java)
 
+    fun isAdminActive(context: Context): Boolean {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        return dpm.isAdminActive(adminComponent(context))
+    }
+
+    @Suppress("DEPRECATION")
+    fun removeDeviceAdmin(context: Context) {
+        if (!BuildConfig.SUPPORTS_ANTI_UNINSTALL) return
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         if (dpm.isDeviceOwnerApp(context.packageName)) {
             dpm.clearDeviceOwnerApp(context.packageName)
-        } else {
-            AntiUninstallManager.removeProtection(context)
+        } else if (dpm.isAdminActive(adminComponent(context))) {
+            dpm.removeActiveAdmin(adminComponent(context))
         }
-        return true
+    }
+
+    /**
+     * Older versions had a lock that made Curbox a device admin. The lock is now the Commitment Lock
+     * app, so give that admin back. Device ownership stays, since the user set it up on
+     * the service protection screen and removes it there.
+     */
+    fun releaseOldLock(context: Context) {
+        if (!BuildConfig.SUPPORTS_ANTI_UNINSTALL) return
+        try {
+            if (!isDeviceOwner(context) && isAdminActive(context)) removeDeviceAdmin(context)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not release the old lock", e)
+        }
     }
 
     private fun runShell(command: String) {

@@ -22,7 +22,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.CrashLogger
+import neth.iecal.curbox.blockers.ReelsLeft
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.MindfulMessageConfig
 import neth.iecal.curbox.services.BaseBlockingService
@@ -30,7 +32,14 @@ import neth.iecal.curbox.ui.overlay.MindfulMessageOverlayManager
 import neth.iecal.curbox.utils.getCurrentKeyboardPackageName
 import neth.iecal.curbox.utils.isActivePackage
 
-class MindfulMessage {
+/**
+ * [remainingUsageMillis] gives the time an app has left before it is blocked, and [reelsLeft]
+ * what is left before its short videos are, if any.
+ */
+class MindfulMessage(
+    private val remainingUsageMillis: (String) -> Long?,
+    private val reelsLeft: (String) -> ReelsLeft?
+) {
 
     companion object {
         /**
@@ -102,7 +111,7 @@ class MindfulMessage {
                 val text = intent.getStringExtra("intent_text") ?: return
                 val duration = intent.getLongExtra("duration_ms", 0)
                 activeIntents[pkg] = Pair(text, System.currentTimeMillis() + duration)
-                Log.d("active intent", activeIntents.toString())
+                if (BuildConfig.DEBUG) Log.d("active intent", activeIntents.toString())
             }
         }
     }
@@ -110,7 +119,7 @@ class MindfulMessage {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     fun setup(service: BaseBlockingService) {
         this.service = service
-        this.overlayManager = MindfulMessageOverlayManager(service)
+        this.overlayManager = MindfulMessageOverlayManager(service, remainingUsageMillis, reelsLeft)
         powerManager = service.getSystemService(Context.POWER_SERVICE) as PowerManager
         keyguardManager = service.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         screenOn = powerManager.isInteractive
@@ -154,7 +163,13 @@ class MindfulMessage {
     }
 
     fun onEvent(event: AccessibilityEvent?) {
-        if (destroyed || !canDisplay()) return
+        if (destroyed) return
+        // With no session, no overlay, no intents and an app that isn't selected, the checks below
+        // change nothing, so skip their IPC calls, which otherwise run on every event.
+        if (currentPkg == null && !overlayManager.isOverlayVisible && activeIntents.isEmpty() &&
+            !isSelectedApp(event?.packageName?.toString())
+        ) return
+        if (!canDisplay()) return
         if (event == null || (event.eventType and TARGET_EVENTS_MASK) == 0) return
 
         val pkg = event.packageName?.toString() ?: return
@@ -164,6 +179,9 @@ class MindfulMessage {
 
         updateForegroundPackage(pkg)
     }
+
+    private fun isSelectedApp(pkg: String?): Boolean =
+        pkg != null && config.isActive && config.selectedApps.contains(pkg)
 
     private fun canDisplay(): Boolean {
         if (screenOn && powerManager.isInteractive && !keyguardManager.isKeyguardLocked) return true
@@ -186,7 +204,10 @@ class MindfulMessage {
 
         if (shouldShowOverlay) {
             val displayConfig = if (activeIntent != null) {
-                config.copy(messages = "Your Intent:\n${activeIntent.first}\n\nTime used today: {app_usage_today}")
+                config.copy(
+                    messages = "Your Intent:\n${activeIntent.first}\n\nTime used today: {app_usage_today}",
+                    pictures = emptyList()
+                )
             } else {
                 config
             }

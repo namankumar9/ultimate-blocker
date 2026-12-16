@@ -139,6 +139,9 @@ class ReelsCountTracker {
         return true
     }
 
+    /** When the reel pager in [packageName] last scrolled, in uptime. Null before any scroll. */
+    fun lastPagerScrollAt(packageName: String): Long? = pagerPositions[packageName]?.scrolledAt
+
     fun onEvent(event: AccessibilityEvent?, dynamicComparator: String?, position: Int? = null) {
         try {
             val pkg = event?.packageName?.toString() ?: return
@@ -168,7 +171,8 @@ class ReelsCountTracker {
                     data.positionMarker != null -> {
                         if (position != null) checkForScriptPositionProgression(pkg, position, dynamicComparator)
                     }
-                    data.pagerClassName != null -> checkForPagedReelProgression(pkg, dynamicComparator)
+                    data.pagerClassName != null || data.countsFirstReel ->
+                        checkForPagedReelProgression(pkg, dynamicComparator)
                     else -> checkForReelProgression(
                         pkg,
                         dynamicComparator,
@@ -354,8 +358,6 @@ class ReelsCountTracker {
                 reelStatsDao.upsert(ReelStatsEntity(date = date, count = todayCount))
             } catch (_: Exception) { }
         }
-
-        service.lastBackPressTimeStamp = SystemClock.uptimeMillis()
     }
 
     private val refreshReceiver = object : BroadcastReceiver() {

@@ -2,6 +2,7 @@ package neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker
 
 import android.app.Application
 import android.content.Intent
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.application
 import androidx.lifecycle.viewModelScope
@@ -13,6 +14,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import neth.iecal.curbox.blockers.AppBlocker
+import neth.iecal.curbox.blockers.KeywordBlocker
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppGroup
@@ -24,8 +29,15 @@ import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.utils.AppGroupGate
 import neth.iecal.curbox.utils.DataStoreManager
 import neth.iecal.curbox.utils.RestrictionComparator
+import neth.iecal.curbox.data.models.WebsiteListRef
+import neth.iecal.curbox.data.models.holdsWeakerChanges
+import neth.iecal.curbox.utils.AntiUninstallBridge
+import neth.iecal.curbox.utils.GroupUsage
+import neth.iecal.curbox.utils.ListedGroup
 import neth.iecal.curbox.utils.UsageStatsHelper
+import neth.iecal.curbox.utils.WebsiteLists
 import neth.iecal.curbox.utils.activeWindow
+import java.io.IOException
 import java.util.Calendar
 import java.util.UUID
 
@@ -34,6 +46,9 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     var currentTimeConfig: AppTimeConfig = AppTimeConfig.allDay()
     var warningScrnConfig: AppBlockerWarningScreenConfig = AppBlockerWarningScreenConfig()
     var currentLocationConfig: AppGroupLocationConfig = AppGroupLocationConfig()
+    // Kept here instead of in fragment arguments because website lists can be very large.
+    var selectedKeywords: LinkedHashSet<String> = linkedSetOf()
+    var websiteLists: MutableList<WebsiteListRef> = mutableListOf()
 
     private val dataStoreManager = DataStoreManager(application)
     private val usageStats = UsageStatsHelper(application)
@@ -41,7 +56,7 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     /**
      * Time left in the current schedule before this group hits its usage limit, in millis.
      * Returns null while the group's schedule is not active. Usage is the combined
-     * total of every app in the group, matching how the blocker compares it.
+     * total of every app and website in the group, matching how the blockers compare it.
      */
     suspend fun getRemainingUsageMillis(group: AppGroup): Long? {
         if (group.warningScreenConfig.isOnOpenConfig) return null
@@ -51,8 +66,11 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         val limitMillis = limitForToday(config.usage) * 60_000L
         val packages = group.allPackages(_appLists.value)
         val used = withContext(Dispatchers.IO) {
-            usageStats.getForegroundUsageBetween(
+            GroupUsage.between(
+                application,
+                usageStats,
                 packages,
+                WebsiteLists.compile(application, group),
                 window.startMs,
                 minOf(System.currentTimeMillis(), window.endMs)
             )
@@ -65,25 +83,29 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         else config.dailyLimits[Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1]
     }
 
+    /** The groups the user asked for, including changes that are still waiting. For editing. */
     private val _groups = MutableStateFlow<List<AppGroup>>(emptyList())
     val groups: StateFlow<List<AppGroup>> = _groups
     private val _appLists = MutableStateFlow<List<AppList>>(emptyList())
     val appLists: StateFlow<List<AppList>> = _appLists
+    /** The groups as they work right now. For showing. */
+    private val _listedGroups = MutableStateFlow<List<ListedGroup<AppGroup>>>(emptyList())
+    val listedGroups: StateFlow<List<ListedGroup<AppGroup>>> = _listedGroups
     private val _temporaryDisableAvailable = MutableStateFlow(true)
     val temporaryDisableAvailable: StateFlow<Boolean> = _temporaryDisableAvailable
     init {
         viewModelScope.launch {
-            dataStoreManager.settingsForEditing.collectLatest { settings ->
-                _appLists.value = settings.appLists
-                _groups.value = settings.blockedAppGroups
+            dataStoreManager.liveAndRequested.collectLatest { settings ->
+                _appLists.value = settings.requested.appLists
+                _groups.value = settings.requested.blockedAppGroups
+                _listedGroups.value = settings.appGroups()
             }
         }
         viewModelScope.launch {
             // This escape hatch must not become usable while enabling it is still pending.
             dataStoreManager.settings.collectLatest { settings ->
                 _temporaryDisableAvailable.value =
-                    !settings.settingsChangeDelayConfig2.isEnabled &&
-                    !settings.settingsChangeDelayConfig2.requireTamperProtectionOff
+                    !settings.holdsWeakerChanges(AntiUninstallBridge.isLocked(getApplication()))
             }
         }
     }
@@ -93,10 +115,35 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         application.sendBroadcast(intent)
     }
 
+    val blockUnsupportedBrowsers: StateFlow<Boolean> = dataStoreManager.settings
+        .map { it.keywordBlockerConfig.isActive && it.keywordBlockerConfig.blockAllExceptSupported }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setBlockUnsupportedBrowsers(enabled: Boolean) = viewModelScope.launch {
+        dataStoreManager.updateKeywordBlockerConfig {
+            it.copy(isActive = it.isActive || enabled, blockAllExceptSupported = enabled)
+        }
+        application.sendBroadcast(Intent(KeywordBlocker.INTENT_ACTION_REFRESH_CONFIG))
+    }
     /** [passwords] maps group ids to an edit password the user entered for this save. */
     private suspend fun persistGroups(newGroups: List<AppGroup>, passwords: Map<String, String> = emptyMap()) {
         dataStoreManager.updateAppGroups(newGroups, passwords)
         requestAppBlockerRefresh()
+        // The save is done, so a cleanup that fails only leaves a file behind until the next one.
+        try {
+            dataStoreManager.deleteUnusedWebsiteLists()
+        } catch (e: IOException) {
+            Log.w("AppBlockerSettings", "Unable to delete unused website lists", e)
+        }
+    }
+
+    /** Saves an imported list, ready to add to the group being edited. */
+    suspend fun importWebsiteList(name: String, websites: Collection<String>): WebsiteListRef =
+        withContext(Dispatchers.IO) { WebsiteLists.save(application, name, websites) }
+
+    /** The websites typed into the group being edited, then those in its imported lists. */
+    suspend fun allEditedWebsites(): List<String> = withContext(Dispatchers.IO) {
+        selectedKeywords.toList() + websiteLists.flatMap { WebsiteLists.read(application, it.id) }
     }
 
     /** The group as it is enforced now, not as edited. Edit passwords are checked against this. */
@@ -116,7 +163,7 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     fun updateGroups(newGroups: List<AppGroup>) = viewModelScope.launch {
         persistGroups(newGroups)
     }
-    
+
     fun addGroup(group: AppGroup) = viewModelScope.launch {
         addGroupAndWait(group)
     }
@@ -185,20 +232,21 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         return emptyList()
     }
 
-    fun updateGroupActiveState(groupId: String, isActive: Boolean) {
+    /** [password] is the group's edit password, which lets a weaker change apply without waiting. */
+    fun setGroupActive(groupId: String, isActive: Boolean, password: String? = null) {
         viewModelScope.launch {
-            val currentSettings = dataStoreManager.settingsForEditing.first()
-            val updatedGroups = currentSettings.blockedAppGroups.toMutableList()
-            val index = updatedGroups.indexOfFirst { it.id == groupId }
-            if (index != -1) {
-                updatedGroups[index] = updatedGroups[index].copy(
-                    isActive = isActive,
-                    temporarilyDisabledUntilMs = 0L
-                )
-                updateGroups(updatedGroups)
-            }
+            dataStoreManager.setAppGroupActive(groupId, isActive, password)
+            requestAppBlockerRefresh()
         }
     }
+
+    fun undoWaitingChange(groupId: String) {
+        viewModelScope.launch { dataStoreManager.undoWaitingAppGroup(groupId) }
+    }
+
+    suspend fun hasWaitingChange(groupId: String): Boolean =
+        dataStoreManager.liveAndRequested.first().appGroups()
+            .any { it.group.id == groupId && it.waiting != null }
 
     fun temporarilyDisableGroup(groupId: String, durationMinutes: Long, password: String? = null) {
         viewModelScope.launch {

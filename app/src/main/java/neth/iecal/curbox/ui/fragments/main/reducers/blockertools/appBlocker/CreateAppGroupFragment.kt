@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import neth.iecal.curbox.CrashLogger
 import kotlinx.coroutines.flow.collectLatest
+import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroup
@@ -25,7 +26,9 @@ import neth.iecal.curbox.data.models.AppGroupConfig
 import neth.iecal.curbox.databinding.FragmentCreateAppGroupBinding
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
 import neth.iecal.curbox.utils.GroupPasswordPrompt
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.DisableWarningGate
 import neth.iecal.curbox.utils.scheduleConflictsWith
+import neth.iecal.curbox.ui.openScreenOver
 import java.util.UUID
 
 class CreateAppGroupFragment : Fragment() {
@@ -52,6 +55,7 @@ class CreateAppGroupFragment : Fragment() {
         getConfig = { viewModel.currentLocationConfig },
         setConfig = { viewModel.currentLocationConfig = it }
     )
+    private val disableWarningGate = DisableWarningGate(this)
 
     private val selectAppsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -113,16 +117,24 @@ class CreateAppGroupFragment : Fragment() {
                         updateSelectAppsButton()
                         updateChangeDelayButton()
                         updatePasswordButton()
+                        viewModel.selectedKeywords = group.selectedKeywords.toCollection(LinkedHashSet())
+                        viewModel.websiteLists = group.websiteLists.toMutableList()
+                        updateWebsitesButton()
 
                         binding.btnDeleteGroup.visibility = View.VISIBLE
                         binding.btnDeleteGroup.setOnClickListener {
-                            withPasswordIfLoosening(group.id, null) { password ->
-                                isDeleting = true
-                                viewLifecycleOwner.lifecycleScope.launch {
-                                    viewModel.deleteGroup(group.id, password)
-                                    Toast.makeText(requireContext(), getString(R.string.group_deleted), Toast.LENGTH_SHORT).show()
-                                    requireActivity().finish()
-                                }
+                            val stored = viewModel.groups.value.find { it.id == group.id }
+                            val delete = {
+                                withPasswordIfLoosening(group.id, null) { password -> deleteGroup(group.id, password) }
+                            }
+                            if (stored?.isActive == true) {
+                                disableWarningGate.launch(
+                                    Constants.WARNING_SCREEN_MODE_APP_BLOCKER,
+                                    stored.id,
+                                    stored.warningScreenConfig
+                                ) { delete() }
+                            } else {
+                                delete()
                             }
                         }
 
@@ -143,6 +155,8 @@ class CreateAppGroupFragment : Fragment() {
         updateChangeDelayButton()
         binding.btnGroupPassword.setOnClickListener { editPassword() }
         updatePasswordButton()
+        binding.btnSelectWebsites.setOnClickListener { openWebsitesEditor() }
+        updateWebsitesButton()
 
         binding.btnConfigureSchedule.setOnClickListener { openScheduleEditor() }
         binding.btnConfigureUsage.setOnClickListener { openUsageEditor() }
@@ -154,11 +168,7 @@ class CreateAppGroupFragment : Fragment() {
                 isNew = groupId == null,
                 supportsOnEachOpen = true
             )
-            parentFragmentManager.beginTransaction()
-                .hide(this)
-                .add(R.id.fragment_holder, configFragment)
-                .addToBackStack(null)
-                .commit()
+            parentFragmentManager.openScreenOver(this, configFragment)
         }
 
         parentFragmentManager.setFragmentResultListener("result_warning_config", viewLifecycleOwner) { _, bundle ->
@@ -181,8 +191,10 @@ class CreateAppGroupFragment : Fragment() {
             return
         }
 
-        if (selectedApps.isEmpty() && selectedListIds.isEmpty() && selectedActivities.isEmpty() && !autoAddNewApps) {
-            Toast.makeText(requireContext(), getString(R.string.please_select_at_least_one_app), Toast.LENGTH_SHORT).show()
+        if (selectedApps.isEmpty() && selectedListIds.isEmpty() && selectedActivities.isEmpty() &&
+            !autoAddNewApps && viewModel.selectedKeywords.isEmpty() && viewModel.websiteLists.isEmpty()
+        ) {
+            Toast.makeText(requireContext(), getString(R.string.please_select_at_least_one_app_or_website), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -203,6 +215,8 @@ class CreateAppGroupFragment : Fragment() {
             selectedPackages = selectedApps.toList(),
             appListIds = selectedListIds.toList(),
             selectedActivities = selectedActivities.toList(),
+            selectedKeywords = viewModel.selectedKeywords.toList(),
+            websiteLists = viewModel.websiteLists.toList(),
             config = AppGroupConfig(
                 schedule = viewModel.currentTimeConfig,
                 usage = viewModel.currentUsageConfig
@@ -290,7 +304,10 @@ class CreateAppGroupFragment : Fragment() {
                     arguments?.putString("group_id", newGroupId)
                 }
 
-                Toast.makeText(requireContext(), getString(R.string.group_saved_successfully), Toast.LENGTH_SHORT).show()
+                // A change that has to wait is announced by the settings change delay.
+                if (!viewModel.hasWaitingChange(newGroupId)) {
+                    Toast.makeText(requireContext(), getString(R.string.group_saved_successfully), Toast.LENGTH_SHORT).show()
+                }
                 requireActivity().finish()
             } catch (e: CancellationException) {
                 throw e
@@ -409,6 +426,24 @@ class CreateAppGroupFragment : Fragment() {
             .show()
     }
 
+    private fun openWebsitesEditor() {
+        parentFragmentManager.openScreenOver(this, GroupWebsitesFragment())
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && _binding != null) updateWebsitesButton()
+    }
+
+    private fun updateWebsitesButton() {
+        val count = viewModel.selectedKeywords.size + viewModel.websiteLists.sumOf { it.count }
+        binding.btnSelectWebsites.text = if (count == 0) {
+            getString(R.string.add_websites_and_keywords)
+        } else {
+            getString(R.string.websites_and_keywords_count, count)
+        }
+    }
+
     private fun openScheduleEditor() {
         TimeBasedSettingsFragment().show(
             parentFragmentManager,
@@ -432,5 +467,16 @@ class CreateAppGroupFragment : Fragment() {
         locationEditor.unbind()
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun deleteGroup(groupId: String, password: String?) {
+        isDeleting = true
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.deleteGroup(groupId, password)
+            if (!viewModel.hasWaitingChange(groupId)) {
+                Toast.makeText(requireContext(), getString(R.string.group_deleted), Toast.LENGTH_SHORT).show()
+            }
+            requireActivity().finish()
+        }
     }
 }

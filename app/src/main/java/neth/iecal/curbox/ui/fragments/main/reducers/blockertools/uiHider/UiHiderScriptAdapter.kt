@@ -10,11 +10,8 @@ import neth.iecal.curbox.databinding.ItemUiHiderScriptBinding
 
 class UiHiderScriptAdapter(
     private val onClick: (UiHiderScript) -> Unit,
-    /**
-     * Invoked when the user flips a script's switch. Returning false means the change was
-     * rejected (e.g. wrong/missing password for a protected script) and the switch snaps back.
-     */
-    private val onToggle: (UiHiderScript, Boolean) -> Boolean
+    /** Invoked when the user flips a script's switch. A protected script asks for its password. */
+    private val onToggle: (UiHiderScript, Boolean) -> Unit
 ) : ListAdapter<UiHiderScript, UiHiderScriptAdapter.ViewHolder>(DiffCallback) {
 
     inner class ViewHolder(val binding: ItemUiHiderScriptBinding) :
@@ -35,21 +32,15 @@ class UiHiderScriptAdapter(
             }
             tvScriptSubtitle.text = script.packageName
 
-            bindSwitch(this, script)
+            switchScriptEnabled.setOnCheckedChangeListener(null)
+            switchScriptEnabled.isChecked = script.isEnabled
+            switchScriptEnabled.setOnCheckedChangeListener { _, checked ->
+                // Shows what works right now, so it only moves once the change is live.
+                switchScriptEnabled.isChecked = script.isEnabled
+                onToggle(script, checked)
+            }
 
             root.setOnClickListener { onClick(script) }
-        }
-    }
-
-    private fun bindSwitch(binding: ItemUiHiderScriptBinding, script: UiHiderScript) {
-        binding.switchScriptEnabled.setOnCheckedChangeListener(null)
-        binding.switchScriptEnabled.isChecked = script.isEnabled
-        binding.switchScriptEnabled.setOnCheckedChangeListener { _, checked ->
-            val accepted = onToggle(script, checked)
-            if (!accepted) {
-                // Rejected (e.g. protected script without a correct password): snap back.
-                bindSwitch(binding, script)
-            }
         }
     }
 

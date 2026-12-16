@@ -50,11 +50,12 @@ class AppGroupGateTest {
         current: Settings,
         at: Long = now,
         passwords: Map<String, String> = emptyMap(),
+        isLocked: Boolean = false,
         edit: (List<AppGroup>) -> List<AppGroup>,
     ): AppGroupGate.Result {
         val overlay = current.copy(blockedAppGroups = current.settingsChangeDelayConfig2.pendingChanges
             .fold(current.blockedAppGroups) { groups, change -> AppGroupGate.applyPending(groups, change, gson)!! })
-        return AppGroupGate.apply(current, overlay, edit(overlay.blockedAppGroups), at, gson, passwords)
+        return AppGroupGate.apply(current, overlay, edit(overlay.blockedAppGroups), at, gson, isLocked, passwords)
     }
 
     private val secret = WarningPassword.hash("secret")
@@ -196,9 +197,9 @@ class AppGroupGateTest {
     @Test
     fun temporaryDisableIsOffForAGroupWithItsOwnDelay() {
         val config = SettingsChangeDelayConfig()
-        assertTrue(AppGroupGate.temporaryDisableAllowed(config, group("a")))
-        assertTrue(AppGroupGate.temporaryDisableAllowed(config, group("a", delay = 0)))
-        assertFalse(AppGroupGate.temporaryDisableAllowed(config, group("a", delay = 10)))
+        assertTrue(AppGroupGate.temporaryDisableAllowed(config, group("a"), isLocked = false))
+        assertTrue(AppGroupGate.temporaryDisableAllowed(config, group("a", delay = 0), isLocked = false))
+        assertFalse(AppGroupGate.temporaryDisableAllowed(config, group("a", delay = 10), isLocked = false))
     }
 
     @Test
@@ -291,13 +292,12 @@ class AppGroupGateTest {
     }
 
     @Test
-    fun thePasswordDoesNotSkipTamperProtection() {
+    fun thePasswordDoesNotSkipTheCommitmentLock() {
         val base = settings(group("a", delay = 60, passwordHash = secret))
-        val tamper = base.copy(
+        val held = base.copy(
             settingsChangeDelayConfig2 = base.settingsChangeDelayConfig2.copy(requireTamperProtectionOff = true),
-            antiUninstallConfig2 = base.antiUninstallConfig2.copy(isEnabled = true),
         )
-        val s = save(tamper, passwords = mapOf("a" to "secret"), edit = ::turnOff).settings
+        val s = save(held, passwords = mapOf("a" to "secret"), isLocked = true, edit = ::turnOff).settings
         assertTrue(s.blockedAppGroups.single().isActive)
         assertEquals(now, s.pending("a")!!.appliesAtMs)
     }
@@ -306,10 +306,10 @@ class AppGroupGateTest {
     fun temporaryDisableNeedsThePasswordWhenTheGroupHasOne() {
         val config = SettingsChangeDelayConfig(isEnabled = true, delayMinutes = 60)
         val protectedGroup = group("a", passwordHash = secret)
-        assertFalse(AppGroupGate.temporaryDisableAllowed(config, protectedGroup))
-        assertFalse(AppGroupGate.temporaryDisableAllowed(config, protectedGroup, "nope"))
-        assertTrue(AppGroupGate.temporaryDisableAllowed(config, protectedGroup, "secret"))
-        assertFalse(AppGroupGate.temporaryDisableAllowed(SettingsChangeDelayConfig(), protectedGroup))
+        assertFalse(AppGroupGate.temporaryDisableAllowed(config, protectedGroup, isLocked = false))
+        assertFalse(AppGroupGate.temporaryDisableAllowed(config, protectedGroup, isLocked = false, "nope"))
+        assertTrue(AppGroupGate.temporaryDisableAllowed(config, protectedGroup, isLocked = false, "secret"))
+        assertFalse(AppGroupGate.temporaryDisableAllowed(SettingsChangeDelayConfig(), protectedGroup, isLocked = false))
     }
 
     @Test

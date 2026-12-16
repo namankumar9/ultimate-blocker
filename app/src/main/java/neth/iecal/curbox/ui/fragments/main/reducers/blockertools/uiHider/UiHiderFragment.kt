@@ -14,13 +14,16 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.utils.ViewUtils
 import neth.iecal.curbox.R
+import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.databinding.FragmentUiHiderBinding
 import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.services.AppBlockerService
 import neth.iecal.curbox.services.NodePickerService
+import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.ui.activity.FragmentActivity
 import neth.iecal.curbox.utils.PermissionUtils
+import neth.iecal.curbox.utils.SystemPermission
 
 class UiHiderFragment : Fragment() {
 
@@ -35,12 +38,6 @@ class UiHiderFragment : Fragment() {
         onToggle = { script, checked -> onScriptToggled(script, checked) }
     )
 
-    private val masterSwitchListener =
-        android.widget.CompoundButton.OnCheckedChangeListener { _, isChecked ->
-            if (isUpdatingUi) return@OnCheckedChangeListener
-            onMasterSwitchToggled(isChecked)
-        }
-
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
@@ -54,28 +51,26 @@ class UiHiderFragment : Fragment() {
         binding.rvScripts.layoutManager = LinearLayoutManager(requireContext())
         binding.rvScripts.adapter = adapter
 
-        setMasterSwitchChecked(binding.switchEnableUiHider.isChecked)
+        binding.switchEnableUiHider.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingUi) return@setOnCheckedChangeListener
+            // The switch shows what works right now, so it only moves once the change is live.
+            renderSwitch(viewModel.config.value.isActive)
+            onMasterSwitchToggled(isChecked)
+        }
         binding.btnAddScript.setOnClickListener { openEditor(null) }
         binding.btnStartNodePicker.setOnClickListener { startNodePicker() }
 
         binding.btnHelp.setOnClickListener {
-            ViewUtils.showHelpPopup(it, "Hide specific UI elements within apps using custom scripts.", "https://curbox.app/docs/reducers/hide-ui-elements/")
+            ViewUtils.showHelpPopup(it, getString(R.string.help_ui_hider), "https://curbox.app/docs/reducers/hide-ui-elements/")
         }
 
+        binding.waitingChange.bindTo(viewLifecycleOwner, GatedSettingsField.UI_HIDER)
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.config.collectLatest { config ->
-                isUpdatingUi = true
-                setMasterSwitchChecked(config.isActive)
+                renderSwitch(config.isActive)
                 adapter.submitList(config.allScripts())
-                isUpdatingUi = false
             }
         }
-    }
-
-    private fun setMasterSwitchChecked(checked: Boolean) {
-        binding.switchEnableUiHider.setOnCheckedChangeListener(null)
-        binding.switchEnableUiHider.isChecked = checked
-        binding.switchEnableUiHider.setOnCheckedChangeListener(masterSwitchListener)
     }
 
     /**
@@ -87,7 +82,6 @@ class UiHiderFragment : Fragment() {
             viewModel.setIsActive(isChecked)
             return
         }
-        setMasterSwitchChecked(true)
         UiHiderPasswordDialog.show(
             requireContext(),
             title = getString(R.string.ui_hider_password_dialog_title),
@@ -102,15 +96,11 @@ class UiHiderFragment : Fragment() {
         }
     }
 
-    /**
-     * Handles a per-script toggle. Returns true when the change was applied (or needs no
-     * password); false when it was rejected and the switch must snap back. Disabling a
-     * password-protected script prompts for its password first.
-     */
-    private fun onScriptToggled(script: UiHiderScript, checked: Boolean): Boolean {
+    /** Disabling a password protected script prompts for its password first. */
+    private fun onScriptToggled(script: UiHiderScript, checked: Boolean) {
         if (checked || script.passwordHash.isNullOrEmpty()) {
             viewModel.setScriptEnabled(script.id, checked)
-            return true
+            return
         }
         UiHiderPasswordDialog.show(
             requireContext(),
@@ -124,21 +114,26 @@ class UiHiderFragment : Fragment() {
                 else -> showWrongPassword()
             }
         }
-        return false
     }
 
     private fun showWrongPassword() {
         Toast.makeText(requireContext(), R.string.ui_hider_wrong_password, Toast.LENGTH_SHORT).show()
     }
 
+    private fun renderSwitch(isOn: Boolean) {
+        isUpdatingUi = true
+        binding.switchEnableUiHider.isChecked = isOn
+        isUpdatingUi = false
+    }
+
     private fun startNodePicker() {
         val context = requireContext()
         if (!PermissionUtils.isAccessibilityServiceEnabled(context, AppBlockerService::class.java)) {
-            Toast.makeText(context, R.string.node_picker_need_accessibility, Toast.LENGTH_LONG).show()
+            PermissionDisclosure.ACCESSIBILITY.show(context) { SystemPermission.ACCESSIBILITY.open(context) }
             return
         }
         if (!PermissionUtils.hasOverlayPermission(context)) {
-            Toast.makeText(context, R.string.node_picker_need_overlay, Toast.LENGTH_LONG).show()
+            PermissionDisclosure.OVERLAY.show(context) { SystemPermission.OVERLAY.open(context) }
             return
         }
         NodePickerService.start(context)

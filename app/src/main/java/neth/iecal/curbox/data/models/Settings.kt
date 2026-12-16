@@ -20,10 +20,23 @@ data class Settings(
     val keywordBlockerConfig: KeywordBlocker = KeywordBlocker(),
     val isReelCounterOn: Boolean = true,
     val grayscaleGroups: List<GrayscaleGroup> = listOf(),
+    val ghostAppsConfig: GhostAppsConfig = GhostAppsConfig(),
+    val isGhostAppsTipHidden: Boolean = false,
     val usageBackgroundArt: String = "",
+    /** If the dot art may move. Null until the user picks, which leaves it to how fast the phone is. */
+    val artAnimationsChoice: Boolean? = null,
+    /** Id of the picked AppTheme. Empty until the user picks one, which means the default. */
+    val appTheme: String = "",
     val usageTrackerIgnoredApps: List<String> = listOf(),
+    val usageRecapConfig: UsageRecapConfig = UsageRecapConfig(),
+    val nudgeConfig: NudgeConfig = NudgeConfig(),
     val isAppUsageTrackingEnabled: Boolean = true,
+    val wellbeingUsageImported: Boolean = false,
+    /** Times the service was off. The user is asked before usage for them is imported. */
+    val missedUsageGaps: List<MissedUsageGap> = emptyList(),
     val isWebsiteUsageTrackingEnabled: Boolean = true,
+    /** Blocked apps are also paused through Shizuku so the launcher greys them out. */
+    val isLauncherSuspensionEnabled: Boolean = false,
     val mindfulMessageConfig: MindfulMessageConfig = MindfulMessageConfig(),
     val sipStretchConfig: SipStretchConfig = SipStretchConfig(),
     /** System ms when the running Sip & Stretch break ends. 0 when no break is running. */
@@ -34,6 +47,11 @@ data class Settings(
     val reelCounterOverlayConfig: ReelCounterOverlayConfig = ReelCounterOverlayConfig(),
     val nextWebsiteRecheckTime: Long = 0L,
     val serviceProtectionConfig: ServiceProtectionConfig = ServiceProtectionConfig(),
-    val antiUninstallConfig2: AntiUninstallConfig = AntiUninstallConfig(),
-    val settingsChangeDelayConfig2: SettingsChangeDelayConfig = SettingsChangeDelayConfig()
+    val settingsChangeDelayConfig2: SettingsChangeDelayConfig = SettingsChangeDelayConfig(),
+    /** The old built in uninstall lock, kept under its old name so it loads. Null once undone. */
+    val antiUninstallConfig2: OldUninstallLock? = null,
+    /** The old lock was undone on update, so the user is asked once to set it up again. */
+    val askToSetUpLockAgain: Boolean = false,
+    /** Measures the settings change delay. */
+    val waitClock: WaitClock = WaitClock()
 )

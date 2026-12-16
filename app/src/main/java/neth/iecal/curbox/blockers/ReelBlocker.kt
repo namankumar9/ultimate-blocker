@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
+import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import com.google.gson.Gson
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
+import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.ReelBlocker
 import neth.iecal.curbox.data.models.ReelTimeConfig
 import neth.iecal.curbox.data.models.ReelCountConfig
@@ -25,8 +27,16 @@ import neth.iecal.curbox.hardcoded.ReelAppConfig
 import neth.iecal.curbox.services.BaseBlockingService
 import neth.iecal.curbox.ui.activity.WarningActivity
 import neth.iecal.curbox.utils.TimeTools
+import neth.iecal.curbox.utils.activeWindow
 import neth.iecal.curbox.utils.TimerNotification
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * What is left before short videos get blocked. [timeMs] is watch time or an unlock's time,
+ * [count] is videos. A null part has no limit.
+ */
+data class ReelsLeft(val timeMs: Long? = null, val count: Int? = null)
 
 class ReelBlocker : BaseBlocker() {
 
@@ -53,15 +63,20 @@ class ReelBlocker : BaseBlocker() {
     private var settingsJob: Job? = null
     private var countJob: Job? = null
     
-    private val cooldownViewIdsList = mutableMapOf<String, Long>()
+    // Also read by the mindful message overlay off the main thread.
+    private val cooldownViewIdsList = ConcurrentHashMap<String, Long>()
     private var lastEventTimeStamp = 0L
+    private var homeFeedEnteredAt: Long? = null
+    private var homeFeedFirstReel: String? = null
 
     private lateinit var notificationManager: TimerNotification
 
     fun doViewBlockerCheck(
         event: AccessibilityEvent?,
         dynamicComparator: String?,
-        isInstagramReelOpenedFromDmInbox: Boolean
+        isInstagramReelOpenedFromDmInbox: Boolean,
+        isInstagramHomeFeed: Boolean = false,
+        lastPagerScrollAt: Long? = null
     ){
         fun showWarningScreen(viewId: String){
             if(service.isDelayOver(3000)) {
@@ -70,7 +85,8 @@ class ReelBlocker : BaseBlocker() {
                 if (reelBlockerConfig.warningScreenConfig.isWarningDialogHidden) return
                 val dialogIntent = Intent(service, WarningActivity::class.java)
                 dialogIntent.flags =
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
                 dialogIntent.putExtra("mode", Constants.WARNING_SCREEN_MODE_VIEW_BLOCKER)
                 dialogIntent.putExtra("result_id", viewId)
                 dialogIntent.putExtra(
@@ -86,6 +102,10 @@ class ReelBlocker : BaseBlocker() {
             return
         }
 
+        if (event.packageName?.toString() != service.packageName &&
+            isWaitingForHomeFeedScroll(dynamicComparator, isInstagramHomeFeed, lastPagerScrollAt)
+        ) return
+
         val pkg = event.packageName?.toString() ?: return
         if (pkg in reelBlockerConfig.excludedPackages) return
         if (pkg == ReelAppConfig.INSTAGRAM_PACKAGE &&
@@ -100,21 +120,25 @@ class ReelBlocker : BaseBlocker() {
                 return
             }
 
-            val endAllowedMillis = getEndTimeInMillis()
-            if (endAllowedMillis == null) {
+            val schedule = timeBAsedConfig ?: return
+            if (AppTimeConfig(schedule.isEveryday, schedule.everydayIntervals, schedule.dailyIntervals)
+                    .activeWindow() == null
+            ) return
+
+            val usageLimit = getDailyReelUsageLimit()
+            val countLimit = getDailyReelCountLimit()
+            if (usageLimit <= 0 && countLimit <= 0) {
                 showWarningScreen(viewId)
                 return
             }
 
-            val usageLimit = getDailyReelUsageLimit()
             if (usageLimit > 0 && getTodayReelUsageMillis() >= usageLimit * 60_000L) {
                 showWarningScreen(viewId)
                 return
             }
 
             ensureCountFlowForToday()
-            val limit = getDailyReelCountLimit()
-            if (limit != null && limit > 0 && currentDailyCount >= limit) {
+            if (countLimit > 0 && currentDailyCount >= countLimit) {
                 showWarningScreen(viewId)
             }
         }
@@ -123,6 +147,59 @@ class ReelBlocker : BaseBlocker() {
 
     }
 
+
+    /**
+     * Instagram's newer Home screen opens on reels in its For you tab. Opening the app is not
+     * watching reels, so the tab blocks only once the user scrolls to another reel.
+     * Curbox's own warning screen is skipped, so closing it does not count as arriving again.
+     */
+    private fun isWaitingForHomeFeedScroll(
+        comparator: String?,
+        isInstagramHomeFeed: Boolean,
+        lastPagerScrollAt: Long?
+    ): Boolean {
+        if (comparator == null || !isInstagramHomeFeed) {
+            homeFeedEnteredAt = null
+            homeFeedFirstReel = null
+            return false
+        }
+        val enteredAt = homeFeedEnteredAt ?: SystemClock.uptimeMillis().also { homeFeedEnteredAt = it }
+        if (lastPagerScrollAt != null && lastPagerScrollAt >= enteredAt) return false
+
+        // Android 8 does not report which way the pager scrolled, so a different reel shows the scroll.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P && comparator.isNotBlank()) {
+            val firstReel = homeFeedFirstReel ?: comparator.also { homeFeedFirstReel = it }
+            if (comparator.lineSequence().first() != firstReel.lineSequence().first()) return false
+        }
+        return true
+    }
+
+    /** Null when short videos in [packageName] are not limited right now. */
+    fun reelsLeft(packageName: String): ReelsLeft? {
+        val config = reelBlockerConfig
+        if (!config.isActive || packageName in config.excludedPackages) return null
+
+        val unlockLeft = (cooldownViewIdsList[packageName] ?: 0L) - SystemClock.uptimeMillis()
+        if (unlockLeft > 0) return ReelsLeft(timeMs = unlockLeft)
+
+        val schedule = timeBAsedConfig ?: return null
+        if (AppTimeConfig(schedule.isEveryday, schedule.everydayIntervals, schedule.dailyIntervals)
+                .activeWindow() == null
+        ) return null
+
+        val usageLimit = getDailyReelUsageLimit()
+        val countLimit = getDailyReelCountLimit()
+        // With neither limit set, videos are blocked for the whole schedule.
+        if (usageLimit <= 0 && countLimit <= 0) return ReelsLeft(count = 0)
+
+        val timeLeft = if (usageLimit > 0) {
+            (usageLimit * 60_000L - getTodayReelUsageMillis()).coerceAtLeast(0L)
+        } else null
+        // The count is still yesterday's until the next reel event switches it to today.
+        val watched = if (currentCountDate == TimeTools.getCurrentDate()) currentDailyCount else 0
+        val countLeft = if (countLimit > 0) (countLimit - watched).coerceAtLeast(0) else null
+        return ReelsLeft(timeMs = timeLeft, count = countLeft)
+    }
 
     fun applyCooldown(viewId: String, endTime: Long) {
         val now = SystemClock.uptimeMillis()
@@ -231,72 +308,17 @@ class ReelBlocker : BaseBlocker() {
         return true
     }
 
-    private fun getDailyReelCountLimit(): Int? {
-        val config = countBasedConfig ?: return null
-        if (config.isDailyUniform) {
-            return config.uniformLimit
-        } else {
-            val calendar = Calendar.getInstance()
-            val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) - 1 // 0=Sunday, 1=Monday...
-            return config.dailyLimits[dayOfWeek]
-        }
-    }
+    private fun today(): Int = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1 // 0=Sunday
 
-    private fun getDailyReelUsageLimit(): Long {
-        val config = reelBlockerConfig.config?.usage ?: return 0
-        if (config.isDailyUniform) return config.uniformLimit
-        val dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1
-        return config.dailyLimits[dayOfWeek]
-    }
+    private fun getDailyReelCountLimit(): Int = countBasedConfig?.limitFor(today()) ?: 0
+
+    private fun getDailyReelUsageLimit(): Long = reelBlockerConfig.config?.usage?.limitFor(today()) ?: 0
 
     private fun getTodayReelUsageMillis(): Long = runBlocking {
         AppDatabase.getInstance(service).reelUsageStatsDao()
             .getForDate(TimeTools.getCurrentDate())
             .filter { it.packageName !in reelBlockerConfig.excludedPackages }
             .sumOf { it.totalTime }
-    }
-
-    /**
-     * @return null if reels is not currently allowed by time config, or the end time in uptimeMillis if allowed.
-     */
-    private fun getEndTimeInMillis(): Long? {
-
-        if(timeBAsedConfig==null) return null
-        val calendar = Calendar.getInstance()
-        val currentHour = calendar.get(Calendar.HOUR_OF_DAY)
-        val currentMinute = calendar.get(Calendar.MINUTE)
-        val currentMinutes = TimeTools.convertToMinutesFromMidnight(currentHour, currentMinute)
-
-        val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) - 1 // 0=Sunday, 1=Monday...
-
-        val intervals = if (timeBAsedConfig!!.isEveryday) {
-            timeBAsedConfig!!.everydayIntervals
-        } else {
-            timeBAsedConfig!!.dailyIntervals[dayOfWeek] ?: emptyList()
-        }
-
-        intervals.forEach { interval ->
-            val startMinutes = TimeTools.convertToMinutesFromMidnight(interval.startHour, interval.startMinute)
-            val endMinutes = TimeTools.convertToMinutesFromMidnight(interval.endHour, interval.endMinute)
-
-            if (startMinutes <= endMinutes) {
-                if (currentMinutes in startMinutes until endMinutes) {
-                    val remainingMins = endMinutes - currentMinutes
-                    return SystemClock.uptimeMillis() + (remainingMins * 60 * 1000L)
-                }
-            } else {
-                // cross midnight
-                if (currentMinutes >= startMinutes || currentMinutes < endMinutes) {
-                    val remainingMins = if (currentMinutes >= startMinutes) {
-                        (1440 - currentMinutes) + endMinutes
-                    } else {
-                        endMinutes - currentMinutes
-                    }
-                    return SystemClock.uptimeMillis() + (remainingMins * 60 * 1000L)
-                }
-            }
-        }
-        return null
     }
 
 }

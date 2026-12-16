@@ -28,8 +28,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The backstop watchdog. It wakes up on a schedule even when the accessibility service is dead,
- * checks whether it is still on, and either heals it silently through Shizuku or, if it can't,
- * nudges the user with a notification. It is scheduled with setPersisted so it survives a reboot.
+ * checks whether it is still on, and either heals it silently through Shizuku or the Curbox Device
+ * Owner app or, if it can't, nudges the user with a notification. It is scheduled with
+ * setPersisted so it survives a reboot.
  *
  * It cannot beat a force stop, which also cancels this job until the app is opened again.
  */
@@ -52,7 +53,7 @@ class ServiceWatchdogJob : JobService() {
                 }
                 val config = DataStoreManager(context).settings.first().serviceProtectionConfig
                 if (config.isEnabled) {
-                    if (config.selfHealWithShizuku && ServiceProtectionManager.canSelfHeal()) {
+                    if (config.selfHealWithShizuku && ServiceProtectionManager.canSelfHeal(context)) {
                         ServiceProtectionManager.healNow(context)
                     } else if (!ServiceProtectionManager.isAppBlockerRunning(context)) {
                         postServicesDownNotification(context)

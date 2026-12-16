@@ -85,6 +85,7 @@ object SettingsChangeDelayUtils {
                 GatedSettingsField.MINDFUL_MESSAGES -> R.string.change_delay_field_mindful_messages
                 GatedSettingsField.SIP_STRETCH -> R.string.change_delay_field_sip_stretch
                 GatedSettingsField.SCHEDULED_NOTIFICATIONS -> R.string.scheduled_notifications
+                GatedSettingsField.GHOST_APPS -> R.string.ghost_apps_title
                 GatedSettingsField.UI_HIDER -> R.string.change_delay_field_ui_hider
                 GatedSettingsField.APP_USAGE_TRACKING -> R.string.app_usage_tracking
                 GatedSettingsField.WEBSITE_USAGE_TRACKING -> R.string.website_usage_tracking
@@ -106,11 +107,17 @@ object SettingsChangeDelayUtils {
     fun showPasswordApplyResult(context: Context, result: DataStoreManager.PasswordApplyResult) {
         val message = when (result) {
             DataStoreManager.PasswordApplyResult.APPLIED -> R.string.group_password_applied
-            DataStoreManager.PasswordApplyResult.HELD_BY_TAMPER -> R.string.group_password_held_by_tamper
+            DataStoreManager.PasswordApplyResult.HELD_BY_LOCK -> R.string.group_password_held_by_lock
             DataStoreManager.PasswordApplyResult.WRONG_PASSWORD -> R.string.anti_uninstall_wrong_password
             DataStoreManager.PasswordApplyResult.NOT_WAITING -> R.string.group_password_not_waiting
         }
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    /** A wait in whole minutes, rounded up so that a fresh 10 minute wait reads as 10m. */
+    fun formatWait(remainingMs: Long): String {
+        val minutes = (remainingMs.coerceAtLeast(0L) + 59_999L) / 60_000L
+        return TimeTools.formatTimeForWidget(minutes * 60_000L)
     }
 
     fun formatRemaining(context: Context, remainingMs: Long): String {

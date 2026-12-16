@@ -11,7 +11,8 @@ import kotlin.math.roundToLong
 
 class UsageStatsHelper(context: Context) {
 
-    private val dao = AppDatabase.getInstance(context.applicationContext).appUsageDao()
+    private val appContext = context.applicationContext
+    private val dao = AppDatabase.getInstance(appContext).appUsageDao()
 
     suspend fun getForegroundStatsByRelativeDay(offset: Int): List<AppUsageStat> {
         return getForegroundStatsByDay(LocalDate.now().minusDays(offset.toLong()))
@@ -28,18 +29,20 @@ class UsageStatsHelper(context: Context) {
     ): Map<LocalDate, List<AppUsageStat>> {
         if (dates.isEmpty()) return emptyMap()
         val datesByKey = dates.distinct().associateBy { TimeTools.dayKey(it) }
-        return dao.getForDates(datesByKey.keys.toList())
+        val rows = dao.getForDates(datesByKey.keys.toList())
+        return UsageArchive.withArchivedApps(appContext, datesByKey.values, rows)
             .mapNotNull { row -> datesByKey[row.date]?.let { date -> date to row.toStat() } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, stats) -> stats.sortedByDescending { it.totalTime } }
     }
 
     suspend fun getForegroundStatsByTimestamps(start: Long, end: Long): List<AppUsageStat> {
-        val dates = datesBetween(start, end)
+        val dates = localDatesBetween(start, end)
         if (dates.isEmpty()) return emptyList()
 
+        val rows = dao.getForDates(dates.map { TimeTools.dayKey(it) })
         val merged = HashMap<String, AppUsageStat>()
-        for (row in dao.getForDates(dates)) {
+        for (row in UsageArchive.withArchivedApps(appContext, dates, rows)) {
             val existing = merged[row.packageName]
             if (existing == null) {
                 merged[row.packageName] = row.toStat()
@@ -59,6 +62,11 @@ class UsageStatsHelper(context: Context) {
     }
 
     suspend fun getEarliestTimestamp(): Long = dao.earliestTimestamp() ?: System.currentTimeMillis()
+
+    suspend fun hasUsageBeforeToday(): Boolean {
+        val today = TimeTools.dayKey(LocalDate.now())
+        return dao.getDistinctDates().any { it != today } || UsageArchive.hasAny(appContext)
+    }
 
     /**
      * Uses the same hourly buckets shown by AppUsageBreakdown and returns only the portion that
@@ -93,16 +101,19 @@ class UsageStatsHelper(context: Context) {
         return total.roundToLong()
     }
 
-    private fun datesBetween(start: Long, end: Long): List<String> {
+    private fun datesBetween(start: Long, end: Long): List<String> =
+        localDatesBetween(start, end).map { TimeTools.dayKey(it) }
+
+    private fun localDatesBetween(start: Long, end: Long): List<LocalDate> {
         val zone = ZoneId.systemDefault()
         val startDate = Instant.ofEpochMilli(start).atZone(zone).toLocalDate()
         val endDate = Instant.ofEpochMilli(end).atZone(zone).toLocalDate()
         if (endDate.isBefore(startDate)) return emptyList()
 
-        val result = ArrayList<String>()
+        val result = ArrayList<LocalDate>()
         var cursor = startDate
         while (!cursor.isAfter(endDate)) {
-            result.add(TimeTools.dayKey(cursor))
+            result.add(cursor)
             cursor = cursor.plusDays(1)
         }
         return result
@@ -120,10 +131,23 @@ class UsageStatsHelper(context: Context) {
     private fun parseHourly(serialized: String?): LongArray {
         val result = LongArray(24)
         if (serialized.isNullOrEmpty()) return result
-        val parts = serialized.split(',')
-        for (i in 0 until minOf(24, parts.size)) {
-            result[i] = parts[i].toLongOrNull() ?: 0L
+        // Runs for every app on every day shown, so it reads the numbers without splitting the text.
+        var hour = 0
+        var value = 0L
+        var valid = true
+        for (char in serialized) {
+            if (char == ',') {
+                if (valid) result[hour] = value
+                if (++hour == 24) return result
+                value = 0L
+                valid = true
+            } else if (char in '0'..'9') {
+                value = value * 10 + (char - '0')
+            } else {
+                valid = false
+            }
         }
+        if (valid) result[hour] = value
         return result
     }
 }

@@ -36,7 +36,8 @@ object AppGroupGate {
         val appliedOverWaiting: Boolean = false,
         /** A same or stricter edit cancelled a change that was waiting. */
         val droppedPending: Boolean = false,
-        val tamperGated: Boolean = false,
+        /** "After I unlock" holds the change while the lock app is locked. */
+        val lockGated: Boolean = false,
     )
 
     data class Result(val settings: Settings, val outcome: Outcome)
@@ -48,6 +49,8 @@ object AppGroupGate {
      *
      * [passwords] maps group ids to an edit password the user typed. A group whose live
      * password matches skips its wait, see [unlockedGroups].
+     *
+     * [nowMs] is on [Settings.waitClock]. [isLocked] says whether the lock app is locked.
      */
     fun apply(
         current: Settings,
@@ -55,6 +58,7 @@ object AppGroupGate {
         newGroups: List<AppGroup>,
         nowMs: Long,
         gson: Gson,
+        isLocked: Boolean,
         passwords: Map<String, String> = emptyMap(),
     ): Result {
         val unlocked = unlockedGroups(current, passwords)
@@ -67,7 +71,7 @@ object AppGroupGate {
             val newJson = after[id]?.let(gson::toJson) ?: ""
             val beforeJson = before[id]?.let(gson::toJson) ?: ""
             if (newJson == beforeJson) continue
-            val step = applyOne(settings, id, beforeJson, newJson, nowMs, gson, id in unlocked)
+            val step = applyOne(settings, id, beforeJson, newJson, nowMs, gson, isLocked, id in unlocked)
             settings = step.settings
             // One editor save changes one group. Keep the most telling notice if there are more.
             outcome = mergeOutcomes(outcome, step.outcome)
@@ -81,7 +85,7 @@ object AppGroupGate {
         keptTimer = if (b.deferred != null) b.keptTimer else a.keptTimer,
         appliedOverWaiting = a.appliedOverWaiting || b.appliedOverWaiting,
         droppedPending = a.droppedPending || b.droppedPending,
-        tamperGated = a.tamperGated || b.tamperGated,
+        lockGated = a.lockGated || b.lockGated,
     )
 
     /**
@@ -97,7 +101,7 @@ object AppGroupGate {
     /**
      * Gates the edit of group [id] from [beforeJson] to [newJson] ("" means no group).
      * [unlocked] means the user entered the group's edit password: the wait is skipped, but
-     * "require tamper protection off" still holds the change.
+     * "After I unlock" still holds the change while the lock app is locked.
      */
     private fun applyOne(
         current: Settings,
@@ -106,6 +110,7 @@ object AppGroupGate {
         newJson: String,
         nowMs: Long,
         gson: Gson,
+        isLocked: Boolean,
         unlocked: Boolean = false,
     ): Result {
         val delayConfig = current.settingsChangeDelayConfig2
@@ -113,14 +118,15 @@ object AppGroupGate {
         if (existing?.newValueJson == newJson) return Result(current, Outcome())
 
         val live = current.blockedAppGroups.find { it.id == id }
-        val newGroup = parseGroup(newJson, gson)?.let { rebasedAutostart(live, it, nowMs) }
+        // Autostart times are on the phone's clock, unlike waits.
+        val newGroup = parseGroup(newJson, gson)?.let { rebasedAutostart(live, it, System.currentTimeMillis()) }
         if (newJson.isNotEmpty() && newGroup == null) return Result(current, Outcome())
         val proposed = current.copy(blockedAppGroups = withGroup(current.blockedAppGroups, id, newGroup))
         val mainDelay = RestrictionComparator.mainDelayMinutes(delayConfig)
         val delay = if (unlocked) 0 else live?.let { RestrictionComparator.groupDelayMinutes(it, mainDelay) } ?: 0
-        val tamperGated = delayConfig.requireTamperProtectionOff && current.antiUninstallConfig2.isEnabled
+        val lockGated = delayConfig.isHeldByLock(isLocked)
 
-        if ((delay == 0 && !tamperGated) || isSameOrStricter(current, proposed)) {
+        if ((delay == 0 && !lockGated) || isSameOrStricter(current, proposed)) {
             val applied = proposed.copy(
                 settingsChangeDelayConfig2 = delayConfig.copy(
                     pendingChanges = delayConfig.pendingChanges.filterNot { isForGroup(it, id) }
@@ -137,7 +143,7 @@ object AppGroupGate {
         val waiting = existing?.let {
             current.copy(blockedAppGroups = withGroup(current.blockedAppGroups, id, parseGroup(it.newValueJson, gson)))
         }
-        // With the password the only thing left to wait for is tamper protection.
+        // With the password the only thing left to wait for is the lock.
         val kept = existing?.takeIf { !unlocked && waiting != null && isSameOrStricter(waiting, proposed) }
         val appliesAt = kept?.appliesAtMs ?: (nowMs + delay * 60_000L)
         val pending = PendingSettingsChange(
@@ -159,7 +165,7 @@ object AppGroupGate {
                 replacedExisting = existing != null,
                 keptTimer = kept != null,
                 appliedOverWaiting = liveAfterMerge != null,
-                tamperGated = tamperGated,
+                lockGated = lockGated,
             )
         )
     }
@@ -257,8 +263,13 @@ object AppGroupGate {
      * True when temporary disable may be offered for [group]: nothing makes its changes wait,
      * or [passwordEntered] is its edit password.
      */
-    fun temporaryDisableAllowed(config: SettingsChangeDelayConfig, group: AppGroup, passwordEntered: String? = null): Boolean {
-        if (config.requireTamperProtectionOff) return false
+    fun temporaryDisableAllowed(
+        config: SettingsChangeDelayConfig,
+        group: AppGroup,
+        isLocked: Boolean,
+        passwordEntered: String? = null
+    ): Boolean {
+        if (config.isHeldByLock(isLocked)) return false
         if (passwordEntered != null && group.editPasswordHash.isNotEmpty()) {
             return WarningPassword.verify(passwordEntered, group.editPasswordHash)
         }

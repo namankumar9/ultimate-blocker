@@ -7,6 +7,9 @@ import com.google.gson.stream.JsonToken
 import com.google.gson.stream.JsonWriter
 import java.io.IOException
 
+/** The longest unlock the user can pick on the warning screen. */
+const val MAX_PICKED_UNLOCK_MINUTES = 100
+
 //You can setup a custom message to appear here!
 data class AppBlockerWarningScreenConfig(
     @field:JsonAdapter(WarningMessagesAdapter::class)
@@ -39,7 +42,43 @@ data class AppBlockerWarningScreenConfig(
     /** For app groups, grant access only for the current selected-app session. */
     val isOnOpenConfig: Boolean = false,
     val externalUnlockCondition: ExternalUnlockCondition? = null,
+    /** The user needs a phrase from a friend, which also sets how long the unlock lasts. */
+    val isFriendUnlockRequirementEnabled: Boolean = false,
+    /** Key shared with the friend's page, as 32 hex digits. See FriendUnlock. */
+    val friendUnlockKey: String = "",
 )
+
+/**
+ * Converts warning messages to and from the single text field the user edits.
+ * Messages are separated by commas, and `\,` keeps a comma inside a message.
+ */
+object WarningMessageText {
+    fun parse(text: String): List<String> {
+        val messages = mutableListOf<String>()
+        val current = StringBuilder()
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            when {
+                c == '\\' && text.getOrNull(i + 1) == ',' -> {
+                    current.append(',')
+                    i++
+                }
+                c == ',' -> {
+                    messages.add(current.toString())
+                    current.clear()
+                }
+                else -> current.append(c)
+            }
+            i++
+        }
+        messages.add(current.toString())
+        return messages.map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    fun format(messages: List<String>): String =
+        messages.joinToString(", ") { it.replace(",", "\\,") }
+}
 
 class WarningMessagesAdapter : TypeAdapter<List<String>>() {
     override fun read(reader: JsonReader): List<String> {

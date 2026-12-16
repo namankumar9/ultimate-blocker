@@ -17,17 +17,17 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.R
 import neth.iecal.curbox.hardcoded.OemAutostartIntents
-import neth.iecal.curbox.services.AppBlockerService
 import neth.iecal.curbox.services.ServiceWatchdogJob
-import neth.iecal.curbox.utils.AntiUninstallManager
+import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.utils.DataStoreManager
+import neth.iecal.curbox.utils.AntiUninstallBridge
 import neth.iecal.curbox.utils.PermissionUtils
 import neth.iecal.curbox.utils.ServiceProtectionManager
+import neth.iecal.curbox.utils.SystemPermission
 import neth.iecal.curbox.utils.ViewUtils
 
 /**
@@ -50,16 +50,15 @@ class ServiceProtectionFragment : Fragment() {
     private lateinit var textBattery: TextView
     private lateinit var btnFixBattery: MaterialButton
     private lateinit var cardAutostart: View
+    private lateinit var cardSelfHeal: View
     private lateinit var iconShizuku: ImageView
     private lateinit var textShizuku: TextView
     private lateinit var btnSetupShizuku: MaterialButton
     private lateinit var deviceOwnerHeader: View
     private lateinit var btnDeviceOwner: MaterialButton
     private lateinit var btnRemoveDeviceAdmin: MaterialButton
-    private lateinit var textDeviceAdminLocked: TextView
 
     private var isEnabled = false
-    private var tamperProtectionEnabled = false
 
     private val ticker = Handler(Looper.getMainLooper())
     private val tickRunnable = object : Runnable {
@@ -85,13 +84,13 @@ class ServiceProtectionFragment : Fragment() {
         textBattery = view.findViewById(R.id.text_battery_status)
         btnFixBattery = view.findViewById(R.id.btn_fix_battery)
         cardAutostart = view.findViewById(R.id.card_autostart)
+        cardSelfHeal = view.findViewById(R.id.card_self_heal)
         iconShizuku = view.findViewById(R.id.icon_shizuku)
         textShizuku = view.findViewById(R.id.text_shizuku_status)
         btnSetupShizuku = view.findViewById(R.id.btn_setup_shizuku)
         deviceOwnerHeader = view.findViewById(R.id.text_device_owner_header)
         btnDeviceOwner = view.findViewById(R.id.btn_device_owner)
         btnRemoveDeviceAdmin = view.findViewById(R.id.btn_remove_device_admin)
-        textDeviceAdminLocked = view.findViewById(R.id.text_device_admin_locked)
 
         view.findViewById<MaterialButton>(R.id.btn_back).setOnClickListener {
             requireActivity().onBackPressedDispatcher.onBackPressed()
@@ -116,7 +115,6 @@ class ServiceProtectionFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 dataStore.settings.collect { settings ->
                     isEnabled = settings.serviceProtectionConfig.isEnabled
-                    tamperProtectionEnabled = settings.antiUninstallConfig2.isEnabled
                     switchProtection.isChecked = isEnabled
                     render()
                 }
@@ -176,25 +174,27 @@ class ServiceProtectionFragment : Fragment() {
         // OEM autostart (only shown on makers that need it)
         cardAutostart.isVisible = OemAutostartIntents.isLikelyAggressiveOem()
 
-        // Shizuku self heal
-        val shizukuOk = ServiceProtectionManager.canSelfHeal()
+        // Self heal through Shizuku or the Commitment Lock app. The Play Store build has no
+        // Shizuku self heal, so it only shows the row once the anti uninstall app can do it.
+        val selfHealOk = ServiceProtectionManager.canSelfHeal(context)
+        cardSelfHeal.isVisible = BuildConfig.SUPPORTS_SHIZUKU_SELF_HEAL || selfHealOk
         setRow(
-            iconShizuku, textShizuku, shizukuOk,
+            iconShizuku, textShizuku, selfHealOk,
             getString(R.string.service_protection_shizuku_on),
             getString(R.string.service_protection_shizuku_off)
         )
-        btnSetupShizuku.isVisible = !shizukuOk
+        btnSetupShizuku.isVisible = !selfHealOk
 
         // Device owner needs Shizuku and the device admin receiver, which the
-        // Play Store flavor strips along with anti uninstall
-        val adminActive = BuildConfig.SUPPORTS_ANTI_UNINSTALL && AntiUninstallManager.isAdminActive(context)
-        val canSetDeviceOwner = isEnabled && shizukuOk && BuildConfig.SUPPORTS_ANTI_UNINSTALL &&
-            !ServiceProtectionManager.isDeviceOwner(context)
+        // Play Store flavor strips along with anti uninstall. A phone has only one
+        // device owner, so the Commitment Lock app rules it out too.
+        val adminActive = BuildConfig.SUPPORTS_ANTI_UNINSTALL && ServiceProtectionManager.isAdminActive(context)
+        val canSetDeviceOwner = isEnabled && ServiceProtectionManager.hasShizuku() &&
+            BuildConfig.SUPPORTS_ANTI_UNINSTALL &&
+            !ServiceProtectionManager.isDeviceOwner(context) && !AntiUninstallBridge.isDeviceOwner(context)
         deviceOwnerHeader.isVisible = canSetDeviceOwner || adminActive
         btnDeviceOwner.isVisible = canSetDeviceOwner
         btnRemoveDeviceAdmin.isVisible = adminActive
-        btnRemoveDeviceAdmin.isEnabled = !tamperProtectionEnabled
-        textDeviceAdminLocked.isVisible = adminActive && tamperProtectionEnabled
     }
 
     private fun setRow(icon: ImageView, text: TextView, ok: Boolean, okText: String, badText: String) {
@@ -209,10 +209,11 @@ class ServiceProtectionFragment : Fragment() {
     }
 
     private fun openBatterySettings() {
-        try {
-            startActivity(ServiceProtectionManager.ignoreBatteryOptimizationsIntent(requireContext()))
-        } catch (e: Exception) {
-            Toast.makeText(requireContext(), R.string.service_protection_no_screen, Toast.LENGTH_SHORT).show()
+        val context = requireContext()
+        PermissionDisclosure.BATTERY.show(context) {
+            if (!SystemPermission.BATTERY.open(context)) {
+                Toast.makeText(context, R.string.service_protection_no_screen, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -259,11 +260,11 @@ class ServiceProtectionFragment : Fragment() {
                 Toast.makeText(context, R.string.service_protection_repair_started, Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            if (ServiceProtectionManager.canSelfHeal()) {
+            if (ServiceProtectionManager.canSelfHeal(context)) {
                 ServiceProtectionManager.healNow(context)
                 Toast.makeText(context, R.string.service_protection_repair_started, Toast.LENGTH_SHORT).show()
             } else if (!ServiceProtectionManager.isAppBlockerRunning(context)) {
-                PermissionUtils.openAccessibilityServiceScreen(context, AppBlockerService::class.java)
+                PermissionDisclosure.ACCESSIBILITY.show(context) { SystemPermission.ACCESSIBILITY.open(context) }
             } else {
                 Toast.makeText(context, R.string.service_protection_services_on, Toast.LENGTH_SHORT).show()
             }
@@ -283,26 +284,19 @@ class ServiceProtectionFragment : Fragment() {
     }
 
     private fun confirmRemoveDeviceAdmin() {
-        if (tamperProtectionEnabled) return
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.service_protection_remove_device_admin)
             .setMessage(R.string.service_protection_remove_device_admin_warning)
             .setNegativeButton(R.string.service_protection_cancel, null)
             .setPositiveButton(R.string.service_protection_remove) { _, _ ->
-                viewLifecycleOwner.lifecycleScope.launch {
-                    val context = requireContext()
-                    try {
-                        if (ServiceProtectionManager.removeDeviceAdmin(context)) {
-                            Toast.makeText(context, R.string.service_protection_admin_removal_started, Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, R.string.service_protection_admin_locked, Toast.LENGTH_LONG).show()
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        Toast.makeText(context, R.string.service_protection_admin_removal_failed, Toast.LENGTH_LONG).show()
-                    }
-                    render()
+                val context = requireContext()
+                try {
+                    ServiceProtectionManager.removeDeviceAdmin(context)
+                    Toast.makeText(context, R.string.service_protection_admin_removal_started, Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, R.string.service_protection_admin_removal_failed, Toast.LENGTH_LONG).show()
                 }
+                render()
             }
             .show()
     }

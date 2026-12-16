@@ -20,8 +20,10 @@ class WarningUnlockSelectionMapperTest {
                 WarningUnlockSelection(1, 3),
             AppBlockerWarningScreenConfig(isAdaptiveMathRequirementEnabled = true) to
                 WarningUnlockSelection(1, 4),
-            AppBlockerWarningScreenConfig(isPasswordRequirementEnabled = true) to
+            AppBlockerWarningScreenConfig(isFriendUnlockRequirementEnabled = true) to
                 WarningUnlockSelection(1, 6),
+            AppBlockerWarningScreenConfig(isPasswordRequirementEnabled = true) to
+                WarningUnlockSelection(1, 7),
             AppBlockerWarningScreenConfig(isDynamicIntervalSettingAllowed = true) to
                 WarningUnlockSelection(2, 0),
             AppBlockerWarningScreenConfig() to WarningUnlockSelection(2, 1)
@@ -64,6 +66,8 @@ class WarningUnlockSelectionMapperTest {
             WarningUnlockSelection(1, 4) to
                 WarningUnlockFlags(isAdaptiveMathRequirementEnabled = true),
             WarningUnlockSelection(1, 6) to
+                WarningUnlockFlags(isFriendUnlockRequirementEnabled = true),
+            WarningUnlockSelection(1, 7) to
                 WarningUnlockFlags(isPasswordRequirementEnabled = true),
             WarningUnlockSelection(2, 0) to
                 WarningUnlockFlags(isDynamicIntervalSettingAllowed = true),
@@ -75,7 +79,8 @@ class WarningUnlockSelectionMapperTest {
                 expected,
                 WarningUnlockSelectionMapper.toFlags(
                     selection.challengeIndex,
-                    selection.secondaryIndex
+                    selection.secondaryIndex,
+                    WarningUnlockSelectionMapper.FIXED_TIME_INDEX
                 )
             )
         }

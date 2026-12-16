@@ -15,10 +15,13 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.R
+import neth.iecal.curbox.utils.ListedGroup
 import neth.iecal.curbox.utils.ViewUtils
+import neth.iecal.curbox.utils.WaitingChange
 import neth.iecal.curbox.data.models.AutoDndGroup
 import neth.iecal.curbox.databinding.FragmentAutodndBinding
 import neth.iecal.curbox.databinding.ItemAutodndGroupBinding
+import neth.iecal.curbox.ui.views.WaitingChangeText
 
 class AutoDndFragment : Fragment() {
 
@@ -30,6 +33,7 @@ class AutoDndFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: AutoDndViewModel by activityViewModels()
+    private lateinit var groupsAdapter: AutoDndGroupAdapter
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -49,6 +53,8 @@ class AutoDndFragment : Fragment() {
         }
 
         binding.rvAutodndGroups.layoutManager = LinearLayoutManager(requireContext())
+        groupsAdapter = AutoDndGroupAdapter()
+        binding.rvAutodndGroups.adapter = groupsAdapter
         
         return binding.root
     }
@@ -58,22 +64,29 @@ class AutoDndFragment : Fragment() {
         
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.groups.collectLatest { groups ->
+                viewModel.listedGroups.collectLatest { groups ->
                     if (groups.isEmpty()) {
                         binding.tvEmptyState.visibility = View.VISIBLE
                         binding.rvAutodndGroups.visibility = View.GONE
                     } else {
                         binding.tvEmptyState.visibility = View.GONE
                         binding.rvAutodndGroups.visibility = View.VISIBLE
-                        binding.rvAutodndGroups.adapter = AutoDndGroupAdapter(groups)
+                        groupsAdapter.submit(groups)
                     }
                 }
             }
         }
     }
 
-    inner class AutoDndGroupAdapter(private val groupList: List<AutoDndGroup>) :
-        RecyclerView.Adapter<AutoDndGroupAdapter.ViewHolder>() {
+    inner class AutoDndGroupAdapter : RecyclerView.Adapter<AutoDndGroupAdapter.ViewHolder>() {
+
+        private var groupList: List<ListedGroup<AutoDndGroup>> = emptyList()
+
+        @android.annotation.SuppressLint("NotifyDataSetChanged")
+        fun submit(groups: List<ListedGroup<AutoDndGroup>>) {
+            groupList = groups
+            notifyDataSetChanged()
+        }
 
         inner class ViewHolder(val itemBinding: ItemAutodndGroupBinding) : RecyclerView.ViewHolder(itemBinding.root)
 
@@ -85,12 +98,20 @@ class AutoDndFragment : Fragment() {
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val group = groupList[position]
+            val item = groupList[position]
+            val group = item.group
             holder.itemBinding.tvGroupName.text = group.groupName
             
             holder.itemBinding.tvGroupDetails.text = getString(R.string.autodnd_scheduled)
             
+            val changes = WaitingChangeText(requireContext())
+            holder.itemBinding.waitingChange.show(item.waiting, changes.groupDetails(item, changes::autoDndGroup)) {
+                viewModel.undoWaitingChange(group.groupId)
+            }
+
             holder.itemView.setOnClickListener {
+                // A group that is about to be deleted has nothing left to edit.
+                if (item.waiting?.effect == WaitingChange.Effect.DELETE) return@setOnClickListener
                 val intent = Intent(requireContext(), neth.iecal.curbox.ui.activity.FragmentActivity::class.java).apply {
                     putExtra("fragment", CreateAutoDndGroupFragment.FRAGMENT_ID)
                     putExtra("group_id", group.groupId)

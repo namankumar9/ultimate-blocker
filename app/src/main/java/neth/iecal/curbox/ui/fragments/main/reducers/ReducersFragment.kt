@@ -28,11 +28,10 @@ class ReducersFragment : Fragment() {
         val view = inflater.inflate(R.layout.fragment_reducers, container, false)
         val appBlockerCard = view.findViewById<MaterialCardView>(R.id.card_app_blocker)
         val reelBlockerCard = view.findViewById<MaterialCardView>(R.id.card_reels_blocker)
-        val keywordBlockerCard = view.findViewById<MaterialCardView>(R.id.card_keyword_blocker)
         val autoDndCard = view.findViewById<MaterialCardView>(R.id.card_autodnd)
         
         view.findViewById<MaterialButton>(R.id.btn_help).setOnClickListener {
-            ViewUtils.showHelpPopup(it, "Blocker tools and stimulation reducers help you regain focus.", "https://curbox.app/docs/reducers/overview/")
+            ViewUtils.showHelpPopup(it, getString(R.string.help_reducers), "https://curbox.app/docs/reducers/overview/")
         }
 
         appBlockerCard.setOnClickListener {
@@ -45,13 +44,6 @@ class ReducersFragment : Fragment() {
         reelBlockerCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
                 putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.blockertools.reelBlocker.ReelBlockerFragment.FRAGMENT_ID)
-            }
-            startActivity(intent)
-        }
-
-        keywordBlockerCard.setOnClickListener {
-            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.blockertools.keywordBlocker.KeywordBlockerFragment.FRAGMENT_ID)
             }
             startActivity(intent)
         }
@@ -91,6 +83,14 @@ class ReducersFragment : Fragment() {
         sipStretchCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
                 putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.sip_stretch.SipStretchFragment.FRAGMENT_ID)
+            }
+            startActivity(intent)
+        }
+
+        val nudgesCard = view.findViewById<MaterialCardView>(R.id.card_nudges)
+        nudgesCard.setOnClickListener {
+            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
+                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.nudges.NudgesFragment.FRAGMENT_ID)
             }
             startActivity(intent)
         }
@@ -144,19 +144,10 @@ class ReducersFragment : Fragment() {
             startActivity(intent)
         }
 
-        val antiUninstallCard = view.findViewById<MaterialCardView>(R.id.card_anti_uninstall)
-        antiUninstallCard.isVisible = BuildConfig.SUPPORTS_ANTI_UNINSTALL
-        antiUninstallCard.setOnClickListener {
+        val tamperProtectionCard = view.findViewById<MaterialCardView>(R.id.card_tamper_protection)
+        tamperProtectionCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.AntiUninstallFragment.FRAGMENT_ID)
-            }
-            startActivity(intent)
-        }
-
-        val settingsChangeDelayCard = view.findViewById<MaterialCardView>(R.id.card_settings_change_delay)
-        settingsChangeDelayCard.setOnClickListener {
-            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.SettingsChangeDelayFragment.FRAGMENT_ID)
+                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.TamperProtectionFragment.FRAGMENT_ID)
             }
             startActivity(intent)
         }
@@ -167,6 +158,16 @@ class ReducersFragment : Fragment() {
                 putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.advanced.ServiceProtectionFragment.FRAGMENT_ID)
             }
             startActivity(intent)
+        }
+
+        val selfAwarenessHeader = view.findViewById<View>(R.id.self_awareness_header)
+        val selfAwarenessContent = view.findViewById<View>(R.id.self_awareness_content)
+        val selfAwarenessArrow = view.findViewById<ImageView>(R.id.self_awareness_arrow)
+        selfAwarenessHeader.setOnClickListener {
+            val isVisible = selfAwarenessContent.isVisible
+            TransitionManager.beginDelayedTransition(view.findViewById(R.id.reducers_root), AutoTransition())
+            selfAwarenessContent.isVisible = !isVisible
+            selfAwarenessArrow.animate().rotation(if (isVisible) 0f else 90f).start()
         }
 
         val reducerLogsHeader = view.findViewById<View>(R.id.reducer_logs_header)

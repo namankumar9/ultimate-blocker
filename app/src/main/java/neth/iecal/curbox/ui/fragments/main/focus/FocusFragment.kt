@@ -1,8 +1,23 @@
 package neth.iecal.curbox.ui.fragments.main.focus
 
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.widget.TooltipCompat
+import com.google.android.material.color.MaterialColors
+import neth.iecal.curbox.services.FocusTimelapseService
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import android.view.TextureView
+import neth.iecal.curbox.services.TimelapsePreview
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
+import android.transition.TransitionManager
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.fragment.app.Fragment
@@ -24,6 +39,9 @@ import neth.iecal.curbox.utils.ViewUtils
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.PomodoroPhase
 import neth.iecal.curbox.databinding.FragmentFocusBinding
+import neth.iecal.curbox.databinding.ViewFocusBeatsPickerBinding
+import neth.iecal.curbox.ui.PermissionDisclosure
+import neth.iecal.curbox.ui.openScreen
 import androidx.core.view.isNotEmpty
 import kotlin.math.abs
 
@@ -38,6 +56,8 @@ class FocusFragment : Fragment() {
     private var itemWidthPx = 0
     private val snapHelper = LinearSnapHelper()
     private var nfcTapDialog: androidx.appcompat.app.AlertDialog? = null
+    private var previewTexture: SurfaceTexture? = null
+    private var beatsDialog: androidx.appcompat.app.AlertDialog? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -65,6 +85,7 @@ class FocusFragment : Fragment() {
                         val isRunning = groupId != null
                         b.tvActiveGroup.visibility = if (isRunning) View.VISIBLE else View.GONE
                         b.btnGoToStats.visibility = if (isRunning) View.GONE else View.VISIBLE
+                        b.btnAddTime.visibility = if (isRunning) View.VISIBLE else View.GONE
                         b.tvSeconds.text = if (isRunning) "" else getString(R.string.common_mins)
 
                         if (isRunning) {
@@ -176,14 +197,215 @@ class FocusFragment : Fragment() {
         }
         setupRuler()
         setupClicks()
+        setupTimelapsePreview()
+        setupTimelapseShortcut()
+        setupFocusBeatsShortcut()
+    }
+
+    private var pendingFrontCamera = false
+
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            viewModel.setTimelapseFrontCamera(pendingFrontCamera)
+            viewModel.setTimelapseEnabled(true)
+        } else {
+            Toast.makeText(requireContext(), R.string.focus_timelapse_camera_denied, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val screenConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val consent = result.data
+        if (result.resultCode == Activity.RESULT_OK && consent != null) {
+            viewModel.setTimelapseScreen(consent)
+        } else {
+            Toast.makeText(requireContext(), R.string.focus_timelapse_screen_denied, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Picks the timelapse camera, front or back, the screen, or turns it off. The same setting as in the setup sheet. */
+    private fun setupTimelapseShortcut() {
+        val button = binding.btnTimelapseCamera
+        TooltipCompat.setTooltipText(button, getString(R.string.focus_timelapse_shortcut))
+        button.setOnClickListener { showTimelapseCameraPicker() }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.timelapseEnabled.collect { enabled ->
+                    val b = _binding ?: return@collect
+                    val color = MaterialColors.getColor(
+                        b.btnTimelapseCamera,
+                        if (enabled) androidx.appcompat.R.attr.colorPrimary
+                        else com.google.android.material.R.attr.colorOnSurfaceVariant
+                    )
+                    b.btnTimelapseCamera.iconTint = ColorStateList.valueOf(color)
+                    // Coming back to this screen turns the camera on again, so the user can see their aim.
+                    if (enabled) viewModel.startTimelapseCamera()
+                }
+            }
+        }
+    }
+
+    /** Picks the focus beats style, or turns them off. The same setting as in the setup sheet. */
+    private fun setupFocusBeatsShortcut() {
+        val button = binding.btnFocusBeats
+        TooltipCompat.setTooltipText(button, getString(R.string.focus_beats))
+        button.setOnClickListener { showFocusBeatsPicker() }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.focusBeatsEnabled.collect { enabled ->
+                    val b = _binding ?: return@collect
+                    val color = MaterialColors.getColor(
+                        b.btnFocusBeats,
+                        if (enabled) androidx.appcompat.R.attr.colorPrimary
+                        else com.google.android.material.R.attr.colorOnSurfaceVariant
+                    )
+                    b.btnFocusBeats.iconTint = ColorStateList.valueOf(color)
+                }
+            }
+        }
+    }
+
+    /** Each pick plays right away, before focus starts too, so the user can hear the styles before choosing. */
+    private fun showFocusBeatsPicker() {
+        viewModel.startBeatsPreview()
+        val picker = ViewFocusBeatsPickerBinding.inflate(layoutInflater)
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        picker.root.setPadding(padding, padding, padding, 0)
+        FocusBeatsPicker(picker, viewModel) { change ->
+            TransitionManager.beginDelayedTransition(picker.root)
+            change()
+        }
+        beatsDialog = MaterialAlertDialogBuilder(requireContext())
+            .setView(picker.root)
+            .setPositiveButton(R.string.done, null)
+            .setOnDismissListener {
+                beatsDialog = null
+                viewModel.endBeatsPreview(focusStarting = false)
+            }
+            .show()
+    }
+
+    /**
+     * While a timelapse records, the camera fills the background so the user can aim the phone.
+     * The surface is only offered while the screen is visible, so the camera can rest in the background.
+     */
+    private fun setupTimelapsePreview() {
+        val preview = binding.timelapsePreview
+        preview.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                previewTexture = texture
+                if (viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    TimelapsePreview.texture.value = texture
+                }
+            }
+
+            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
+                TimelapsePreview.spec.value?.let { fitPreview(it) }
+            }
+
+            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                previewTexture = null
+                if (TimelapsePreview.texture.value === texture) TimelapsePreview.texture.value = null
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                TimelapsePreview.texture.value = previewTexture
+                try {
+                    TimelapsePreview.spec.collect { spec ->
+                        val b = _binding ?: return@collect
+                        if (spec != null) fitPreview(spec)
+                        b.timelapsePreview.animate().alpha(if (spec != null) 1f else 0f).setDuration(PREVIEW_FADE_MS).start()
+                        b.timelapseScrim.animate().alpha(if (spec != null) PREVIEW_SCRIM_ALPHA else 0f).setDuration(PREVIEW_FADE_MS).start()
+                    }
+                } finally {
+                    if (TimelapsePreview.texture.value === previewTexture) TimelapsePreview.texture.value = null
+                }
+            }
+        }
+    }
+
+    private fun showTimelapseCameraPicker() {
+        val context = requireContext()
+        val hasCamera = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+        val choices = listOfNotNull(
+            TIMELAPSE_OFF,
+            TIMELAPSE_BACK.takeIf { hasCamera },
+            TIMELAPSE_FRONT.takeIf { hasCamera },
+            TIMELAPSE_SCREEN
+        )
+        val current = when {
+            !viewModel.timelapseEnabled.value -> TIMELAPSE_OFF
+            viewModel.isTimelapseScreen -> TIMELAPSE_SCREEN
+            viewModel.isTimelapseFrontCamera -> TIMELAPSE_FRONT
+            else -> TIMELAPSE_BACK
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.focus_timelapse)
+            .setSingleChoiceItems(choices.map { getString(it) }.toTypedArray(), choices.indexOf(current)) { dialog, which ->
+                dialog.dismiss()
+                val choice = choices[which]
+                if (choice == TIMELAPSE_OFF) {
+                    viewModel.setTimelapseEnabled(false)
+                    return@setSingleChoiceItems
+                }
+                if (choice == TIMELAPSE_SCREEN) {
+                    // Android asks before every screen recording, so it is only asked now when focus already runs.
+                    if (viewModel.currentRunningFocus.value.first != null) {
+                        PermissionDisclosure.SCREEN_RECORDING.showOnce(context) {
+                            screenConsent.launch(FocusTimelapseService.screenConsentIntent(context))
+                        }
+                    } else {
+                        viewModel.setTimelapseScreen()
+                    }
+                    return@setSingleChoiceItems
+                }
+                val front = choice == TIMELAPSE_FRONT
+                if (FocusTimelapseService.canRecord(context)) {
+                    // Set the side first, so the camera opens on the right one.
+                    viewModel.setTimelapseFrontCamera(front)
+                    viewModel.setTimelapseEnabled(true)
+                } else {
+                    // Nothing changes until the camera is allowed, so a screen recording keeps going if it is not.
+                    pendingFrontCamera = front
+                    PermissionDisclosure.CAMERA_TIMELAPSE.show(context) {
+                        cameraPermission.launch(Manifest.permission.CAMERA)
+                    }
+                }
+            }
+            .show()
+    }
+
+    /** Fills the screen with the camera picture without stretching it, cropping the edges instead. */
+    private fun fitPreview(spec: TimelapsePreview.Spec) {
+        val view = _binding?.timelapsePreview ?: return
+        val viewW = view.width.toFloat()
+        val viewH = view.height.toFloat()
+        if (viewW == 0f || viewH == 0f) return
+        // The camera already turns the picture upright for the phone held in its natural way.
+        val sensorSideways = spec.sensorOrientation % 180 != 0
+        val naturalW = (if (sensorSideways) spec.height else spec.width).toFloat()
+        val naturalH = (if (sensorSideways) spec.width else spec.height).toFloat()
+        val displayDegrees = (view.display?.rotation ?: Surface.ROTATION_0) * 90
+        val turned = displayDegrees % 180 != 0
+        val shownW = if (turned) naturalH else naturalW
+        val shownH = if (turned) naturalW else naturalH
+        val cx = viewW / 2
+        val cy = viewH / 2
+        val scale = maxOf(viewW / shownW, viewH / shownH)
+        view.setTransform(Matrix().apply {
+            setScale(naturalW / viewW, naturalH / viewH, cx, cy)
+            postRotate(-displayDegrees.toFloat(), cx, cy)
+            postScale(scale, scale, cx, cy)
+        })
     }
 
     private fun setupClicks() {
         binding.btnGoToStats.setOnClickListener {
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragment_holder, FocusStatsFragment())
-                .addToBackStack(null)
-                .commit()
+            parentFragmentManager.openScreen(FocusStatsFragment())
         }
 
         binding.btnStartConfig.setOnClickListener {
@@ -194,14 +416,40 @@ class FocusFragment : Fragment() {
             }
         }
 
+        binding.btnAddTime.setOnClickListener {
+            showAddTimeDialog()
+        }
+
         binding.btnHelp.setOnClickListener {
-            ViewUtils.showHelpPopup(it, "Focus mode helps you stay away from distractions for a set period of time.", "https://curbox.app/docs/focus/focus-mode/")
+            ViewUtils.showHelpPopup(it, getString(R.string.help_focus), "https://curbox.app/docs/focus/focus-mode/")
         }
 
         binding.btnWriteFocusNfc.setOnClickListener {
             showWriteFocusNfcDialog()
         }
     }
+
+    private fun showAddTimeDialog() {
+        val labels = addTimeOptions.map { minutes ->
+            val duration = if (minutes < 60) {
+                getString(R.string.focus_duration_minutes_short, minutes)
+            } else {
+                getString(R.string.focus_duration_hours_short, minutes / 60)
+            }
+            getString(R.string.focus_add_time_option, duration)
+        }
+        val pomodoro = viewModel.currentPomodoroState.value
+        val isBreak = pomodoro.isActive && pomodoro.phase == PomodoroPhase.BREAK
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (isBreak) R.string.focus_add_break_time_title else R.string.focus_add_time_title)
+            .setItems(labels.toTypedArray()) { _, which ->
+                viewModel.extendFocus(addTimeOptions[which])
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private val addTimeOptions = listOf(5, 15, 30, 60)
 
     private val focusNfcActions = listOf("toggle", "start", "stop")
 
@@ -398,10 +646,18 @@ class FocusFragment : Fragment() {
         snapHelper.attachToRecyclerView(bInitial.rvRuler)
 
         bInitial.rvRuler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            private var lastHapticPos = RecyclerView.NO_POSITION
+
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (isProgrammaticScroll || viewModel.currentRunningFocus.value.first != null) return
                 val centerView = snapHelper.findSnapView(layoutManager) ?: return
                 val pos = layoutManager.getPosition(centerView)
+                if (pos != lastHapticPos) {
+                    if (lastHapticPos != RecyclerView.NO_POSITION) {
+                        recyclerView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    lastHapticPos = pos
+                }
                 updateTime(pos)
             }
         })
@@ -448,9 +704,26 @@ class FocusFragment : Fragment() {
         stopFocusNfcWrite()
     }
 
+    override fun onStop() {
+        // The beats sample should not keep playing once the user leaves the screen.
+        beatsDialog?.dismiss()
+        super.onStop()
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         stopFocusNfcWrite()
         _binding = null
+    }
+
+    private companion object {
+        const val PREVIEW_FADE_MS = 400L
+        const val PREVIEW_SCRIM_ALPHA = 0.55f
+
+        // The timelapse picker's choices, named by their labels.
+        val TIMELAPSE_OFF = R.string.focus_timelapse_off
+        val TIMELAPSE_BACK = R.string.focus_timelapse_back_camera
+        val TIMELAPSE_FRONT = R.string.focus_timelapse_front_camera
+        val TIMELAPSE_SCREEN = R.string.focus_timelapse_screen
     }
 }

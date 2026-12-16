@@ -28,6 +28,14 @@
                 android:textSize="25sp"
                 android:textStyle="bold" />
 
+            <neth.iecal.curbox.ui.views.WaitingChangeView
+                android:id="@+id/waiting_change"
+                style="@style/Widget.Curbox.WaitingChange"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-12dp"
+                android:layout_marginBottom="24dp" />
+
             <TextView
                 android:id="@+id/text_temporary_disable_status"
                 android:layout_width="match_parent"
@@ -54,7 +62,7 @@
                 style="@style/Widget.Material3.Button"
                 android:layout_width="match_parent"
                 android:layout_height="60dp"
-                android:text="@string/configure_schedule"
+                android:text="@string/active_hours"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 app:backgroundTint="?attr/colorSurfaceContainer"
                 app:icon="@drawable/ic_reducers"
@@ -76,6 +84,7 @@
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="60dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/configure_reel_count_limit"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 app:backgroundTint="?attr/colorSurfaceContainer"

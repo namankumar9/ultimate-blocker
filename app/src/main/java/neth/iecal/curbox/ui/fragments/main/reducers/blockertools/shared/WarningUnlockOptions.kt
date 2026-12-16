@@ -2,13 +2,11 @@ package neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared
 
 import android.content.Context
 import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.TextView
+import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
+import neth.iecal.curbox.databinding.ItemWarningChoiceBinding
 
 internal data class WarningUnlockOption(
     val title: String,
@@ -61,6 +59,10 @@ internal fun createWarningEffortOptions(context: Context) = listOf(
         context.getString(R.string.warning_option_external_desc)
     ),
     WarningUnlockOption(
+        context.getString(R.string.warning_option_friend),
+        context.getString(R.string.warning_option_friend_desc)
+    ),
+    WarningUnlockOption(
         context.getString(R.string.warning_option_password),
         context.getString(R.string.warning_option_password_desc)
     )
@@ -90,6 +92,7 @@ internal data class WarningUnlockFlags(
     val isIntentRequirementEnabled: Boolean = false,
     val isNfcUnlockRequirementEnabled: Boolean = false,
     val isAdaptiveMathRequirementEnabled: Boolean = false,
+    val isFriendUnlockRequirementEnabled: Boolean = false,
     val isPasswordRequirementEnabled: Boolean = false,
     val isDynamicIntervalSettingAllowed: Boolean = false
 )
@@ -98,9 +101,24 @@ internal object WarningUnlockSelectionMapper {
     const val NEVER_UNLOCK_INDEX = 0
     const val EFFORT_INDEX = 1
     const val NO_EFFORT_INDEX = 2
+    const val CHOOSE_TIME_INDEX = 0
     const val FIXED_TIME_INDEX = 1
+    const val QR_INDEX = 0
+    const val TYPING_INDEX = 1
+    const val INTENT_INDEX = 2
+    const val NFC_INDEX = 3
+    const val MATH_INDEX = 4
     const val EXTERNAL_INDEX = 5
-    const val PASSWORD_INDEX = 6
+    const val FRIEND_INDEX = 6
+    const val PASSWORD_INDEX = 7
+
+    /** Codes, tags, and a friend's phrase set their own unlock time, so only other tasks pick a time here. */
+    fun taskUsesTimeChoice(taskIndex: Int): Boolean =
+        taskIndex == TYPING_INDEX || taskIndex == INTENT_INDEX ||
+            taskIndex == MATH_INDEX || taskIndex == EXTERNAL_INDEX || taskIndex == PASSWORD_INDEX
+
+    fun timeIndexFromConfig(config: AppBlockerWarningScreenConfig): Int =
+        if (config.isDynamicIntervalSettingAllowed) CHOOSE_TIME_INDEX else FIXED_TIME_INDEX
 
     fun fromConfig(
         config: AppBlockerWarningScreenConfig,
@@ -108,15 +126,15 @@ internal object WarningUnlockSelectionMapper {
     ): WarningUnlockSelection {
         val selection = when {
             config.isProceedDisabled -> WarningUnlockSelection(NEVER_UNLOCK_INDEX, -1)
-            config.isQrUnlockRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, 0)
-            config.isTypingRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, 1)
-            config.isIntentRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, 2)
-            config.isNfcUnlockRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, 3)
+            config.isQrUnlockRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, QR_INDEX)
+            config.isTypingRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, TYPING_INDEX)
+            config.isIntentRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, INTENT_INDEX)
+            config.isNfcUnlockRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, NFC_INDEX)
+            config.isFriendUnlockRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, FRIEND_INDEX)
             config.isPasswordRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, PASSWORD_INDEX)
-            config.externalUnlockCondition != null -> WarningUnlockSelection(EFFORT_INDEX, 5)
-            config.isAdaptiveMathRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, 4)
-            config.isDynamicIntervalSettingAllowed -> WarningUnlockSelection(NO_EFFORT_INDEX, 0)
-            else -> WarningUnlockSelection(NO_EFFORT_INDEX, FIXED_TIME_INDEX)
+            config.externalUnlockCondition != null -> WarningUnlockSelection(EFFORT_INDEX, EXTERNAL_INDEX)
+            config.isAdaptiveMathRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, MATH_INDEX)
+            else -> WarningUnlockSelection(NO_EFFORT_INDEX, timeIndexFromConfig(config))
         }
         return if (isOnEachOpenEnabled && selection.challengeIndex == NO_EFFORT_INDEX) {
             selection.copy(secondaryIndex = FIXED_TIME_INDEX)
@@ -125,51 +143,68 @@ internal object WarningUnlockSelectionMapper {
         }
     }
 
-    fun toFlags(challengeIndex: Int, secondaryIndex: Int): WarningUnlockFlags {
+    fun toFlags(challengeIndex: Int, secondaryIndex: Int, timeIndex: Int): WarningUnlockFlags {
         return when (challengeIndex) {
             NEVER_UNLOCK_INDEX -> WarningUnlockFlags(isProceedDisabled = true)
-            EFFORT_INDEX -> when (secondaryIndex) {
-                0 -> WarningUnlockFlags(isQrUnlockRequirementEnabled = true)
-                1 -> WarningUnlockFlags(isTypingRequirementEnabled = true)
-                2 -> WarningUnlockFlags(isIntentRequirementEnabled = true)
-                3 -> WarningUnlockFlags(isNfcUnlockRequirementEnabled = true)
-                4 -> WarningUnlockFlags(isAdaptiveMathRequirementEnabled = true)
-                PASSWORD_INDEX -> WarningUnlockFlags(isPasswordRequirementEnabled = true)
-                else -> WarningUnlockFlags()
+            EFFORT_INDEX -> {
+                val flags = when (secondaryIndex) {
+                    QR_INDEX -> WarningUnlockFlags(isQrUnlockRequirementEnabled = true)
+                    TYPING_INDEX -> WarningUnlockFlags(isTypingRequirementEnabled = true)
+                    INTENT_INDEX -> WarningUnlockFlags(isIntentRequirementEnabled = true)
+                    NFC_INDEX -> WarningUnlockFlags(isNfcUnlockRequirementEnabled = true)
+                    MATH_INDEX -> WarningUnlockFlags(isAdaptiveMathRequirementEnabled = true)
+                    FRIEND_INDEX -> WarningUnlockFlags(isFriendUnlockRequirementEnabled = true)
+                    PASSWORD_INDEX -> WarningUnlockFlags(isPasswordRequirementEnabled = true)
+                    else -> WarningUnlockFlags()
+                }
+                flags.copy(
+                    isDynamicIntervalSettingAllowed = taskUsesTimeChoice(secondaryIndex) &&
+                        timeIndex == CHOOSE_TIME_INDEX
+                )
             }
             NO_EFFORT_INDEX -> WarningUnlockFlags(
-                isDynamicIntervalSettingAllowed = secondaryIndex == 0
+                isDynamicIntervalSettingAllowed = secondaryIndex == CHOOSE_TIME_INDEX
             )
             else -> WarningUnlockFlags()
         }
     }
 }
 
-internal class WarningUnlockOptionAdapter(
-    context: Context,
-    options: List<WarningUnlockOption>
-) : ArrayAdapter<WarningUnlockOption>(
-    context,
-    R.layout.item_dropdown_with_subtext,
-    options
+internal class WarningChoiceList(
+    container: LinearLayout,
+    options: List<WarningUnlockOption>,
+    displayOrder: List<Int> = options.indices.toList(),
+    private val onSelected: (Int) -> Unit
 ) {
-    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-        val view = convertView ?: LayoutInflater.from(context)
-            .inflate(R.layout.item_dropdown_with_subtext, parent, false)
-        val optionTitle = view.findViewById<TextView>(R.id.option_title)
-        val optionSubtext = view.findViewById<TextView>(R.id.option_subtext)
-        val recommendedBadge = view.findViewById<View>(R.id.recommended_badge)
+    private val rows = mutableMapOf<Int, ItemWarningChoiceBinding>()
 
-        getItem(position)?.let { option ->
-            optionTitle.text = option.title
-            optionSubtext.text = option.subtext
-            recommendedBadge.isVisible = option.isRecommended
+    var selectedIndex = -1
+        private set
+
+    init {
+        val inflater = LayoutInflater.from(container.context)
+        container.removeAllViews()
+        displayOrder.forEach { index ->
+            val option = options[index]
+            val row = ItemWarningChoiceBinding.inflate(inflater, container, false)
+            row.choiceTitle.text = option.title
+            row.choiceSubtext.text = option.subtext
+            row.recommendedBadge.isVisible = option.isRecommended
+            row.root.setOnClickListener {
+                if (selectedIndex == index) return@setOnClickListener
+                select(index)
+                onSelected(index)
+            }
+            container.addView(row.root)
+            rows[index] = row
         }
-        return view
     }
 
-    override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-        return getView(position, convertView, parent)
+    fun select(index: Int) {
+        selectedIndex = index
+        rows.forEach { (rowIndex, row) ->
+            row.root.isChecked = rowIndex == index
+            row.choiceRadio.isChecked = rowIndex == index
+        }
     }
-
 }
