@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/nav_apps"
+        android:icon="@drawable/ic_app_blocker_aesthetic"
+        android:title="@string/nav_apps_and_websites" />
+    <item
         android:id="@+id/nav_usage"
         android:icon="@drawable/ic_usage"
         android:title="@string/usage" />
-    <item
-        android:id="@+id/nav_focus"
-        android:icon="@drawable/ic_focus"
-        android:title="@string/focus" />
     <item
         android:id="@+id/nav_reducers"
         android:icon="@drawable/ic_reducers"

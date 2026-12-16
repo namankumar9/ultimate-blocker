@@ -39,7 +39,7 @@
         </RelativeLayout>
 
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/card_app_blocker"
+            android:id="@+id/card_focus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="20dp"
@@ -67,7 +67,7 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:layout_gravity="center"
-                        android:src="@drawable/ic_app_blocker_aesthetic"
+                        android:src="@drawable/ic_focus"
                         app:tint="?attr/colorTertiary" />
                 </com.google.android.material.card.MaterialCardView>
 
@@ -81,7 +81,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/app_blocker"
+                        android:text="@string/focus_mode"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -89,7 +89,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/restrict_access_to_distracting_apps"
+                        android:text="@string/reducers_focus_desc"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="13sp" />
                 </LinearLayout>

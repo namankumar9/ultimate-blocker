@@ -1,0 +1,6 @@
+CHANGED:
+• Apps and Websites now has its own tab, and Ultimate Blocker opens on it.
+• Focus Mode moved into Reducers. The Focus mode shortcut on the app icon still opens it.
+
+FIXED:
+• Choosing apps for a group closed Ultimate Blocker right away.

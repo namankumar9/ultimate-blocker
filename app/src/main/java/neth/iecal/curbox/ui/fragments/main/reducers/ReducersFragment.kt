@@ -18,7 +18,7 @@ import neth.iecal.curbox.utils.ViewUtils
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.grayscale.GrayscaleFragment
-import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.AppBlockerGroupsFragment
+import neth.iecal.curbox.ui.fragments.main.focus.FocusFragment
 
 class ReducersFragment : Fragment() {
     override fun onCreateView(
@@ -26,7 +26,7 @@ class ReducersFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View? {
         val view = inflater.inflate(R.layout.fragment_reducers, container, false)
-        val appBlockerCard = view.findViewById<MaterialCardView>(R.id.card_app_blocker)
+        val focusCard = view.findViewById<MaterialCardView>(R.id.card_focus)
         val reelBlockerCard = view.findViewById<MaterialCardView>(R.id.card_reels_blocker)
         val autoDndCard = view.findViewById<MaterialCardView>(R.id.card_autodnd)
         
@@ -34,9 +34,9 @@ class ReducersFragment : Fragment() {
             ViewUtils.showHelpPopup(it, getString(R.string.help_reducers), "https://curbox.app/docs/reducers/overview/")
         }
 
-        appBlockerCard.setOnClickListener {
+        focusCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
-                putExtra("fragment", AppBlockerGroupsFragment.FRAGMENT_ID)
+                putExtra("fragment", FocusFragment.FRAGMENT_ID)
             }
             startActivity(intent)
         }

@@ -224,6 +224,8 @@
     <string name="blocker_tools">Focus Boundaries</string>
     <string name="app_blocker">Apps and Websites</string>
     <string name="restrict_access_to_distracting_apps">Limit apps and websites</string>
+    <string name="nav_apps_and_websites">Apps &amp; Sites</string>
+    <string name="reducers_focus_desc">Block distractions while you work or study</string>
     <string name="reels_blocker">Short-Form Video</string>
     <string name="disable_shortform_video_feeds">Hide reels and shorts</string>
     <string name="auto_dnd">Auto DND</string>

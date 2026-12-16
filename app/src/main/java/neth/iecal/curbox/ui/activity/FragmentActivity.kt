@@ -64,7 +64,10 @@ class FragmentActivity : AppCompatActivity() {
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val selectedFragment = intent.getStringExtra("fragment") ?: if (OnboardingState.shouldShow(this)) OnboardingFragment.FRAGMENT_ID else AllAppsUsageFragment.FRAGMENT_ID
+        // The launcher "Focus mode" shortcut asks for the focus screen, which now lives in Reducers.
+        val selectedFragment = intent.getStringExtra("fragment")
+            ?: (if (intent.getStringExtra(EXTRA_TAB) == TAB_FOCUS) FocusFragment.FRAGMENT_ID else null)
+            ?: if (OnboardingState.shouldShow(this)) OnboardingFragment.FRAGMENT_ID else AllAppsUsageFragment.FRAGMENT_ID
 
         if (selectedFragment == OnboardingFragment.FRAGMENT_ID) {
             setTheme(R.style.Theme_Curbox_Onboarding)
@@ -112,6 +115,7 @@ class FragmentActivity : AppCompatActivity() {
             OnboardingFragment.FRAGMENT_ID,
             AccessibilityGuide.FRAGMENT_ID,
             AppBlockerGroupsFragment.FRAGMENT_ID,
+            FocusFragment.FRAGMENT_ID,
             CreateAppGroupFragment.FRAGMENT_ID,
             neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.AppListsFragment.FRAGMENT_ID,
             ReelBlockerFragment.FRAGMENT_ID,
@@ -138,6 +142,7 @@ class FragmentActivity : AppCompatActivity() {
                 val fragment = when (selectedFragment) {
                     OnboardingFragment.FRAGMENT_ID -> OnboardingFragment()
                     AppBlockerGroupsFragment.FRAGMENT_ID -> AppBlockerGroupsFragment()
+                    FocusFragment.FRAGMENT_ID -> FocusFragment()
                     CreateAppGroupFragment.FRAGMENT_ID -> CreateAppGroupFragment()
                     neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.AppListsFragment.FRAGMENT_ID ->
                         neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.AppListsFragment()
@@ -198,8 +203,7 @@ class FragmentActivity : AppCompatActivity() {
                 if (savedInstanceState == null) maybeShowDebugFocusCard()
 
                 if (savedInstanceState == null) {
-                    // The launcher "Focus mode" shortcut asks for the focus tab.
-                    val initialTab = if (intent.getStringExtra(EXTRA_TAB) == TAB_FOCUS) R.id.nav_focus else R.id.nav_usage
+                    val initialTab = R.id.nav_apps
                     bottomNav.selectedItemId = initialTab
                     showTab(initialTab)
                 }
@@ -385,15 +389,15 @@ class FragmentActivity : AppCompatActivity() {
     // data) alive across switches, instead of recreating it every time. Recreating
     // used to force a full reload (and its loading flash) on every tab revisit.
     private val tabTags = mapOf(
+        R.id.nav_apps to "tab_apps",
         R.id.nav_usage to "tab_usage",
-        R.id.nav_focus to "tab_focus",
         R.id.nav_reducers to "tab_reducers",
         R.id.nav_info to "tab_info",
     )
 
     private fun createTabFragment(itemId: Int): Fragment = when (itemId) {
+        R.id.nav_apps -> AppBlockerGroupsFragment()
         R.id.nav_usage -> AllAppsUsageFragment()
-        R.id.nav_focus -> FocusFragment()
         R.id.nav_reducers -> ReducersFragment()
         R.id.nav_info -> neth.iecal.curbox.ui.fragments.main.InfoFragment()
         else -> AllAppsUsageFragment()

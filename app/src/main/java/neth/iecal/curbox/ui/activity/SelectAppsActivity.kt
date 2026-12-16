@@ -580,9 +580,7 @@ class SelectAppsActivity : AppCompatActivity() {
 
         @SuppressLint("NotifyDataSetChanged")
         fun updateData(newList: List<AppItem>) {
-            // Refill the list in place: search filters this same list, so replacing it
-            // would leave search editing a list the adapter no longer shows.
-            (apps as? MutableList<AppItem>)?.let { it.clear(); it.addAll(newList) } ?: run { apps = newList }
+            apps = newList
             notifyDataSetChanged()
         }
     }
