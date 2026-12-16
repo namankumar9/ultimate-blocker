@@ -56,6 +56,9 @@ import java.time.ZoneId
 
 class FragmentActivity : AppCompatActivity() {
 
+    // True on the main tabs. The bar still hides while the keyboard is open.
+    private var tabsShown = false
+
     companion object {
         const val EXTRA_TAB = "tab"
         const val TAB_FOCUS = "focus"
@@ -99,13 +102,12 @@ class FragmentActivity : AppCompatActivity() {
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
 
+            // The bottom bar pads itself for the keyboard too, which pushed it up over the screen
+            // and left a tall empty bar, so it hides while the keyboard is open.
+            bottomNav.isVisible = tabsShown && !insets.isVisible(WindowInsetsCompat.Type.ime())
+
             // If bottom navigation is visible, it handles the bottom system bar inset itself.
-            // We only apply the bottom padding from system bars if the bottom nav is hidden.
-            val bottomPadding = if (bottomNav.isVisible) {
-                ime.bottom // Only pad for keyboard if nav is visible
-            } else {
-                maxOf(systemBars.bottom, ime.bottom)
-            }
+            val bottomPadding = if (bottomNav.isVisible) 0 else maxOf(systemBars.bottom, ime.bottom)
 
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomPadding)
             insets
@@ -137,6 +139,7 @@ class FragmentActivity : AppCompatActivity() {
             TamperProtectionFragment.FRAGMENT_ID,
             ServiceProtectionFragment.FRAGMENT_ID -> {
                 // Hide bottom nav for these standalone fragments
+                tabsShown = false
                 bottomNav.visibility = android.view.View.GONE
                 
                 val fragment = when (selectedFragment) {
@@ -175,6 +178,7 @@ class FragmentActivity : AppCompatActivity() {
             }
             else -> {
                 // Show bottom nav for main fragments
+                tabsShown = true
                 bottomNav.visibility = android.view.View.VISIBLE
 
                 // The last tab is "Info" on F-Droid. The Play Store build also
