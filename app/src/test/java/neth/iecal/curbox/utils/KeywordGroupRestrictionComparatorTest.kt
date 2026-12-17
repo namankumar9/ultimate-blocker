@@ -86,4 +86,16 @@ class KeywordGroupRestrictionComparatorTest {
             )
         )
     )
+
+    @Test
+    fun turningOffEdgeSupportWaitsEvenWithTheOldBlockerOff() {
+        val on = KeywordBlocker(isActive = false, supportEdge = true)
+        assertFalse(RestrictionComparator.keywordBlocker(on, on.copy(supportEdge = false)))
+    }
+
+    @Test
+    fun turningOnEdgeSupportIsStricter() {
+        val off = KeywordBlocker(isActive = true)
+        assertTrue(RestrictionComparator.keywordBlocker(off, off.copy(supportEdge = true)))
+    }
 }

@@ -21,18 +21,23 @@ val URL_BAR_ID_LIST = mapOf(
     ),
     // Edge shows only the site's name until the bar is tapped, and its page does not carry
     // the full address either, so Edge blocks by site and keyword in the site name, not by path.
+    // Read only when the user turns on "Block websites in Edge" in Reducers.
     "com.microsoft.emmx" to BrowserUrlBarInfo(
         displayUrlBarId = "com.microsoft.emmx:id/url_bar",
+        isEdge = true,
     ),
     // Untested: assumed to match Edge
     "com.microsoft.emmx.beta" to BrowserUrlBarInfo(
         displayUrlBarId = "com.microsoft.emmx.beta:id/url_bar",
+        isEdge = true,
     ),
     "com.microsoft.emmx.dev" to BrowserUrlBarInfo(
         displayUrlBarId = "com.microsoft.emmx.dev:id/url_bar",
+        isEdge = true,
     ),
     "com.microsoft.emmx.canary" to BrowserUrlBarInfo(
         displayUrlBarId = "com.microsoft.emmx.canary:id/url_bar",
+        isEdge = true,
     ),
     "com.opera.browser" to BrowserUrlBarInfo(
         displayUrlBarId = "com.opera.browser:id/url_field",
@@ -95,3 +100,7 @@ val URL_BAR_ID_LIST = mapOf(
         displayUrlBarId = "org.mozilla.focus:id/mozac_browser_toolbar_url_view",
     ),
 )
+
+/** The browsers whose address bar is read, leaving out Edge unless [supportEdge]. */
+fun supportedBrowsers(supportEdge: Boolean): Map<String, BrowserUrlBarInfo> =
+    if (supportEdge) URL_BAR_ID_LIST else URL_BAR_ID_LIST.filterValues { !it.isEdge }

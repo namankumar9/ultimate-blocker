@@ -9,6 +9,9 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.R
 
@@ -29,6 +32,7 @@ class ReducersFragment : Fragment() {
         val focusCard = view.findViewById<MaterialCardView>(R.id.card_focus)
         val reelBlockerCard = view.findViewById<MaterialCardView>(R.id.card_reels_blocker)
         val autoDndCard = view.findViewById<MaterialCardView>(R.id.card_autodnd)
+        setupEdgeSupport(view)
         
         view.findViewById<MaterialButton>(R.id.btn_help).setOnClickListener {
             ViewUtils.showHelpPopup(it, getString(R.string.help_reducers), "https://curbox.app/docs/reducers/overview/")
@@ -191,5 +195,29 @@ class ReducersFragment : Fragment() {
         }
 
         return view
+    }
+
+    // The switch shows what works right now. A change that waits for the delay shows beside it.
+    private fun setupEdgeSupport(view: View) {
+        val switch = view.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_edge_support)
+        val dataStore = neth.iecal.curbox.utils.DataStoreManager(requireContext())
+        var live = false
+        switch.setOnClickListener {
+            val wanted = switch.isChecked
+            switch.isChecked = live
+            viewLifecycleOwner.lifecycleScope.launch {
+                dataStore.updateKeywordBlockerConfig { it.copy(supportEdge = wanted) }
+            }
+        }
+        view.findViewById<neth.iecal.curbox.ui.views.WaitingChangeView>(R.id.waiting_edge_support)
+            .bindTo(viewLifecycleOwner, neth.iecal.curbox.data.models.GatedSettingsField.KEYWORD_BLOCKER)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                dataStore.settings.collect { settings ->
+                    live = settings.keywordBlockerConfig.supportEdge
+                    switch.isChecked = live
+                }
+            }
+        }
     }
 }

@@ -3,7 +3,12 @@ package neth.iecal.curbox.data.models
 data class KeywordBlocker(
     val isActive: Boolean = false,
     val keywordGroups: List<KeywordGroup> = emptyList(),
-    val blockAllExceptSupported: Boolean = false
+    val blockAllExceptSupported: Boolean = false,
+    /**
+     * Reads Microsoft Edge's address bar, so website blocks work there. Off, Edge is not read at
+     * all, as before Edge was supported. See [BrowserUrlBarInfo.isEdge]. Turning it off waits.
+     */
+    val supportEdge: Boolean = false
 )
 
 data class KeywordGroup(

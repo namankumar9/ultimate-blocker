@@ -25,7 +25,7 @@ import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.data.db.AppDatabase
 import neth.iecal.curbox.data.db.WebsiteStatsDao
 import neth.iecal.curbox.data.db.WebsiteStatsEntity
-import neth.iecal.curbox.hardcoded.URL_BAR_ID_LIST
+import neth.iecal.curbox.hardcoded.supportedBrowsers
 import neth.iecal.curbox.services.BaseBlockingService
 import neth.iecal.curbox.utils.AccessibilityHelper
 import neth.iecal.curbox.utils.TimeTools
@@ -61,6 +61,7 @@ class WebsiteUsageTracker {
     private var recheckJob: Job? = null
     @Volatile private var destroyed = false
     @Volatile private var trackingEnabled = true
+    @Volatile private var browsers = supportedBrowsers(supportEdge = false)
 
     private val heartbeat = object : Runnable {
         override fun run() {
@@ -108,6 +109,7 @@ class WebsiteUsageTracker {
         settingsJob = scope.launch {
             service.dataStoreManager.settings.collect { settings ->
                 val enabled = settings.isWebsiteUsageTrackingEnabled
+                browsers = supportedBrowsers(settings.keywordBlockerConfig.supportEdge)
                 val wasEnabled = trackingEnabled
                 trackingEnabled = enabled
                 mainHandler.post {
@@ -177,12 +179,13 @@ class WebsiteUsageTracker {
         
         val packageName = event.packageName?.toString() ?: return
         
-        if (!URL_BAR_ID_LIST.containsKey(packageName)) {
+        val browsers = browsers
+        if (!browsers.containsKey(packageName)) {
             // Events from the keyboard, a notification or a small popup come from other apps
             // while the browser stays in front. Firefox sends few events while a page is read,
             // so leaving on them lost the rest of the visit.
             val activePackage = service.rootInActiveWindow?.packageName?.toString()
-            if (activePackage == null || !URL_BAR_ID_LIST.containsKey(activePackage)) {
+            if (activePackage == null || !browsers.containsKey(activePackage)) {
                 mainHandler.post { if (!destroyed) leaveCurrentWebsite() }
             }
             return
@@ -197,7 +200,7 @@ class WebsiteUsageTracker {
         }
 
         val rootNode = service.rootInActiveWindow ?: return
-        val urlBarInfo = URL_BAR_ID_LIST[packageName] ?: return
+        val urlBarInfo = browsers[packageName] ?: return
 
 
         if (BuildConfig.DEBUG) Log.d("w source node", event.source.toString())
@@ -213,6 +216,8 @@ class WebsiteUsageTracker {
                 urlBarInfo.displayUrlBarId
             ) ?: return
             if (BuildConfig.DEBUG) Log.d("found node", nodes.toString())
+            // What the user is typing, plus the browser's guess at the rest, is not a page yet.
+            if (urlBarInfo.isEdge && nodes.isFocused) return
             val text = (nodes.text ?: nodes.contentDescription).toString()
 
             // Firefox's start page labels its empty address box "Search", which is not a website.

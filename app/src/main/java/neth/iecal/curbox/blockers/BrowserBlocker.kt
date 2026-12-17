@@ -10,7 +10,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import neth.iecal.curbox.blockers.BaseBlocker
 import androidx.core.net.toUri
-import neth.iecal.curbox.hardcoded.URL_BAR_ID_LIST
+import neth.iecal.curbox.hardcoded.supportedBrowsers
 
 class BrowserBlocker(val service: AccessibilityService) : BaseBlocker() {
 
@@ -21,6 +21,15 @@ class BrowserBlocker(val service: AccessibilityService) : BaseBlocker() {
     private val cacheNotBlockedBrowserApps: HashSet<String> = hashSetOf()
 
     var isTurnedOn = false
+
+    /** With Edge support off, Edge counts as a browser Curbox cannot read. */
+    var supportEdge = false
+        set(value) {
+            if (field == value) return
+            field = value
+            cacheBlockedBrowserApps.clear()
+            cacheNotBlockedBrowserApps.clear()
+        }
     fun isAppBrowser(event: AccessibilityEvent?): Boolean {
         if(!isTurnedOn || event == null) return false
         val packageName = event.packageName?.toString() ?: return false
@@ -32,7 +41,7 @@ class BrowserBlocker(val service: AccessibilityService) : BaseBlocker() {
             return false
         }
 
-        val isBrowser = resolveIsBrowser(service, packageName) && !URL_BAR_ID_LIST.containsKey(packageName)
+        val isBrowser = resolveIsBrowser(service, packageName) && !supportedBrowsers(supportEdge).containsKey(packageName)
 
         if (isBrowser) {
             cacheBlockedBrowserApps.add(packageName)

@@ -1265,6 +1265,8 @@
     <string name="warning_blocked_by_group">Blocked by %1$s</string>
     <string name="warning_app_blocked_by_group">%1$s is blocked by %2$s</string>
     <string name="warning_app_blocked">%1$s is blocked</string>
+    <string name="edge_support_title">Block websites in Edge</string>
+    <string name="edge_support_desc">Your website blocks also work in Microsoft Edge. Edge only shows the site name, so a block on part of a site, like abc.com/xyz, does not work there. Turning this off waits for the change delay.</string>
     <string name="app_list_edit_leave_title">Leave this screen?</string>
     <string name="app_list_edit_leave_message">You will lose the choices you made on this screen so far. Save them first if you want to keep them.</string>
     <string name="app_list_edit_leave_confirm">Edit list</string>

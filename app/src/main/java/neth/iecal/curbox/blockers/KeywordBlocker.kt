@@ -435,6 +435,7 @@ class KeywordBlocker : BaseBlocker() {
                 isUnsupportedBrowserBlockingOn =
                     keywordConfig.isActive && keywordConfig.blockAllExceptSupported
                 browserBlocker.isTurnedOn = isUnsupportedBrowserBlockingOn
+                browserBlocker.supportEdge = keywordConfig.supportEdge
 
                 activeGroups = settings.blockedAppGroups.upgradeLegacyAppGroupConfigs()
                     .filter { it.isActive && it.hasWebsites }
