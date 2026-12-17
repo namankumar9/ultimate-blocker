@@ -443,9 +443,15 @@ class SelectAppsActivity : AppCompatActivity() {
     }
 
     fun sortSelectedItemsToTop(appItemList: List<AppItem>): List<AppItem> {
-        // Apps a ticked list covers count as ticked, so they sort to the top too.
+        // Apps picked one by one come first, so they are easy to find among the hundreds a
+        // ticked list can cover. Those list apps come next, then everything else.
         return appItemList.sortedWith(compareBy<AppItem> {
-            !isChecked(it.packageName) && activityCount(it.packageName) == 0
+            val pkg = it.packageName
+            when {
+                pkg in coveredByLists -> 1
+                pkg in selectedAppList || activityCount(pkg) > 0 -> 0
+                else -> 2
+            }
         }.thenBy {
             it.displayName.lowercase()
         })
