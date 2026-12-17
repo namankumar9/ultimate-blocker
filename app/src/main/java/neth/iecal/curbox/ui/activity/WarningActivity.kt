@@ -466,13 +466,28 @@ class WarningActivity : AppCompatActivity() {
         binding.warningMsg.text = warningMessage
         binding.warningMsg.isVisible = warningMessage != null
         if (mode == Constants.WARNING_SCREEN_MODE_APP_BLOCKER && targetId.isNotEmpty()) {
-            // Say which group caused the block, since the message is custom text.
+            // Say which app is blocked and which group caused it, since the message is custom
+            // text and the card covers the app.
             lifecycleScope.launch {
                 val groupName = DataStoreManager(this@WarningActivity).settings.first()
                     .blockedAppGroups.find { it.id == targetId }?.name
-                if (groupName != null) {
+                val appName = intent.getStringExtra("launch_package")?.let { pkg ->
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+                        }.getOrDefault(pkg)
+                    }
+                }
+                val text = when {
+                    appName != null && groupName != null ->
+                        getString(R.string.warning_app_blocked_by_group, appName, groupName)
+                    appName != null -> getString(R.string.warning_app_blocked, appName)
+                    groupName != null -> getString(R.string.warning_blocked_by_group, groupName)
+                    else -> null
+                }
+                if (text != null) {
                     animateLayoutChange()
-                    binding.warningGroup.text = getString(R.string.warning_blocked_by_group, groupName)
+                    binding.warningGroup.text = text
                     binding.warningGroup.visibility = View.VISIBLE
                 }
             }
