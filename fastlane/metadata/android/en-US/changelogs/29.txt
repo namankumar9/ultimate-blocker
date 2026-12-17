@@ -1,0 +1,6 @@
+NEW:
+• The block card now says which app is blocked, next to the rule that blocked it.
+• Microsoft Edge works with website blocks. Edge only shows the site name, so a block on part of a site, like abc.com/xyz, does not work in Edge.
+
+FIXED:
+• The add button on the Apps and Sites tab was hidden behind the bottom tabs.

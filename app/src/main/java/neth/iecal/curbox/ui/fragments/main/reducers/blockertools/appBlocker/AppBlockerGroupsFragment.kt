@@ -136,6 +136,7 @@ class AppBlockerGroupsFragment : Fragment() {
 
         rvGroups.layoutManager = LinearLayoutManager(requireContext())
         rvGroups.adapter = adapter
+        keepClearOfBottomNav()
 
         return view
     }
@@ -455,6 +456,43 @@ class AppBlockerGroupsFragment : Fragment() {
             true
         }
         popup.show()
+    }
+
+    override fun onDestroyView() {
+        bottomNavListener?.let { bottomNav?.removeOnLayoutChangeListener(it) }
+        bottomNavListener = null
+        bottomNav = null
+        super.onDestroyView()
+    }
+
+    private var bottomNav: View? = null
+    private var bottomNavListener: View.OnLayoutChangeListener? = null
+
+    /**
+     * As a main tab this screen sits under the activity's bottom bar, which would cover the add
+     * button and the last group. Standalone it has no bar, so nothing moves.
+     */
+    private fun keepClearOfBottomNav() {
+        val nav = requireActivity().findViewById<View>(R.id.bottom_nav) ?: return
+        val baseMargin = (fabAddGroup.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        val basePadding = rvGroups.paddingBottom
+        val listener = View.OnLayoutChangeListener { bar, _, _, _, _, _, _, _, _ ->
+            val covered = if (bar.isShown) bar.height else 0
+            val params = fabAddGroup.layoutParams as ViewGroup.MarginLayoutParams
+            if (params.bottomMargin != baseMargin + covered) {
+                params.bottomMargin = baseMargin + covered
+                fabAddGroup.post { fabAddGroup.layoutParams = params }
+            }
+            if (rvGroups.paddingBottom != basePadding + covered) {
+                rvGroups.post {
+                    rvGroups.setPadding(rvGroups.paddingLeft, rvGroups.paddingTop, rvGroups.paddingRight, basePadding + covered)
+                }
+            }
+        }
+        bottomNav = nav
+        bottomNavListener = listener
+        nav.addOnLayoutChangeListener(listener)
+        nav.post { listener.onLayoutChange(nav, 0, 0, 0, 0, 0, 0, 0, 0) }
     }
 
     private fun openCreateGroup() {
