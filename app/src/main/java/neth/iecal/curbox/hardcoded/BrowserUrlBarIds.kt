@@ -19,6 +19,21 @@ val URL_BAR_ID_LIST = mapOf(
         // Untested: assumed to match Chrome's "Preview page" sheet
         overlayUrlBarIds = listOf("com.brave.browser:id/origin"),
     ),
+    // Edge shows only the site's name until the bar is tapped, and its page does not carry
+    // the full address either, so Edge blocks by site and keyword in the site name, not by path.
+    "com.microsoft.emmx" to BrowserUrlBarInfo(
+        displayUrlBarId = "com.microsoft.emmx:id/url_bar",
+    ),
+    // Untested: assumed to match Edge
+    "com.microsoft.emmx.beta" to BrowserUrlBarInfo(
+        displayUrlBarId = "com.microsoft.emmx.beta:id/url_bar",
+    ),
+    "com.microsoft.emmx.dev" to BrowserUrlBarInfo(
+        displayUrlBarId = "com.microsoft.emmx.dev:id/url_bar",
+    ),
+    "com.microsoft.emmx.canary" to BrowserUrlBarInfo(
+        displayUrlBarId = "com.microsoft.emmx.canary:id/url_bar",
+    ),
     "com.opera.browser" to BrowserUrlBarInfo(
         displayUrlBarId = "com.opera.browser:id/url_field",
         // Untested: assumed to match Chrome's "Preview page" sheet
