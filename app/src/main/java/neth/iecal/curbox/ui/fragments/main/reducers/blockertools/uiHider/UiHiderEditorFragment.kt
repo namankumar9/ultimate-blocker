@@ -1,10 +1,14 @@
 package neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider
 
 import android.os.Bundle
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -69,6 +73,16 @@ class UiHiderEditorFragment : Fragment() {
 
         binding.btnDelete.visibility = if (isEditing) View.VISIBLE else View.GONE
 
+        binding.editPassword.doAfterTextChanged { text ->
+            val show = !text.isNullOrEmpty()
+            if (binding.layoutConfirmPassword.isVisible != show) {
+                TransitionManager.beginDelayedTransition(binding.layoutConfirmPassword.parent as ViewGroup, AutoTransition().setDuration(200))
+                binding.layoutConfirmPassword.isVisible = show
+            }
+            binding.layoutConfirmPassword.error = null
+        }
+        binding.editConfirmPassword.doAfterTextChanged { binding.layoutConfirmPassword.error = null }
+
         binding.btnSave.setOnClickListener { save() }
         binding.btnDelete.setOnClickListener { confirmDelete() }
     }
@@ -84,6 +98,12 @@ class UiHiderEditorFragment : Fragment() {
 
         if (packageName.isEmpty()) {
             Toast.makeText(requireContext(), R.string.uihider_enter_package, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (newPassword.isNotEmpty() && newPassword != binding.editConfirmPassword.text?.toString().orEmpty()) {
+            binding.layoutConfirmPassword.error = getString(R.string.ui_hider_password_mismatch)
+            binding.editConfirmPassword.requestFocus()
             return
         }
 

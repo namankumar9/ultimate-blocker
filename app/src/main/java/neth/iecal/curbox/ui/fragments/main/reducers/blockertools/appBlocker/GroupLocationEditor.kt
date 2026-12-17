@@ -16,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import neth.iecal.curbox.R
 import neth.iecal.curbox.blockers.AppBlocker
@@ -24,6 +27,7 @@ import neth.iecal.curbox.data.models.SavedPlace
 import neth.iecal.curbox.databinding.DialogSavedPlaceBinding
 import neth.iecal.curbox.databinding.ItemSavedPlaceBinding
 import neth.iecal.curbox.databinding.SectionGroupLocationBinding
+import neth.iecal.curbox.utils.DataStoreManager
 import neth.iecal.curbox.utils.LocationMonitor
 import neth.iecal.curbox.utils.parseCoordinates
 import java.util.Locale
@@ -80,6 +84,7 @@ class GroupLocationEditor(
             else startPermissionFlow(::addCurrentLocation)
         }
         binding.btnAddByCoordinates.setOnClickListener { showPlaceDialog(null) }
+        binding.btnPickSavedPlace.setOnClickListener { pickSavedPlace() }
         render()
     }
 
@@ -164,9 +169,86 @@ class GroupLocationEditor(
             val config = getConfig()
             setConfig(config.copy(places = config.places + place))
             renderPlaces()
+            savePlace(place)
             dialog.dismiss()
         }
     }
+
+    private val dataStore by lazy { DataStoreManager(fragment.requireContext()) }
+
+    /** Keeps a newly added place for picking in other groups, unless the same place is saved. */
+    private fun savePlace(place: SavedPlace) {
+        fragment.lifecycleScope.launch {
+            dataStore.updateSavedPlaces { saved ->
+                if (saved.any { it.samePlace(place) }) saved else saved + place
+            }
+        }
+    }
+
+    /**
+     * Offers the saved places, plus places other groups use that were added before places were
+     * saved, leaving out the ones this group already has. Picked places are copied into the group.
+     */
+    private fun pickSavedPlace() {
+        val context = fragment.context ?: return
+        fragment.lifecycleScope.launch {
+            val settings = dataStore.settingsForEditing.first()
+            val saved = settings.savedPlaces
+            val fromGroups = settings.blockedAppGroups.flatMap { it.locationConfig.places }
+            val candidates = (saved + fromGroups)
+                .fold(listOf<SavedPlace>()) { acc, p -> if (acc.any { it.samePlace(p) }) acc else acc + p }
+                .filter { p -> getConfig().places.none { it.samePlace(p) } }
+            val builder = MaterialAlertDialogBuilder(context).setTitle(R.string.location_pick_saved_title)
+            if (candidates.isEmpty()) {
+                builder.setMessage(
+                    if (saved.isEmpty() && fromGroups.isEmpty()) R.string.location_pick_saved_none
+                    else R.string.location_pick_saved_all_used
+                ).setPositiveButton(android.R.string.ok, null)
+            } else {
+                val checked = BooleanArray(candidates.size)
+                val labels = candidates.map {
+                    fragment.getString(R.string.location_saved_place_label, it.name, it.radiusMeters)
+                }.toTypedArray()
+                builder.setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.location_add) { _, _ ->
+                        val picked = candidates.filterIndexed { i, _ -> checked[i] }
+                            .map { it.copy(id = UUID.randomUUID().toString()) }
+                        if (picked.isEmpty()) return@setPositiveButton
+                        val config = getConfig()
+                        setConfig(config.copy(places = config.places + picked))
+                        renderPlaces()
+                        // Places from before saving existed join the saved list once picked.
+                        picked.forEach(::savePlace)
+                    }
+            }
+            if (saved.isNotEmpty()) builder.setNeutralButton(R.string.location_saved_forget) { _, _ -> forgetSavedPlaces(saved) }
+            builder.show()
+        }
+    }
+
+    /** Removes places from the saved list only. Groups keep their own copies. */
+    private fun forgetSavedPlaces(saved: List<SavedPlace>) {
+        val context = fragment.context ?: return
+        val checked = BooleanArray(saved.size)
+        val labels = saved.map {
+            fragment.getString(R.string.location_saved_place_label, it.name, it.radiusMeters)
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.location_saved_forget_title)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.location_saved_forget) { _, _ ->
+                val forget = saved.filterIndexed { i, _ -> checked[i] }.map { it.id }.toHashSet()
+                fragment.lifecycleScope.launch {
+                    dataStore.updateSavedPlaces { list -> list.filterNot { it.id in forget } }
+                }
+            }
+            .show()
+    }
+
+    private fun SavedPlace.samePlace(other: SavedPlace) =
+        latitude == other.latitude && longitude == other.longitude && radiusMeters == other.radiusMeters
 
     @SuppressLint("MissingPermission")
     private fun addCurrentLocation() {

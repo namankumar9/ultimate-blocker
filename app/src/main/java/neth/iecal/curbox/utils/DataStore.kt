@@ -436,6 +436,13 @@ class DataStoreManager(private val context: Context) {
             result
         }
 
+    /** Edits the saved places in one atomic step. They are a picking list only, so nothing waits. */
+    suspend fun updateSavedPlaces(
+        transform: (List<neth.iecal.curbox.data.models.SavedPlace>) -> List<neth.iecal.curbox.data.models.SavedPlace>
+    ) {
+        settingsDataStore.updateData { it.copy(savedPlaces = transform(it.savedPlaces)) }
+    }
+
     suspend fun updateAppLists(newLists: List<neth.iecal.curbox.data.models.AppList>) {
         updateGated(GatedSettingsField.APP_LISTS) { newLists }
     }

@@ -443,6 +443,13 @@
     <string name="location_no_places">No places yet. Add one below. Until you do, this group blocks everywhere.</string>
     <string name="location_add_current">Add where I am now</string>
     <string name="location_add_coordinates">Add by coordinates</string>
+    <string name="location_pick_saved">Pick a saved place</string>
+    <string name="location_pick_saved_title">Saved places</string>
+    <string name="location_pick_saved_none">No saved places yet. Places you add to a group are saved here, so you can pick them for other groups.</string>
+    <string name="location_pick_saved_all_used">This group already has every saved place.</string>
+    <string name="location_saved_forget">Forget places</string>
+    <string name="location_saved_forget_title">Forget saved places</string>
+    <string name="location_saved_place_label">%1$s (%2$d m)</string>
     <string name="location_place_details">%1$s, %2$s • %3$d m around it</string>
     <string name="location_delete_place">Remove place</string>
     <string name="location_place_name">Place name</string>
@@ -901,6 +908,8 @@
     <string name="ui_hider_current_password_hint">Current password</string>
     <string name="ui_hider_current_password_required">Enter the current password to save changes</string>
     <string name="ui_hider_password_hint">Password</string>
+    <string name="ui_hider_password_confirm_hint">Type the password again</string>
+    <string name="ui_hider_password_mismatch">The two passwords are not the same</string>
     <string name="ui_hider_password_dialog_title">Password required</string>
     <string name="ui_hider_password_dialog_message">Enter the password to disable \"%1$s\".</string>
     <string name="ui_hider_password_delete_message">Enter the password to delete this script.</string>

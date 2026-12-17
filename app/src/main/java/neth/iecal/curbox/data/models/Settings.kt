@@ -4,6 +4,11 @@ data class Settings(
     val externalUnlockConditions: List<ExternalUnlockCondition> = emptyList(),
     val blockedAppGroups: List<AppGroup> = listOf(),
     val appLists: List<AppList> = listOf(),
+    /**
+     * Places saved for picking again in a group's location section. A group keeps its own copy,
+     * so changing this list never changes a group and needs no change delay.
+     */
+    val savedPlaces: List<SavedPlace> = listOf(),
     /** The App Pause group list shows groups by name when true, in the default order otherwise. */
     val appGroupsSortByName: Boolean = false,
     val manualFocusGroups: List<ManualFocusGroup> = listOf(),
