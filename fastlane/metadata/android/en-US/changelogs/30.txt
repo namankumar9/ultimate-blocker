@@ -1,0 +1,5 @@
+NEW:
+• Block websites in Edge is now a switch in Reducers. It is off at first. With it on, your website blocks work in Edge, and typing in Edge's address bar does not set off a block. Turning it off waits for the change delay.
+
+CHANGED:
+• The app picker shows the apps you picked yourself first, then apps from your lists, then the rest.
