@@ -232,6 +232,15 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         return emptyList()
     }
 
+    /**
+     * Whether turning [group] off is already guarded, by its edit password or by a delay it
+     * must wait out, so its warning screen would only be a second hurdle.
+     */
+    fun turnOffIsGuarded(group: AppGroup): Boolean =
+        group.editPasswordHash.isNotEmpty() ||
+            (group.changeDelayMinutes ?: 0) > 0 ||
+            (group.changeDelayMinutes == null && !temporaryDisableAvailable.value)
+
     /** [password] is the group's edit password, which lets a weaker change apply without waiting. */
     fun setGroupActive(groupId: String, isActive: Boolean, password: String? = null) {
         viewModelScope.launch {

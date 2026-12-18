@@ -66,6 +66,9 @@ class ReelBlockerFragment : Fragment() {
                 val config = viewModel.reelBlockerConfig.value
                 if (isChecked) {
                     viewModel.setIsActive(true)
+                } else if (config.isActive && !viewModel.temporaryDisableAvailable.value) {
+                    // Turning off waits out the delay, which already guards it.
+                    turnOffBlocker()
                 } else if (config.isActive) {
                     disableWarningGate.launch(
                         Constants.WARNING_SCREEN_MODE_VIEW_BLOCKER,

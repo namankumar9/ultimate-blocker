@@ -345,6 +345,10 @@ class AppBlockerGroupsFragment : Fragment() {
     private fun askToTurnOffGroup(item: ListedGroup<AppGroup>) {
         val effect = item.waiting?.effect
         if (effect == WaitingChange.Effect.TURN_OFF || effect == WaitingChange.Effect.DELETE) return
+        if (viewModel.turnOffIsGuarded(item.group)) {
+            turnOffGroup(item.group)
+            return
+        }
         disableWarningGate.launch(
             Constants.WARNING_SCREEN_MODE_APP_BLOCKER,
             item.group.id,

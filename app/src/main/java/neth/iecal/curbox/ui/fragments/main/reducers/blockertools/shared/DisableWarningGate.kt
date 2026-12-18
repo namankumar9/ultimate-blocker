@@ -30,6 +30,11 @@ class DisableWarningGate(private val fragment: Fragment) {
         config: AppBlockerWarningScreenConfig,
         onPassed: () -> Unit
     ) {
+        // A warning with nothing to wait for or do is only an extra tap.
+        if (!asksSomething(config)) {
+            onPassed()
+            return
+        }
         this.onPassed = onPassed
         val intent = Intent(fragment.requireContext(), WarningActivity::class.java).apply {
             putExtra("mode", mode)
@@ -39,4 +44,18 @@ class DisableWarningGate(private val fragment: Fragment) {
         }
         launcher.launch(intent)
     }
+
+    /** Whether the warning, shown for turning off, makes the user wait or do something. */
+    private fun asksSomething(config: AppBlockerWarningScreenConfig) =
+        config.proceedDelayInSecs > 0 ||
+            config.proceedLimitEnabled ||
+            config.isIntentRequirementEnabled ||
+            config.isTypingRequirementEnabled ||
+            config.isPasswordRequirementEnabled ||
+            config.isAdaptiveMathRequirementEnabled ||
+            config.isQrUnlockRequirementEnabled ||
+            config.isNfcUnlockRequirementEnabled ||
+            config.isFriendUnlockRequirementEnabled ||
+            config.isFocusGoalRequirementEnabled ||
+            config.externalUnlockCondition != null
 }

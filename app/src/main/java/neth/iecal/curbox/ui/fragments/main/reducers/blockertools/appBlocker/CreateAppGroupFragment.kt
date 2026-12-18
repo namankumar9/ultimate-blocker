@@ -127,7 +127,7 @@ class CreateAppGroupFragment : Fragment() {
                             val delete = {
                                 withPasswordIfLoosening(group.id, null) { password -> deleteGroup(group.id, password) }
                             }
-                            if (stored?.isActive == true) {
+                            if (stored?.isActive == true && !viewModel.turnOffIsGuarded(stored)) {
                                 disableWarningGate.launch(
                                     Constants.WARNING_SCREEN_MODE_APP_BLOCKER,
                                     stored.id,
