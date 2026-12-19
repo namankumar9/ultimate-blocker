@@ -1,0 +1,6 @@
+NEW:
+• Save places and pick them again. Every place you add to a group is saved, so you can pick it in the location section of your other groups.
+• UI Hider asks you to type a new password twice, so a typing mistake cannot lock you out.
+
+CHANGED:
+• Turning off a block goes straight to the password when it has one. The warning card now shows only when it asks you to wait or do something, and nothing else guards the block.
