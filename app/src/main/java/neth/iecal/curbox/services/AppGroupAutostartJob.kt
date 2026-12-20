@@ -36,7 +36,7 @@ class AppGroupAutostartJob : JobService() {
     }
 
     companion object {
-        private const val JOB_ID = 7715
+        private const val JOB_ID = 7716
 
         fun schedule(context: Context, deadlineMs: Long?) {
             val appContext = context.applicationContext
