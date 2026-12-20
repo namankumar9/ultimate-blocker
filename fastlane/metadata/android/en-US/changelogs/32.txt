@@ -1,0 +1,9 @@
+NEW:
+• Wait while you do something else. Pick this task for a block, start the wait, and put the app away. You get a notification when the wait is over, and then have 1 hour to go in.
+
+CHANGED:
+• After a wait, Proceed is the main button, so a stray tap on Cancel does not cost you the whole wait again.
+
+FIXED:
+• An app in two groups always asks for the password when one of the groups has one.
+• Groups set to turn back on by themselves and screen time recaps no longer cancel each other.
