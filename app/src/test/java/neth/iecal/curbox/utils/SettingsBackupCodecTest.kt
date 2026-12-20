@@ -87,6 +87,13 @@ class SettingsBackupCodecTest {
         assertTrue(restored.isAppUsageTrackingEnabled)
     }
 
+    /** Clearing the message box saves an empty list, so a backup must be able to bring it back. */
+    @Test
+    fun blockWithoutWarningMessageIsRestored() {
+        val restored = decode(document(""""blockedAppGroups":[{"warningScreenConfig":{"message":[]}}]"""))
+        assertTrue(restored.blockedAppGroups.single().warningScreenConfig.message.isEmpty())
+    }
+
     @Test
     fun invalidDocumentsAreRejectedBeforeApplyingSettings() {
         val invalid = listOf(
@@ -96,7 +103,7 @@ class SettingsBackupCodecTest {
             document(""""blockedAppGroups":[null]"""),
             document(""""manualFocusGroups":[{"blockMode":"UNKNOWN"}]"""),
             document(""""reelBlockerConfig":{"config":{"usage":{"dailyLimits":[1]}}}"""),
-            document(""""blockedAppGroups":[{"warningScreenConfig":{"message":[]}}]"""),
+            document(""""blockedAppGroups":[{"warningScreenConfig":{"message":[1]}}]"""),
             document(""""grayscaleGroups":[{"timeConfig":{"everydayIntervals":[{"startHour":99}]}}]""")
         )
         invalid.forEach { json ->
