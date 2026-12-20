@@ -46,6 +46,9 @@ data class AppBlockerWarningScreenConfig(
     val isFriendUnlockRequirementEnabled: Boolean = false,
     /** Key shared with the friend's page, as 32 hex digits. See FriendUnlock. */
     val friendUnlockKey: String = "",
+    /** The user starts a wait, can leave, and gets in once it is over. See BackgroundWaits. */
+    val isBackgroundWaitRequirementEnabled: Boolean = false,
+    val backgroundWaitMinutes: Int = 10,
 )
 
 /**

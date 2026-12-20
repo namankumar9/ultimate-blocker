@@ -100,6 +100,7 @@ object AppGroupOverlap {
             config.isTypingRequirementEnabled ||
             config.isAdaptiveMathRequirementEnabled ||
             config.isFriendUnlockRequirementEnabled ||
+            config.isBackgroundWaitRequirementEnabled ||
             config.externalUnlockCondition != null
 
     /** Only asks to wait or to type a reason, so another group's warning can ask for it too. */

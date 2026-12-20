@@ -24,6 +24,8 @@ class WarningUnlockSelectionMapperTest {
                 WarningUnlockSelection(1, 6),
             AppBlockerWarningScreenConfig(isPasswordRequirementEnabled = true) to
                 WarningUnlockSelection(1, 7),
+            AppBlockerWarningScreenConfig(isBackgroundWaitRequirementEnabled = true) to
+                WarningUnlockSelection(1, 8),
             AppBlockerWarningScreenConfig(isDynamicIntervalSettingAllowed = true) to
                 WarningUnlockSelection(2, 0),
             AppBlockerWarningScreenConfig() to WarningUnlockSelection(2, 1)
@@ -69,6 +71,8 @@ class WarningUnlockSelectionMapperTest {
                 WarningUnlockFlags(isFriendUnlockRequirementEnabled = true),
             WarningUnlockSelection(1, 7) to
                 WarningUnlockFlags(isPasswordRequirementEnabled = true),
+            WarningUnlockSelection(1, 8) to
+                WarningUnlockFlags(isBackgroundWaitRequirementEnabled = true),
             WarningUnlockSelection(2, 0) to
                 WarningUnlockFlags(isDynamicIntervalSettingAllowed = true),
             WarningUnlockSelection(2, 1) to WarningUnlockFlags()

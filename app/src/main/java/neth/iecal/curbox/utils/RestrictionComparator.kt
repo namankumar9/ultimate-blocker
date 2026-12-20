@@ -600,10 +600,13 @@ object RestrictionComparator {
             else -> n.minIntentLength.coerceAtLeast(1) >= o.minIntentLength.coerceAtLeast(1)
         }
 
+        val backgroundWaitOk = !o.isBackgroundWaitRequirementEnabled ||
+            !n.isBackgroundWaitRequirementEnabled || n.backgroundWaitMinutes >= o.backgroundWaitMinutes
+
         return !neverUnlockedBefore && onEachOpenOk && unlockTimeOk &&
             proceedDelayOk && vibrateOk && proceedLimitOk && taskOk && qrOk && nfcOk &&
             friendOk && passwordOk && typingSentenceOk && adaptiveMathQuestionCountOk && adaptiveMathStartingLevelOk &&
-            focusGoalOk && intentMinLengthOk
+            focusGoalOk && intentMinLengthOk && backgroundWaitOk
     }
 
     private fun unlockTasks(config: AppBlockerWarningScreenConfig): List<String> = listOfNotNull(
@@ -614,7 +617,8 @@ object RestrictionComparator {
         "math".takeIf { config.isAdaptiveMathRequirementEnabled },
         "external".takeIf { config.externalUnlockCondition != null },
         "friend".takeIf { config.isFriendUnlockRequirementEnabled },
-        "password".takeIf { config.isPasswordRequirementEnabled }
+        "password".takeIf { config.isPasswordRequirementEnabled },
+        "background_wait".takeIf { config.isBackgroundWaitRequirementEnabled }
     )
 
     private fun longestUnlockMs(config: AppBlockerWarningScreenConfig): Long =

@@ -233,6 +233,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".receivers.BackgroundWaitReceiver"
+            android:exported="false" />
+
         <!-- The Commitment Lock app says when its lock changes. It only makes Curbox check again. -->
         <receiver
             android:name=".receivers.AntiUninstallLockReceiver"

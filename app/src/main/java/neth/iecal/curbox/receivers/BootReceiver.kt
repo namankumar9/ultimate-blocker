@@ -7,6 +7,7 @@ import android.util.Log
 import neth.iecal.curbox.services.AccessibilityGuardService
 import neth.iecal.curbox.services.ServiceWatchdogJob
 import neth.iecal.curbox.services.UsageRecapJob
+import neth.iecal.curbox.utils.BackgroundWaits
 import neth.iecal.curbox.utils.ServiceProtectionManager
 
 /**
@@ -21,6 +22,7 @@ class BootReceiver : BroadcastReceiver() {
             UsageRecapJob.schedule(context)
             ServiceProtectionManager.healNow(context)
             AccessibilityGuardService.syncFromSettings(context)
+            BackgroundWaits.rescheduleAll(context)
         } catch (e: Exception) {
             Log.e("BootReceiver", "boot repair failed", e)
         }

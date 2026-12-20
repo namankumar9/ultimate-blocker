@@ -7,6 +7,7 @@ import com.google.gson.JsonParser
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.BlockedActivity
+import neth.iecal.curbox.data.models.MAX_BACKGROUND_WAIT_MINUTES
 import neth.iecal.curbox.data.models.PomodoroState
 import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.data.models.SettingsChangeDelayConfig
@@ -164,6 +165,7 @@ object SettingsBackupCodec {
             // A password unlock without a usable hash could never be opened.
             require(!config.isPasswordRequirementEnabled || WarningPassword.isValidHash(config.passwordHash))
             require(!config.isFriendUnlockRequirementEnabled || FriendUnlock.isKey(config.friendUnlockKey))
+            require(config.backgroundWaitMinutes in 1..MAX_BACKGROUND_WAIT_MINUTES)
         }
         settings.blockedAppGroups.forEach {
             require(it.selectedActivities.all { key -> BlockedActivity.parse(key) != null })

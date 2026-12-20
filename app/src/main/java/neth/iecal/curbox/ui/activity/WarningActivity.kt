@@ -65,6 +65,7 @@ import neth.iecal.curbox.data.db.AppDatabase
 import neth.iecal.curbox.data.models.ExternalUnlockCondition
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.databinding.DialogWarningOverlayBinding
+import neth.iecal.curbox.utils.BackgroundWaits
 import neth.iecal.curbox.utils.DataStoreManager
 import neth.iecal.curbox.utils.FocusGoalProgress
 import neth.iecal.curbox.utils.FriendUnlock
@@ -79,6 +80,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -188,6 +190,11 @@ class WarningActivity : AppCompatActivity() {
     private var isConfirmOnly = false
     private var isUnlockMethodLost = false
     private var lostUnlockMethodTimer: CountDownTimer? = null
+    private var backgroundWaitKey = ""
+    private var backgroundWaitTimer: CountDownTimer? = null
+    private var isBackgroundWaitRunning = false
+    private var isBackgroundWaitOver = false
+    private var isProceedTheMainButton = false
 
     private lateinit var binding: DialogWarningOverlayBinding
     private val barcodeLauncher = registerForActivityResult(
@@ -307,7 +314,11 @@ class WarningActivity : AppCompatActivity() {
                 binding.proceedsLeft.visibility = View.VISIBLE
                 binding.proceedsLeft.text = getString(R.string.warning_proceeds_left, proceedsLeft, warningScreenConfig.allowedProceeds)
             }
-            val proceedDelayMs = warningScreenConfig.proceedDelayInSecs * 1000L
+            backgroundWaitKey = BackgroundWaits.key(mode, targetId, isConfirmOnly)
+            // The pause comes before starting a background wait, not again when coming back to it.
+            val isBackToWait = warningScreenConfig.isBackgroundWaitRequirementEnabled &&
+                BackgroundWaits.get(this, backgroundWaitKey) != null
+            val proceedDelayMs = if (isBackToWait) 0L else warningScreenConfig.proceedDelayInSecs * 1000L
             if (proceedDelayMs > 0) startCountdown(proceedDelayMs)
             proceedTimer =
                 object : CountDownTimer(proceedDelayMs, 1000) {
@@ -325,6 +336,7 @@ class WarningActivity : AppCompatActivity() {
                                 !warningScreenConfig.isQrUnlockRequirementEnabled &&
                                 !warningScreenConfig.isNfcUnlockRequirementEnabled &&
                                 !warningScreenConfig.isFriendUnlockRequirementEnabled &&
+                                !warningScreenConfig.isBackgroundWaitRequirementEnabled &&
                                 warningScreenConfig.isDynamicIntervalSettingAllowed
                             // A challenge gets the user's full attention first. The time is picked on its own step after.
                             isTimeStepPending = canChooseTime && (
@@ -431,6 +443,8 @@ class WarningActivity : AppCompatActivity() {
                             ) {
                                 setupFriendPhrase(warningScreenConfig)
                                 showLostUnlockMethodOption(warningScreenConfig)
+                            } else if (warningScreenConfig.isBackgroundWaitRequirementEnabled) {
+                                showBackgroundWait(warningScreenConfig)
                             } else if (warningScreenConfig.externalUnlockCondition != null) {
                                 button.setText(R.string.warning_external_check)
                                 setPrimaryUnlockActionReady(true)
@@ -443,7 +457,7 @@ class WarningActivity : AppCompatActivity() {
                         binding.proceedSeconds.visibility = View.GONE
                         if (!isProceedBlocked) {
                             if (proceedDelayMs > 0) makeProceedTheMainButton()
-                            binding.btnProceed.visibility = View.VISIBLE
+                            binding.btnProceed.isVisible = !isBackgroundWaitRunning
                         }
                     }
                 }.start()
@@ -570,6 +584,14 @@ class WarningActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            // Checked again here, since a finished wait can run out while this screen is open.
+            if (warningScreenConfig.isBackgroundWaitRequirementEnabled &&
+                BackgroundWaits.get(this, backgroundWaitKey)?.isReady != true
+            ) {
+                startBackgroundWait(warningScreenConfig)
+                return@setOnClickListener
+            }
+
             warningScreenConfig.externalUnlockCondition?.let { condition ->
                 if (!externalApproval && !isUnlockMethodLost) {
                     checkExternalRequirement(condition)
@@ -628,6 +650,9 @@ class WarningActivity : AppCompatActivity() {
             }
 
             acceptedFriendPhrase?.let { FriendUnlock.markUsed(this, it) }
+            if (warningScreenConfig.isBackgroundWaitRequirementEnabled) {
+                BackgroundWaits.clear(this, backgroundWaitKey)
+            }
             recordUnlock()
             if (!isConfirmOnly) {
                 recordRecentUnlock(
@@ -803,6 +828,79 @@ class WarningActivity : AppCompatActivity() {
     private fun unlockMinutes(): Int =
         if (scannedValidDuration != -1L) (scannedValidDuration / 60_000L).toInt()
         else binding.minsPicker.getValue()
+
+    private fun startBackgroundWait(config: AppBlockerWarningScreenConfig) {
+        // The finished wait was not used in time. Show that first instead of starting a new one.
+        if (isBackgroundWaitOver) {
+            showBackgroundWait(config)
+            return
+        }
+        BackgroundWaits.start(
+            this,
+            backgroundWaitKey,
+            config.backgroundWaitMinutes.coerceAtLeast(1) * 60_000L,
+            launchPackage = intent.getStringExtra("launch_package")
+                ?: intent.getStringExtra("result_id")
+                    ?.takeIf { intent.getIntExtra("mode", 0) == Constants.WARNING_SCREEN_MODE_VIEW_BLOCKER }
+                    .orEmpty(),
+            isForTurningOff = isConfirmOnly
+        )
+        showBackgroundWait(config)
+    }
+
+    /** Shows the wait as it is now: not started, running, or over. */
+    private fun showBackgroundWait(config: AppBlockerWarningScreenConfig) {
+        val wait = BackgroundWaits.get(this, backgroundWaitKey)
+        animateLayoutChange()
+        binding.backgroundWaitStatus.visibility = View.VISIBLE
+        isBackgroundWaitRunning = wait != null && !wait.isReady
+        isBackgroundWaitOver = wait != null && wait.isReady
+        binding.btnProceed.isVisible = !isBackgroundWaitRunning && !isProceedBlocked
+        binding.btnCancel.setText(
+            if (isBackgroundWaitRunning || isProceedBlocked) R.string.okay else R.string.cancel
+        )
+        when {
+            wait == null -> {
+                binding.minsPicker.visibility = View.GONE
+                binding.backgroundWaitStatus.text = getString(
+                    if (isConfirmOnly) R.string.warning_background_wait_intro_turn_off
+                    else R.string.warning_background_wait_intro,
+                    BackgroundWaits.formatRemaining(config.backgroundWaitMinutes.coerceAtLeast(1) * 60_000L)
+                )
+                binding.btnProceed.setText(R.string.warning_background_wait_start)
+                setPrimaryUnlockActionReady(true)
+            }
+            wait.isReady -> {
+                binding.backgroundWaitStatus.setText(R.string.warning_background_wait_ready)
+                binding.btnProceed.setText(R.string.proceed)
+                if (canPickUnlockTime(config) && config.isDynamicIntervalSettingAllowed) showMinsPicker()
+                makeProceedTheMainButton()
+                setPrimaryUnlockActionReady(true)
+            }
+            else -> {
+                setPrimaryUnlockActionReady(false)
+                countDownBackgroundWait(config, wait.remainingMs)
+            }
+        }
+    }
+
+    private fun countDownBackgroundWait(config: AppBlockerWarningScreenConfig, remainingMs: Long) {
+        val text = if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            R.string.warning_background_wait_running
+        } else {
+            R.string.warning_background_wait_running_silent
+        }
+        binding.backgroundWaitStatus.text = getString(text, BackgroundWaits.formatRemaining(remainingMs))
+        backgroundWaitTimer?.cancel()
+        backgroundWaitTimer = object : CountDownTimer(remainingMs, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                binding.backgroundWaitStatus.text =
+                    getString(text, BackgroundWaits.formatRemaining(millisUntilFinished))
+            }
+
+            override fun onFinish() = showBackgroundWait(config)
+        }.start()
+    }
 
     private fun setupFriendPhrase(config: AppBlockerWarningScreenConfig) {
         binding.friendPhraseLayout.visibility = View.VISIBLE
@@ -1077,8 +1175,10 @@ class WarningActivity : AppCompatActivity() {
      * Cancel becomes a small text button below it.
      */
     private fun makeProceedTheMainButton() {
+        if (isProceedTheMainButton) return
         val proceed = binding.btnProceed as? MaterialButton ?: return
         val cancel = binding.btnCancel as? MaterialButton ?: return
+        isProceedTheMainButton = true
         val quietTextColors = proceed.textColors
         val quietRipple = proceed.rippleColor
         proceed.backgroundTintList = cancel.backgroundTintList
@@ -1417,6 +1517,7 @@ class WarningActivity : AppCompatActivity() {
         countdownAnimator?.cancel()
         mathRetryTimer?.cancel()
         lostUnlockMethodTimer?.cancel()
+        backgroundWaitTimer?.cancel()
         vibrator?.cancel()
         breathAnimator?.cancel()
     }

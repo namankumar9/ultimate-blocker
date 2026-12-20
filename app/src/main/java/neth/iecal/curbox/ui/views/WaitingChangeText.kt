@@ -244,6 +244,12 @@ class WaitingChangeText(private val context: Context) {
         if (old.isIntentRequirementEnabled && new.isIntentRequirementEnabled) {
             addValue(R.string.warning_intent_min_length_input, "${old.minIntentLength}", "${new.minIntentLength}")
         }
+        if (old.isBackgroundWaitRequirementEnabled && new.isBackgroundWaitRequirementEnabled) {
+            addValue(
+                R.string.warning_background_wait_input,
+                minutes(old.backgroundWaitMinutes), minutes(new.backgroundWaitMinutes)
+            )
+        }
         if (old.isAdaptiveMathRequirementEnabled && new.isAdaptiveMathRequirementEnabled) {
             addValue(
                 R.string.warning_math_question_count_input,

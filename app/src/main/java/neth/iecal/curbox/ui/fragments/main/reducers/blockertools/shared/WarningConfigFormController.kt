@@ -13,6 +13,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
+import neth.iecal.curbox.data.models.MAX_BACKGROUND_WAIT_MINUTES
 import neth.iecal.curbox.data.models.ManualFocusGroup
 import neth.iecal.curbox.data.models.WarningMessageText
 import neth.iecal.curbox.databinding.FragmentWarningConfigBinding
@@ -91,6 +92,7 @@ internal class WarningConfigFormController(
                 WarningUnlockSelectionMapper.QR_INDEX,
                 WarningUnlockSelectionMapper.TYPING_INDEX,
                 WarningUnlockSelectionMapper.INTENT_INDEX,
+                WarningUnlockSelectionMapper.BACKGROUND_WAIT_INDEX,
                 WarningUnlockSelectionMapper.NFC_INDEX,
                 WarningUnlockSelectionMapper.MATH_INDEX,
                 WarningUnlockSelectionMapper.FRIEND_INDEX,
@@ -132,6 +134,10 @@ internal class WarningConfigFormController(
         binding.friendSetupCodeInput.setText(FriendUnlock.setupCode(config.friendUnlockKey))
         val intentMinLength = config.minIntentLength.coerceAtLeast(1)
         updateIntentMinLengthInput(intentMinLength.toLong())
+        setNumericInputValue(
+            binding.backgroundWaitInput,
+            config.backgroundWaitMinutes.coerceIn(1, MAX_BACKGROUND_WAIT_MINUTES).toLong()
+        )
 
         val mathQuestionCount = config.adaptiveMathQuestionCount.coerceAtLeast(MIN_MATH_QUESTIONS)
         updateMathQuestionCountInput(mathQuestionCount.toLong())
@@ -216,6 +222,12 @@ internal class WarningConfigFormController(
             minimumValue = 1L
         )
         setupNumericInput(
+            binding.backgroundWaitInput,
+            binding.backgroundWaitInputLayout,
+            minimumValue = 1L,
+            maximumValue = { MAX_BACKGROUND_WAIT_MINUTES.toLong() }
+        )
+        setupNumericInput(
             binding.mathQuestionCountInput,
             binding.mathQuestionCountInputLayout,
             minimumValue = MIN_MATH_QUESTIONS.toLong()
@@ -279,6 +291,8 @@ internal class WarningConfigFormController(
             passwordHash = if (flags.isPasswordRequirementEnabled) passwordHashToSave() else "",
             isIntentRequirementEnabled = flags.isIntentRequirementEnabled,
             minIntentLength = numericInputValue(binding.intentMinLengthInput).toInt(),
+            isBackgroundWaitRequirementEnabled = flags.isBackgroundWaitRequirementEnabled,
+            backgroundWaitMinutes = numericInputValue(binding.backgroundWaitInput).toInt(),
             isAdaptiveMathRequirementEnabled = flags.isAdaptiveMathRequirementEnabled,
             adaptiveMathQuestionCount = numericInputValue(binding.mathQuestionCountInput).toInt(),
             adaptiveMathStartingLevel = numericInputValue(binding.mathStartingLevelInput).toInt(),
@@ -445,6 +459,12 @@ internal class WarningConfigFormController(
                 1L
             ),
             NumericInput(
+                binding.backgroundWaitInput,
+                binding.backgroundWaitInputLayout,
+                1L,
+                MAX_BACKGROUND_WAIT_MINUTES.toLong()
+            ),
+            NumericInput(
                 binding.mathQuestionCountInput,
                 binding.mathQuestionCountInputLayout,
                 MIN_MATH_QUESTIONS.toLong()
@@ -542,6 +562,8 @@ internal class WarningConfigFormController(
             isEffort && secondaryIndex == WarningUnlockSelectionMapper.FRIEND_INDEX
         binding.passwordSetupContainer.isVisible =
             isEffort && secondaryIndex == WarningUnlockSelectionMapper.PASSWORD_INDEX
+        binding.backgroundWaitSetupContainer.isVisible =
+            isEffort && secondaryIndex == WarningUnlockSelectionMapper.BACKGROUND_WAIT_INDEX
     }
 
     private fun friendKey(): String? =

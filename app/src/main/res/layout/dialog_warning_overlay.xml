@@ -197,6 +197,17 @@
                     android:visibility="gone" />
 
                 <TextView
+                    android:id="@+id/background_wait_status"
+                    style="@style/TextAppearance.Material3.BodyLarge"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="8dp"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center"
+                    android:visibility="gone"
+                    tools:text="Ready in 9 mins." />
+
+                <TextView
                     android:id="@+id/math_progress"
                     style="@style/TextAppearance.Material3.BodyMedium"
                     android:layout_width="match_parent"

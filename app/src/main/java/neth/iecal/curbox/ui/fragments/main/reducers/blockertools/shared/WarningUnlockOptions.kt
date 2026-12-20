@@ -65,6 +65,10 @@ internal fun createWarningEffortOptions(context: Context) = listOf(
     WarningUnlockOption(
         context.getString(R.string.warning_option_password),
         context.getString(R.string.warning_option_password_desc)
+    ),
+    WarningUnlockOption(
+        context.getString(R.string.warning_option_background_wait),
+        context.getString(R.string.warning_option_background_wait_desc)
     )
 )
 
@@ -94,6 +98,7 @@ internal data class WarningUnlockFlags(
     val isAdaptiveMathRequirementEnabled: Boolean = false,
     val isFriendUnlockRequirementEnabled: Boolean = false,
     val isPasswordRequirementEnabled: Boolean = false,
+    val isBackgroundWaitRequirementEnabled: Boolean = false,
     val isDynamicIntervalSettingAllowed: Boolean = false
 )
 
@@ -111,11 +116,13 @@ internal object WarningUnlockSelectionMapper {
     const val EXTERNAL_INDEX = 5
     const val FRIEND_INDEX = 6
     const val PASSWORD_INDEX = 7
+    const val BACKGROUND_WAIT_INDEX = 8
 
     /** Codes, tags, and a friend's phrase set their own unlock time, so only other tasks pick a time here. */
     fun taskUsesTimeChoice(taskIndex: Int): Boolean =
         taskIndex == TYPING_INDEX || taskIndex == INTENT_INDEX ||
-            taskIndex == MATH_INDEX || taskIndex == EXTERNAL_INDEX || taskIndex == PASSWORD_INDEX
+            taskIndex == MATH_INDEX || taskIndex == EXTERNAL_INDEX || taskIndex == PASSWORD_INDEX ||
+            taskIndex == BACKGROUND_WAIT_INDEX
 
     fun timeIndexFromConfig(config: AppBlockerWarningScreenConfig): Int =
         if (config.isDynamicIntervalSettingAllowed) CHOOSE_TIME_INDEX else FIXED_TIME_INDEX
@@ -132,6 +139,8 @@ internal object WarningUnlockSelectionMapper {
             config.isNfcUnlockRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, NFC_INDEX)
             config.isFriendUnlockRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, FRIEND_INDEX)
             config.isPasswordRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, PASSWORD_INDEX)
+            config.isBackgroundWaitRequirementEnabled ->
+                WarningUnlockSelection(EFFORT_INDEX, BACKGROUND_WAIT_INDEX)
             config.externalUnlockCondition != null -> WarningUnlockSelection(EFFORT_INDEX, EXTERNAL_INDEX)
             config.isAdaptiveMathRequirementEnabled -> WarningUnlockSelection(EFFORT_INDEX, MATH_INDEX)
             else -> WarningUnlockSelection(NO_EFFORT_INDEX, timeIndexFromConfig(config))
@@ -155,6 +164,7 @@ internal object WarningUnlockSelectionMapper {
                     MATH_INDEX -> WarningUnlockFlags(isAdaptiveMathRequirementEnabled = true)
                     FRIEND_INDEX -> WarningUnlockFlags(isFriendUnlockRequirementEnabled = true)
                     PASSWORD_INDEX -> WarningUnlockFlags(isPasswordRequirementEnabled = true)
+                    BACKGROUND_WAIT_INDEX -> WarningUnlockFlags(isBackgroundWaitRequirementEnabled = true)
                     else -> WarningUnlockFlags()
                 }
                 flags.copy(

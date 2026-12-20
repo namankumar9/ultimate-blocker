@@ -56,6 +56,7 @@ class DisableWarningGate(private val fragment: Fragment) {
             config.isQrUnlockRequirementEnabled ||
             config.isNfcUnlockRequirementEnabled ||
             config.isFriendUnlockRequirementEnabled ||
+            config.isBackgroundWaitRequirementEnabled ||
             config.isFocusGoalRequirementEnabled ||
             config.externalUnlockCondition != null
 }
