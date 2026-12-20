@@ -17,4 +17,14 @@ class AppGroupOverlapTest {
         assertEquals(listOf("simple"), AppGroupOverlap.combine(waiting, listOf(simple)).coveredGroupIds)
         assertTrue(AppGroupOverlap.combine(simple, listOf(waiting)).coveredGroupIds.isEmpty())
     }
+
+    @Test
+    fun `a password group is never unlocked by another warning`() {
+        val password = AppGroupOverlap.Group(
+            "password", AppBlockerWarningScreenConfig(isPasswordRequirementEnabled = true), 2L
+        )
+        assertEquals("password", AppGroupOverlap.leader(listOf(simple, password)).id)
+        assertTrue(AppGroupOverlap.combine(simple, listOf(password)).coveredGroupIds.isEmpty())
+        assertTrue(AppGroupOverlap.combine(waiting, listOf(password)).coveredGroupIds.isEmpty())
+    }
 }

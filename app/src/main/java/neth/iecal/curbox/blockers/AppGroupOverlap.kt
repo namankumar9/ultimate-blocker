@@ -98,6 +98,7 @@ object AppGroupOverlap {
         config.isQrUnlockRequirementEnabled ||
             config.isNfcUnlockRequirementEnabled ||
             config.isTypingRequirementEnabled ||
+            config.isPasswordRequirementEnabled ||
             config.isAdaptiveMathRequirementEnabled ||
             config.isFriendUnlockRequirementEnabled ||
             config.isBackgroundWaitRequirementEnabled ||
