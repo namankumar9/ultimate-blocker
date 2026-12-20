@@ -6,6 +6,7 @@ import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.content.Context
 import android.content.Intent
@@ -18,13 +19,16 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
@@ -41,6 +45,7 @@ import androidx.transition.ChangeBounds
 import androidx.transition.Fade
 import androidx.transition.TransitionSet
 import androidx.transition.TransitionManager
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.gson.Gson
 import com.journeyapps.barcodescanner.ScanContract
@@ -436,7 +441,10 @@ class WarningActivity : AppCompatActivity() {
                             }
                         }
                         binding.proceedSeconds.visibility = View.GONE
-                        if (!isProceedBlocked) binding.btnProceed.visibility = View.VISIBLE
+                        if (!isProceedBlocked) {
+                            if (proceedDelayMs > 0) makeProceedTheMainButton()
+                            binding.btnProceed.visibility = View.VISIBLE
+                        }
                     }
                 }.start()
         }
@@ -1061,6 +1069,39 @@ class WarningActivity : AppCompatActivity() {
         if (!wasEnabled && binding.btnProceed.isEnabled && binding.btnProceed.isVisible) {
             pulse(binding.btnProceed)
         }
+    }
+
+    /**
+     * Once the user has waited, going on is the likely choice, and a stray tap on Cancel would
+     * cost them the whole wait again. Proceed takes the filled style and the top spot, and
+     * Cancel becomes a small text button below it.
+     */
+    private fun makeProceedTheMainButton() {
+        val proceed = binding.btnProceed as? MaterialButton ?: return
+        val cancel = binding.btnCancel as? MaterialButton ?: return
+        val quietTextColors = proceed.textColors
+        val quietRipple = proceed.rippleColor
+        proceed.backgroundTintList = cancel.backgroundTintList
+        proceed.setTextColor(cancel.textColors)
+        proceed.rippleColor = cancel.rippleColor
+        proceed.strokeWidth = 0
+        cancel.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+        cancel.setTextColor(quietTextColors)
+        cancel.rippleColor = quietRipple
+
+        val density = resources.displayMetrics.density
+        val proceedParams = proceed.layoutParams as LinearLayout.LayoutParams
+        val cancelParams = cancel.layoutParams as LinearLayout.LayoutParams
+        proceedParams.topMargin = cancelParams.topMargin
+        cancelParams.topMargin = (8 * density).toInt()
+        cancelParams.width = LinearLayout.LayoutParams.WRAP_CONTENT
+        cancelParams.gravity = Gravity.CENTER_HORIZONTAL
+        cancel.minimumHeight = (48 * density).toInt()
+        cancel.minHeight = (48 * density).toInt()
+
+        val parent = cancel.parent as ViewGroup
+        parent.removeView(cancel)
+        parent.addView(cancel, parent.indexOfChild(proceed) + 1, cancelParams)
     }
 
     private fun challengeDoneLabel(): Int =
