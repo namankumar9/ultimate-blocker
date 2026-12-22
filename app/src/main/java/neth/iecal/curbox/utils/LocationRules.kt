@@ -24,12 +24,14 @@ fun SavedPlace.contains(latitude: Double, longitude: Double): Boolean =
 
 /**
  * Whether the group may block at this position. A config that is not in effect never holds a
- * group back. An unknown position counts as being at none of the places.
+ * group back. An unknown position counts as being at none of the places, so a group that blocks
+ * outside its places blocks while the phone cannot tell where it is.
  */
 fun AppGroupLocationConfig.allowsBlockingAt(latitude: Double?, longitude: Double?): Boolean {
     if (!isInEffect) return true
-    return latitude != null && longitude != null &&
+    val atAPlace = latitude != null && longitude != null &&
         places.any { it.contains(latitude, longitude) }
+    return atAPlace != blockOutside
 }
 
 /**

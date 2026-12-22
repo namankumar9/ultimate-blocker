@@ -10,7 +10,7 @@
         android:id="@+id/check_only_here"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/location_only_here"
+        android:text="@string/location_limit"
         android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
     <LinearLayout
@@ -21,7 +21,35 @@
         android:orientation="vertical"
         android:visibility="gone">
 
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/location_mode_toggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            app:checkedButton="@id/btn_location_inside"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_location_inside"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/location_mode_inside" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_location_outside"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/location_mode_outside" />
+
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
         <TextView
+            android:id="@+id/tv_location_hint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"

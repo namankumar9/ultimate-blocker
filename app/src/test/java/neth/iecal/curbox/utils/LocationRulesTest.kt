@@ -17,6 +17,8 @@ class LocationRulesTest {
     private fun location(vararg places: SavedPlace) =
         AppGroupLocationConfig(isEnabled = true, places = places.toList())
 
+    private fun outside(vararg places: SavedPlace) = location(*places).copy(blockOutside = true)
+
     private fun group(location: AppGroupLocationConfig) = AppGroup(
         id = "g",
         selectedPackages = listOf("a.app"),
@@ -92,5 +94,47 @@ class LocationRulesTest {
     @Test
     fun removingOneOfSeveralPlacesIsWeaker() {
         assertFalse(isSameOrStricter(location(office, home), location(office)))
+    }
+
+    @Test
+    fun outsideBlocksEverywhereExceptPlaces() {
+        val config = outside(home)
+        assertFalse(config.allowsBlockingAt(home.latitude, home.longitude))
+        assertTrue(config.allowsBlockingAt(office.latitude, office.longitude))
+    }
+
+    @Test
+    fun outsideBlocksWhenPositionUnknown() {
+        assertTrue(outside(home).allowsBlockingAt(null, null))
+    }
+
+    @Test
+    fun outsideWithoutPlacesBlocksEverywhere() {
+        assertTrue(AppGroupLocationConfig(isEnabled = true, blockOutside = true)
+            .allowsBlockingAt(home.latitude, home.longitude))
+    }
+
+    @Test
+    fun outsideStricterWithFewerOrSmallerPlaces() {
+        val old = outside(office, home)
+        assertTrue(isSameOrStricter(old, outside(office)))
+        assertTrue(isSameOrStricter(old, outside(office.copy(radiusMeters = 100), home)))
+        assertTrue(isSameOrStricter(old, AppGroupLocationConfig()))
+        assertFalse(isSameOrStricter(outside(office), outside(office, home)))
+        assertFalse(isSameOrStricter(outside(office), outside(office.copy(radiusMeters = 500))))
+    }
+
+    @Test
+    fun switchingModeWaits() {
+        assertFalse(isSameOrStricter(location(office), outside(office)))
+        assertFalse(isSameOrStricter(outside(office), location(office)))
+    }
+
+    @Test
+    fun oldSettingsWithoutModeBlockOnlyAtPlaces() {
+        val json = """{"isEnabled":true,"places":[{"id":"h","latitude":48.8738,"longitude":2.295,"radiusMeters":200}]}"""
+        val config = com.google.gson.Gson().fromJson(json, AppGroupLocationConfig::class.java)
+        assertFalse(config.blockOutside)
+        assertTrue(config.allowsBlockingAt(home.latitude, home.longitude))
     }
 }

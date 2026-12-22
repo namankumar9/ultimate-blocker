@@ -66,11 +66,12 @@ fun Context.appGroupScheduleSummary(config: AppTimeConfig): String {
     return getString(R.string.schedule_summary_custom)
 }
 
-/** "Only at Office" or "Only at 3 places". Call only for a config that is in effect. */
+/** "Only at Office", "Everywhere except 3 places" and so on. Call only for a config that is in effect. */
 fun Context.appGroupLocationSummary(config: AppGroupLocationConfig): String {
     val places = config.places.singleOrNull()?.name
         ?: resources.getQuantityString(R.plurals.location_place_count, config.places.size, config.places.size)
-    return getString(R.string.location_summary_inside, places)
+    val summary = if (config.blockOutside) R.string.location_summary_outside else R.string.location_summary_inside
+    return getString(summary, places)
 }
 
 fun Context.appGroupConflictMessage(conflicts: List<AppGroupScheduleConflict>): String {

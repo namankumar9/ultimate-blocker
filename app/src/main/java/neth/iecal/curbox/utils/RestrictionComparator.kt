@@ -258,15 +258,24 @@ object RestrictionComparator {
 
     /**
      * A place rule only ever narrows where a group blocks. Dropping it is stricter, adding one
-     * is weaker. Otherwise the new places must still cover every old place, so adding a place
-     * or making one bigger is stricter, and removing or shrinking one waits.
+     * is weaker, and switching between "only at" and "everywhere except" waits.
+     *
+     * "Only at" blocks inside the places, so the new places must still cover every old place:
+     * adding a place or making one bigger is stricter, and removing or shrinking one waits.
+     * "Everywhere except" blocks outside them, so it is the other way round: every new place
+     * must fit inside an old one.
      */
     private fun locationSameOrStricter(o: AppGroupLocationConfig, n: AppGroupLocationConfig): Boolean {
         if (!n.isInEffect) return true
         if (!o.isInEffect) return false
+        if (o.blockOutside != n.blockOutside) return false
         fun SavedPlace.within(other: SavedPlace) = latitude == other.latitude &&
             longitude == other.longitude && radiusMeters <= other.radiusMeters
-        return o.places.all { old -> n.places.any { old.within(it) } }
+        return if (n.blockOutside) {
+            n.places.all { new -> o.places.any { new.within(it) } }
+        } else {
+            o.places.all { old -> n.places.any { old.within(it) } }
+        }
     }
 
     fun keywordBlocker(old: KeywordBlocker, new: KeywordBlocker): Boolean {

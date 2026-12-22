@@ -714,7 +714,8 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
     }
 
     private fun isLocationAllowed(location: AppGroupLocationConfig): Boolean {
-        val monitor = locationMonitor ?: return !location.isInEffect
+        val monitor = locationMonitor ?: return location.allowsBlockingAt(null, null)
+        if (location.blockOutside && !monitor.canTrack()) return location.allowsBlockingAt(null, null)
         return location.allowsBlockingAt(monitor.latitude, monitor.longitude)
     }
 

@@ -47,7 +47,7 @@ data class AppGroup(
     val autostartConfig: AppGroupAutostartConfig = AppGroupAutostartConfig(),
     /**
      * Limits the group to places. While it is on, the group blocks only when the phone is at
-     * one of its places, on top of its schedule and usage limit.
+     * one of its places, or only when it is at none of them, on top of its schedule and usage limit.
      */
     val locationConfig: AppGroupLocationConfig = AppGroupLocationConfig(),
     // Kept only so settings written by older versions can be migrated.
@@ -114,9 +114,11 @@ data class SavedPlace(
 )
 
 data class AppGroupLocationConfig(
-    /** "Only active at these places". The group blocks only while the phone is at one of [places]. */
+    /** Limits where the group blocks to [places], or to everywhere else with [blockOutside]. */
     val isEnabled: Boolean = false,
     val places: List<SavedPlace> = emptyList(),
+    /** "Everywhere except these places". The group blocks only while the phone is at none of [places]. */
+    val blockOutside: Boolean = false,
 ) {
     /** True when this config actually limits where the group blocks. */
     val isInEffect: Boolean get() = isEnabled && places.isNotEmpty()

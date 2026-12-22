@@ -34,7 +34,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Runs the "Only active at these places" section of the app group screen. The config lives in
+ * Runs the "Depends on where I am" section of the app group screen. The config lives in
  * the view model through [getConfig] and [setConfig]; saving the group stores it.
  *
  * Create it as a field of [fragment] so its permission launchers register before the fragment starts.
@@ -78,6 +78,13 @@ class GroupLocationEditor(
             render()
             if (isChecked && !hasAllPermissions()) startPermissionFlow(null)
         }
+        binding.locationModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val blockOutside = checkedId == R.id.btn_location_outside
+            if (blockOutside == getConfig().blockOutside) return@addOnButtonCheckedListener
+            setConfig(getConfig().copy(blockOutside = blockOutside))
+            renderMode()
+        }
         binding.btnGrantPermission.setOnClickListener { startPermissionFlow(null) }
         binding.btnAddCurrentLocation.setOnClickListener {
             if (hasForegroundPermission()) addCurrentLocation()
@@ -100,8 +107,18 @@ class GroupLocationEditor(
         val config = getConfig()
         binding.checkOnlyHere.isChecked = config.isEnabled
         binding.locationOptions.visibility = if (config.isEnabled) View.VISIBLE else View.GONE
+        renderMode()
         renderPlaces()
         updatePermissionCard()
+    }
+
+    private fun renderMode() {
+        val binding = binding ?: return
+        val blockOutside = getConfig().blockOutside
+        binding.locationModeToggle.check(if (blockOutside) R.id.btn_location_outside else R.id.btn_location_inside)
+        binding.tvLocationHint.setText(
+            if (blockOutside) R.string.location_outside_hint else R.string.location_only_here_hint
+        )
     }
 
     private fun renderPlaces() {
