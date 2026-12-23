@@ -920,6 +920,12 @@
     <string name="ui_hider_password_delete_message">Enter the password to delete this script.</string>
     <string name="ui_hider_password_master_message">One or more enabled scripts are password protected. Enter a script password to disable UI Hider.</string>
     <string name="ui_hider_wrong_password">Incorrect password</string>
+    <string name="ui_hider_change_delay_hint">Without the password, turning this script off, editing it, or deleting it waits this long. With a password and no wait, it waits 2 days. This works even when Settings change delay is off. Picking a shorter wait also has to wait.</string>
+    <string name="ui_hider_change_delay_dialog_title">How long do weaker changes to this script wait?</string>
+    <string name="ui_hider_current_password_or_wait_hint">Current password (leave blank to wait)</string>
+    <string name="ui_hider_password_or_wait_message">Enter the password to turn off \"%1$s\" now, or wait for its change delay.</string>
+    <string name="ui_hider_password_delete_or_wait_message">Enter the password to delete this script now, or wait for its change delay.</string>
+    <string name="ui_hider_password_master_or_wait_message">One or more scripts that are on have a password. Enter one to turn off UI Hider now, or wait for the change delay.</string>
     <string name="ui_hider_unlock">Unlock</string>
 
     <string name="node_picker_start">Start Node Picker</string>

@@ -15,7 +15,13 @@ data class UiHiderScript(
      * Null or empty means the script is not password protected and can be disabled freely.
      * Only the hash is persisted, never the plaintext password.
      */
-    val passwordHash: String? = null
+    val passwordHash: String? = null,
+    /**
+     * This script's own settings change delay in minutes. Null uses the main delay. Unlike the
+     * main delay, it applies even while the main delay is switched off. Waiting it out is the
+     * way past the password when the password is not at hand.
+     */
+    val changeDelayMinutes: Int? = null,
 )
 
 /**

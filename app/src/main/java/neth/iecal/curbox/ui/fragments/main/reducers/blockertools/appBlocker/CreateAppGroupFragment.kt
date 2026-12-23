@@ -19,6 +19,8 @@ import neth.iecal.curbox.CrashLogger
 import kotlinx.coroutines.flow.collectLatest
 import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.OWN_CHANGE_DELAY_CHOICES
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.ownChangeDelayLabel
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupAutostartConfig
@@ -350,24 +352,6 @@ class CreateAppGroupFragment : Fragment() {
         )
     }
 
-    // Null is "same as the main delay"; the rest match the main delay's choices.
-    private val changeDelayChoices = listOf<Pair<Int?, Int>>(
-        null to R.string.group_change_delay_main,
-        0 to R.string.change_delay_none,
-        10 to R.string.change_delay_10m,
-        60 to R.string.change_delay_1h,
-        240 to R.string.change_delay_4h,
-        720 to R.string.change_delay_12h,
-        1440 to R.string.change_delay_1d,
-        2880 to R.string.change_delay_2d,
-    )
-
-    private fun changeDelayLabel(minutes: Int?): String {
-        val label = changeDelayChoices.find { it.first == minutes }?.second
-        return if (label != null) getString(label)
-        else getString(R.string.group_change_delay_minutes, minutes ?: 0)
-    }
-
     private fun updateChangeDelayButton() {
         if (_binding == null) return
         binding.btnGroupChangeDelay.text = when {
@@ -375,17 +359,17 @@ class CreateAppGroupFragment : Fragment() {
             // No delay plus a password: without the password, changes wait the longest delay.
             changeDelayMinutes == 0 && editPasswordHash.isNotEmpty() ->
                 getString(R.string.group_change_delay_password_only)
-            else -> getString(R.string.group_change_delay_own, changeDelayLabel(changeDelayMinutes))
+            else -> getString(R.string.group_change_delay_own, requireContext().ownChangeDelayLabel(changeDelayMinutes))
         }
     }
 
     private fun pickChangeDelay() {
-        val labels = changeDelayChoices.map { getString(it.second) }.toTypedArray()
-        val checked = changeDelayChoices.indexOfFirst { it.first == changeDelayMinutes }
+        val labels = OWN_CHANGE_DELAY_CHOICES.map { getString(it.second) }.toTypedArray()
+        val checked = OWN_CHANGE_DELAY_CHOICES.indexOfFirst { it.first == changeDelayMinutes }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.group_change_delay_dialog_title)
             .setSingleChoiceItems(labels, checked) { dialog, which ->
-                changeDelayMinutes = changeDelayChoices[which].first
+                changeDelayMinutes = OWN_CHANGE_DELAY_CHOICES[which].first
                 updateChangeDelayButton()
                 dialog.dismiss()
             }

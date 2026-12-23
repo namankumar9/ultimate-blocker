@@ -12,7 +12,8 @@ import neth.iecal.curbox.R
 
 /**
  * Password prompt shown before a password-protected UIHider script can be disabled (or deleted).
- * [onResult] receives the entered password, or null when the user cancels.
+ * [onResult] receives the entered password, or null when the user cancels. With [onWait], a
+ * "Wait instead" button makes the change without the password, so it waits out the delay.
  */
 object UiHiderPasswordDialog {
 
@@ -21,6 +22,7 @@ object UiHiderPasswordDialog {
         title: String,
         message: String? = null,
         confirmText: String = context.getString(R.string.ui_hider_unlock),
+        onWait: (() -> Unit)? = null,
         onResult: (String?) -> Unit
     ) {
         val inputLayout = TextInputLayout(
@@ -50,6 +52,9 @@ object UiHiderPasswordDialog {
                 onResult(input.text?.toString().orEmpty())
             }
             .setNegativeButton(R.string.cancel) { _, _ -> onResult(null) }
+            .apply {
+                if (onWait != null) setNeutralButton(R.string.group_password_wait_instead) { _, _ -> onWait() }
+            }
             .setOnCancelListener { onResult(null) }
             .create()
 

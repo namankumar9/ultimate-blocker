@@ -75,7 +75,7 @@ class UiHiderFragment : Fragment() {
 
     /**
      * Turning UIHider off disables every script at once, so when any enabled script is password
-     * protected the user must enter a matching password first.
+     * protected the user enters a matching password first, or lets the change wait.
      */
     private fun onMasterSwitchToggled(isChecked: Boolean) {
         if (isChecked || viewModel.protectedEnabledScriptIds().isEmpty()) {
@@ -85,7 +85,8 @@ class UiHiderFragment : Fragment() {
         UiHiderPasswordDialog.show(
             requireContext(),
             title = getString(R.string.ui_hider_password_dialog_title),
-            message = getString(R.string.ui_hider_password_master_message)
+            message = getString(R.string.ui_hider_password_master_or_wait_message),
+            onWait = { viewModel.setIsActive(false) }
         ) { password ->
             when {
                 password == null -> Unit // cancelled; switch stays on
@@ -96,7 +97,7 @@ class UiHiderFragment : Fragment() {
         }
     }
 
-    /** Disabling a password protected script prompts for its password first. */
+    /** Disabling a password protected script asks for its password, or lets the change wait. */
     private fun onScriptToggled(script: UiHiderScript, checked: Boolean) {
         if (checked || script.passwordHash.isNullOrEmpty()) {
             viewModel.setScriptEnabled(script.id, checked)
@@ -105,7 +106,8 @@ class UiHiderFragment : Fragment() {
         UiHiderPasswordDialog.show(
             requireContext(),
             title = getString(R.string.ui_hider_password_dialog_title),
-            message = getString(R.string.ui_hider_password_dialog_message, script.label)
+            message = getString(R.string.ui_hider_password_or_wait_message, script.label),
+            onWait = { viewModel.setScriptEnabled(script.id, false) }
         ) { password ->
             when {
                 password == null -> Unit // cancelled; switch stays on
@@ -150,6 +152,7 @@ class UiHiderFragment : Fragment() {
                 putExtra(UiHiderEditorFragment.EXTRA_SOURCE, script.source)
                 putExtra(UiHiderEditorFragment.EXTRA_IS_ENABLED, script.isEnabled)
                 putExtra(UiHiderEditorFragment.EXTRA_PASSWORD_HASH, script.passwordHash)
+                script.changeDelayMinutes?.let { putExtra(UiHiderEditorFragment.EXTRA_CHANGE_DELAY, it) }
             }
         }
         startActivity(intent)
