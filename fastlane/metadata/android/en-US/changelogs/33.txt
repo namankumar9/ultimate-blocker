@@ -1,0 +1,6 @@
+NEW:
+• Block everywhere except your places. In a group's location section, pick Everywhere else. For example, block games unless you are at home. If the app cannot tell where you are, it blocks.
+• Each UI Hider script can have its own change delay. Turning the script off, editing it, or deleting it then waits that long, even when the main delay is off.
+
+CHANGED:
+• Forgot a UI Hider password? You can now wait instead of typing it. A script with a password and no delay waits 2 days.
