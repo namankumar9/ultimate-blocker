@@ -105,8 +105,11 @@ object SettingsBackupCodec {
         },
         activeManualFocusGroupId = Pair(null, 0L),
         activePomodoroState = PomodoroState(),
-        // A copy of the staked text would survive losing it.
-        goals = settings.goals.map { it.copy(stakeText = "", stakeSince = "") },
+        // A copy of the staked text would survive losing it. App stakes hold private details, and
+        // their app has to be allowed on this phone first.
+        goals = settings.goals.map { it.copy(stakeText = "", stakeSince = "", appStake = null) },
+        goalStakeProviders = emptyList(),
+        goalMisses = emptyList(),
         nextWebsiteRecheckTime = 0L,
         missedUsageGaps = emptyList(),
         serviceProtectionConfig = settings.serviceProtectionConfig.copy(appBlockerLastAliveMs = 0L),

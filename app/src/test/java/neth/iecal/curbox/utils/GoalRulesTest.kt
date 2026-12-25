@@ -2,8 +2,10 @@ package neth.iecal.curbox.utils
 
 import com.google.gson.Gson
 import neth.iecal.curbox.data.models.Goal
+import neth.iecal.curbox.data.models.GoalAppStake
 import neth.iecal.curbox.data.models.GoalOutcome
 import neth.iecal.curbox.data.models.GoalRecord
+import neth.iecal.curbox.data.models.GoalStakeProvider
 import neth.iecal.curbox.data.models.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -140,5 +142,86 @@ class GoalRulesTest {
     @Test
     fun olderSettingsLoadWithoutGoals() {
         assertTrue(Gson().fromJson("{}", Settings::class.java).goals.isEmpty())
+    }
+
+    private val firstMiss = GoalAppStake(
+        "mail.app", "mail", "Mail", listOf("cert"), payload = "a@example.com", since = "2026-12-22"
+    )
+    private val everyMiss = firstMiss.copy(isEveryMiss = true)
+
+    private fun allMissed(goal: Goal) =
+        GoalRules.results(goal, GoalRules.duePeriods(goal, "", noon26).map { Triple(it, 0L, 0L) })
+
+    @Test
+    fun anAppStakeCountsForTheFirstMissOrAllOfThem() {
+        fun days(goal: Goal) = GoalRules.misses(goal, allMissed(goal)).map { it.startDay }
+        assertEquals(listOf("2026-12-23"), days(daily.copy(appStake = firstMiss)))
+        assertEquals(listOf("2026-12-23", "2026-12-24", "2026-12-25"), days(daily.copy(appStake = everyMiss)))
+        assertTrue(days(daily).isEmpty())
+    }
+
+    @Test
+    fun aDayThatCannotBeJudgedTellsNobody() {
+        val goal = daily.copy(appStake = everyMiss)
+        val judged = GoalRules.duePeriods(goal, "", noon26).map { Triple(it, 0L, 40 * minute) }
+        assertTrue(GoalRules.misses(goal, GoalRules.results(goal, judged)).isEmpty())
+    }
+
+    @Test
+    fun aMissCarriesWhatTheOtherAppNeeds() {
+        val goal = daily.copy(appStake = firstMiss)
+        val miss = GoalRules.misses(goal, allMissed(goal)).single()
+        assertEquals("g.2026-12-23.2026-12-23", miss.id)
+        assertEquals("a@example.com", miss.payload)
+        assertEquals("mail.app", miss.packageName)
+        assertEquals("Read", miss.goalName)
+    }
+
+    @Test
+    fun onlyAStakeForTheFirstMissIsUsedUp() {
+        val first = daily.copy(appStake = firstMiss, stakeText = "poem", stakeSince = "2026-12-22")
+        val left = GoalRules.withoutUsedStakes(first, allMissed(first))
+        assertNull(left.appStake)
+        assertEquals("", left.stakeText)
+        val every = daily.copy(appStake = everyMiss)
+        assertEquals(every, GoalRules.withoutUsedStakes(every, allMissed(every)))
+        // A waiting change that asks for every miss keeps its stake.
+        assertEquals(everyMiss, GoalRules.withoutUsedStakes(every, allMissed(first)).appStake)
+    }
+
+    @Test
+    fun looseningAnAppStakeWaits() {
+        fun ok(old: GoalAppStake?, new: GoalAppStake?) =
+            GoalRules.isSameOrStricter(daily.copy(appStake = old), daily.copy(appStake = new))
+        assertTrue(ok(null, firstMiss))
+        assertTrue(ok(firstMiss, everyMiss))
+        assertTrue(ok(firstMiss, firstMiss.copy(label = "New name")))
+        assertFalse(ok(everyMiss, firstMiss))
+        assertFalse(ok(firstMiss, null))
+        assertFalse(ok(firstMiss, firstMiss.copy(payload = "me@example.com")))
+        assertFalse(ok(firstMiss, firstMiss.copy(packageName = "other.app")))
+        assertFalse(ok(firstMiss, firstMiss.copy(since = "2026-12-26")))
+    }
+
+    @Test
+    fun backupsLeaveOutAppStakes() {
+        val goal = daily.copy(appStake = firstMiss)
+        val settings = Settings(
+            goals = listOf(goal),
+            goalStakeProviders = listOf(GoalStakeProvider("mail.app", "mail", "Mail")),
+            goalMisses = GoalRules.misses(goal, allMissed(goal))
+        )
+        val bytes = SettingsBackupCodec.encode(settings)
+        assertFalse(String(bytes).contains("example.com"))
+        val restored = SettingsBackupCodec.decode(bytes.inputStream())
+        assertNull(restored.goals.single().appStake)
+        assertTrue(restored.goalStakeProviders.isEmpty() && restored.goalMisses.isEmpty())
+    }
+
+    @Test
+    fun goalsSavedBeforeAppStakesStillLoad() {
+        val goal = Gson().fromJson("{\"id\":\"g\",\"stakeText\":\"poem\"}", Goal::class.java)
+        assertNull(goal.appStake)
+        assertEquals(60, goal.minutes)
     }
 }

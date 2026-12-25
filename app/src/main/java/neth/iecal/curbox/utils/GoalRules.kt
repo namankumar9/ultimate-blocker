@@ -1,6 +1,8 @@
 package neth.iecal.curbox.utils
 
 import neth.iecal.curbox.data.models.Goal
+import neth.iecal.curbox.data.models.GoalAppStake
+import neth.iecal.curbox.data.models.GoalMiss
 import neth.iecal.curbox.data.models.GoalOutcome
 import neth.iecal.curbox.data.models.GoalRecord
 import neth.iecal.curbox.data.models.GoalResult
@@ -87,23 +89,71 @@ object GoalRules {
     }
 
     fun isTextAtRisk(goal: Goal, period: GoalPeriod): Boolean =
-        goal.stakeText.isNotEmpty() && (parseDay(goal.stakeSince)?.let { period.start > it } ?: true)
+        goal.stakeText.isNotEmpty() && isAfter(period, goal.stakeSince)
 
-    /** Marks the first miss that costs the staked text. After it there is nothing left to lose. */
+    private fun isAppStakeAtRisk(goal: Goal, period: GoalPeriod): Boolean =
+        goal.appStake?.let { isAfter(period, it.since) } ?: false
+
+    private fun isAfter(period: GoalPeriod, day: String): Boolean = parseDay(day)?.let { period.start > it } ?: true
+
+    /**
+     * Marks the first miss that costs the staked text. After it there is nothing left to lose.
+     * An app stake counts for the first miss too, or for all of them when the user chose that.
+     */
     fun results(goal: Goal, judged: List<Triple<GoalPeriod, Long, Long>>): List<GoalResult> {
         var isLost = false
+        var isAppStakeUsed = false
         return judged.map { (period, usedMs, unknownMs) ->
             val outcome = outcome(goal, usedMs, unknownMs)
             val losesText = !isLost && outcome == GoalOutcome.MISSED && isTextAtRisk(goal, period)
             isLost = isLost || losesText
+            val setsOffApp = !isAppStakeUsed && outcome == GoalOutcome.MISSED && isAppStakeAtRisk(goal, period)
+            isAppStakeUsed = isAppStakeUsed || (setsOffApp && goal.appStake?.isEveryMiss == false)
             GoalResult(
                 startDay = period.start.toString(),
                 endDay = period.end.toString(),
                 usedMinutes = (usedMs / 60_000L).toInt(),
                 outcome = outcome,
-                lostText = losesText
+                lostText = losesText,
+                appStakeLabel = if (setsOffApp) goal.appStake?.label.orEmpty() else ""
             )
         }
+    }
+
+    /** What the other app gets to know about the misses in [results] that set it off. */
+    fun misses(goal: Goal, results: List<GoalResult>): List<GoalMiss> {
+        val stake = goal.appStake ?: return emptyList()
+        return results.filter { it.appStakeLabel.isNotEmpty() }.map {
+            GoalMiss(
+                id = "${goal.id}.${it.startDay}.${it.endDay}",
+                packageName = stake.packageName,
+                signingCertificates = stake.signingCertificates,
+                stakeId = stake.stakeId,
+                label = stake.label,
+                payload = stake.payload,
+                goalId = goal.id,
+                goalName = goal.name,
+                isAtLeast = goal.isAtLeast,
+                targetMinutes = goal.minutes,
+                usedMinutes = it.usedMinutes,
+                startDay = it.startDay,
+                endDay = it.endDay
+            )
+        }
+    }
+
+    /**
+     * [goal] without the stakes that [results] used up. Also run on a waiting change of the goal.
+     * One that asks for every miss stays there, since the user wants it to go on.
+     */
+    fun withoutUsedStakes(goal: Goal, results: List<GoalResult>): Goal {
+        val lostText = results.any { it.lostText }
+        val usedApp = results.any { it.appStakeLabel.isNotEmpty() } && goal.appStake?.isEveryMiss == false
+        return goal.copy(
+            stakeText = if (lostText) "" else goal.stakeText,
+            stakeSince = if (lostText) "" else goal.stakeSince,
+            appStake = if (usedApp) null else goal.appStake
+        )
     }
 
     fun addResults(record: GoalRecord, results: List<GoalResult>): GoalRecord = record.copy(
@@ -127,6 +177,16 @@ object GoalRules {
         val endOk = newEnd == null || (oldEnd != null && newEnd >= oldEnd)
         val stakeOk = old.stakeText.isEmpty() ||
             (new.stakeText.contains(old.stakeText) && new.stakeSince <= old.stakeSince)
-        return amountOk && targetsOk && daysOk && startOk && endOk && stakeOk
+        return amountOk && targetsOk && daysOk && startOk && endOk && stakeOk &&
+            isSameOrStricter(old.appStake, new.appStake)
+    }
+
+    /** Any other details count as weaker, since only the other app knows what they mean. */
+    private fun isSameOrStricter(old: GoalAppStake?, new: GoalAppStake?): Boolean {
+        if (old == null) return true
+        if (new == null) return false
+        return old.packageName == new.packageName && old.signingCertificates == new.signingCertificates &&
+            old.stakeId == new.stakeId && old.payload == new.payload &&
+            (new.isEveryMiss || !old.isEveryMiss) && new.since <= old.since
     }
 }

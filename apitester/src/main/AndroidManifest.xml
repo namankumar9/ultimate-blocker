@@ -21,6 +21,16 @@
             android:name=".SampleRequirementActivity"
             android:exported="true" />
         <activity
+            android:name=".SampleStakeActivity"
+            android:exported="true" />
+        <service
+            android:name=".GoalMissService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="neth.iecal.curbox.api.GOAL_MISSED" />
+            </intent-filter>
+        </service>
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>

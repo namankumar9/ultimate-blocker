@@ -1274,7 +1274,7 @@
 
     <!-- Ultimate Blocker API permission screen -->
     <string name="api_permission_title">Allow access?</string>
-    <string name="api_permission_message">%1$s (%2$s) wants to control Ultimate Blocker. It can start focus sessions, turn blockers on or off, read your screen time and usage history, and provide unlock requirements. You can remove this any time.</string>
+    <string name="api_permission_message">%1$s (%2$s) wants to control Ultimate Blocker. It can start focus sessions, turn blockers on or off, read your screen time and usage history, provide unlock requirements, and offer things that happen when you miss a goal. You can remove this any time.</string>
     <string name="api_permission_allow">Allow</string>
     <string name="api_permission_deny">Deny</string>
 
@@ -2566,8 +2566,25 @@
     <string name="goal_ended">This goal has ended</string>
     <string name="goal_on_hold">On hold, because usage tracking is off</string>
     <string name="goal_stake_live">Miss it and your text is deleted</string>
-    <string name="goal_stake_lost">You missed, so your text is gone. The goal keeps going with nothing to lose.</string>
+    <string name="goal_stake_lost">You missed, so your text is gone. The goal keeps going.</string>
     <string name="goal_stake_none">Nothing to lose</string>
+    <string name="goal_app_stake_add">Add from another app: %1$s</string>
+    <string name="goal_app_stake_choose">Add from another app</string>
+    <string name="goal_app_stake_set">%1$s: %2$s</string>
+    <string name="goal_app_stake_from">%1$s (%2$s)</string>
+    <string name="goal_app_stake_first">First miss only</string>
+    <string name="goal_app_stake_every">Every miss</string>
+    <string name="goal_app_stake_hint_first">The first time you miss, Ultimate Blocker tells that app. After that this stake is used up, and you can add it again.</string>
+    <string name="goal_app_stake_hint_every">Each time you miss a day or week, Ultimate Blocker tells that app, until the goal ends or you remove this stake.</string>
+    <string name="goal_app_stake_edit">Change details</string>
+    <string name="goal_app_stake_remove">Remove</string>
+    <string name="goal_app_stake_gone">That app is not ready. Check that it is installed and allowed under Curbox API in Reducers.</string>
+    <string name="goal_app_stake_bad">That app did not send any details. Nothing was added.</string>
+    <string name="goal_app_stake_live_first">First miss: %1$s</string>
+    <string name="goal_app_stake_live_every">Every miss: %1$s</string>
+    <string name="goal_app_stake_used">You missed, so this was used: %1$s</string>
+    <string name="goal_app_stake_waiting">Not passed on yet: %1$s. Check that its app is installed and allowed.</string>
+    <string name="goal_history_app">%1$s. Used: %2$s</string>
     <string name="goal_waiting_edited">Gets changed</string>
     <string name="goal_delete_confirm">Delete this goal? Its history and any text you put up go with it.</string>
     <string name="goal_error_name">Give the goal a name.</string>

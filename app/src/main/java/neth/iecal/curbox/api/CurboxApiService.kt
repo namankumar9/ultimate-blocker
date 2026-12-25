@@ -91,8 +91,11 @@ class CurboxApiService : Service() {
         override fun list(kind: String?): String? {
             if (!callerAllowed()) return null
             return try {
+                // Capture Binder identity before entering any coroutine.
+                val callerPackages = packageManager.getPackagesForUid(Binder.getCallingUid()).orEmpty()
+                    .filter { ApiAuthStore.isAnyGranted(applicationContext, arrayOf(it)) }.toSet()
                 val data = runBlocking {
-                    CurboxApiCommands.list(applicationContext, kind)
+                    CurboxApiCommands.list(applicationContext, kind, callerPackages)
                 } ?: return null
                 gson.toJson(data)
             } catch (e: Exception) {
@@ -134,6 +137,14 @@ class CurboxApiService : Service() {
                     .drop(1)
                     .collect { notifyListeners(CHANGED_FOCUS_GROUPS) }
             }
+            // Version 8: a goal was missed, or an app confirmed a miss.
+            launch {
+                settings
+                    .map { s -> s.goalMisses.map { it.id } }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect { notifyListeners(CHANGED_GOAL_MISSES) }
+            }
         }
     }
 
@@ -171,5 +182,6 @@ class CurboxApiService : Service() {
         private const val TAG = "CurboxApiService"
         private const val CHANGED_FOCUS = "FOCUS"
         private const val CHANGED_FOCUS_GROUPS = "FOCUS_GROUPS"
+        private const val CHANGED_GOAL_MISSES = "GOAL_MISSES"
     }
 }

@@ -53,6 +53,8 @@ data class Settings(
     val blockedElements: List<BlockedElement> = emptyList(),
     val goals: List<Goal> = emptyList(),
     val goalRecords: List<GoalRecord> = emptyList(),
+    val goalStakeProviders: List<GoalStakeProvider> = emptyList(),
+    val goalMisses: List<GoalMiss> = emptyList(),
     val reelCounterOverlayConfig: ReelCounterOverlayConfig = ReelCounterOverlayConfig(),
     val nextWebsiteRecheckTime: Long = 0L,
     val serviceProtectionConfig: ServiceProtectionConfig = ServiceProtectionConfig(),

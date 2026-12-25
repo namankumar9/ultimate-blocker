@@ -23,8 +23,10 @@ import neth.iecal.curbox.blockers.uihider.ScriptPassword
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.Goal
+import neth.iecal.curbox.data.models.GoalMiss
 import neth.iecal.curbox.data.models.GoalRecord
 import neth.iecal.curbox.data.models.GoalResult
+import neth.iecal.curbox.data.models.GoalStakeProvider
 import neth.iecal.curbox.data.models.GhostAppsConfig
 import neth.iecal.curbox.data.models.MissedUsageGap
 import neth.iecal.curbox.data.models.KeywordBlocker
@@ -578,6 +580,8 @@ class DataStoreManager(private val context: Context) {
                 blockedElements = current.blockedElements,
                 goals = current.goals,
                 goalRecords = current.goalRecords,
+                goalStakeProviders = current.goalStakeProviders,
+                goalMisses = current.goalMisses,
                 nextWebsiteRecheckTime = current.nextWebsiteRecheckTime,
                 externalUnlockConditions = current.externalUnlockConditions,
                 settingsChangeDelayConfig2 = delayConfig,
@@ -1021,9 +1025,9 @@ class DataStoreManager(private val context: Context) {
     }
 
     /**
-     * Saves how [goal] went and deletes its text if it was lost, also from a change that still
-     * waits. Does nothing when the goal or its [record] changed since it was judged. The next
-     * check judges it again.
+     * Saves how [goal] went, deletes its text if it was lost, and notes the misses other apps have
+     * to be told about. Used up stakes also leave a change that still waits. Does nothing when the
+     * goal or its [record] changed since it was judged. The next check judges it again.
      */
     suspend fun saveGoalResults(goal: Goal, record: GoalRecord?, results: List<GoalResult>) {
         settingsDataStore.updateData { current ->
@@ -1032,23 +1036,47 @@ class DataStoreManager(private val context: Context) {
             }
             val updated = GoalRules.addResults(record ?: GoalRecord(goalId = goal.id), results)
             val goalIds = current.goals.map { it.id }.toSet()
-            val judged = current.copy(
-                goalRecords = current.goalRecords.filter { it.goalId != goal.id && it.goalId in goalIds } + updated
-            )
-            if (results.none { it.lostText }) return@updateData judged
-
-            fun List<Goal>.withoutText() =
-                map { if (it.id == goal.id) it.copy(stakeText = "", stakeSince = "") else it }
+            fun List<Goal>.withoutUsedStakes() =
+                map { if (it.id == goal.id) GoalRules.withoutUsedStakes(it, results) else it }
             val delayConfig = current.settingsChangeDelayConfig2
-            judged.copy(
-                goals = current.goals.withoutText(),
+            current.copy(
+                goalRecords = current.goalRecords.filter { it.goalId != goal.id && it.goalId in goalIds } + updated,
+                goalMisses = (current.goalMisses + GoalRules.misses(goal, results))
+                    .distinctBy { it.id }.takeLast(GoalMiss.MAX_WAITING),
+                goals = current.goals.withoutUsedStakes(),
                 settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = delayConfig.pendingChanges.map { change ->
                     if (change.field != GatedSettingsField.GOALS.name) return@map change
                     val waiting = withFieldValue(current, GatedSettingsField.GOALS, change.newValueJson)
                         ?: return@map change
-                    change.copy(newValueJson = gson.toJson(waiting.goals.withoutText()))
+                    change.copy(newValueJson = gson.toJson(waiting.goals.withoutUsedStakes()))
                 })
             )
+        }
+    }
+
+    /** Registering again updates the name and screen. Goals keep what the user agreed to. */
+    suspend fun registerGoalStakeProvider(provider: GoalStakeProvider) {
+        settingsDataStore.updateData { current ->
+            val others = current.goalStakeProviders.filterNot {
+                it.packageName == provider.packageName && it.id == provider.id
+            }
+            require(others.count { it.packageName == provider.packageName } < 20) { "Too many goal stakes" }
+            current.copy(goalStakeProviders = others + provider)
+        }
+    }
+
+    suspend fun removeGoalStakeProvider(packageName: String, id: String) {
+        settingsDataStore.updateData { current ->
+            current.copy(goalStakeProviders = current.goalStakeProviders.filterNot {
+                it.packageName == packageName && it.id == id
+            })
+        }
+    }
+
+    /** [packageName] has its own copy of the miss now. */
+    suspend fun removeGoalMiss(packageName: String, id: String) {
+        settingsDataStore.updateData { current ->
+            current.copy(goalMisses = current.goalMisses.filterNot { it.packageName == packageName && it.id == id })
         }
     }
 

@@ -12,4 +12,9 @@
     <string name="api_tester_installation">%1$s (%2$s)</string>
     <string name="api_tester_choose_installation">Choose a Curbox app</string>
     <string name="api_tester_requires_v3">%1$s needs API version 3 for this command. Update that Curbox app, or reopen the tester and connect to the updated installation.</string>
+    <string name="api_tester_register_stake">Register sample goal stake</string>
+    <string name="api_tester_remove_stake">Remove sample goal stake</string>
+    <string name="api_tester_list_misses">List goal misses</string>
+    <string name="api_tester_stake_label">Sample note</string>
+    <string name="api_tester_stake_title">Note to pass on after a miss</string>
 </resources>

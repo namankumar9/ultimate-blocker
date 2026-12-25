@@ -4,7 +4,7 @@ This document describes the public API implemented in this repository, including
 screen requirements and the security hardening in the current source. Use it as a reference when
 building an Android client or giving implementation instructions to a coding agent.
 
-**Current API version: `7`.** The transport is a local Android Binder service with an AIDL
+**Current API version: `8`.** The transport is a local Android Binder service with an AIDL
 interface. There is no HTTP server, web API, API key, OAuth flow, or remote endpoint. A browser,
 server, or desktop application needs an Android companion to use this API.
 
@@ -22,10 +22,11 @@ command, query, and list, and includes a sample unlock requirement provider.
 7. [Query reference](#query-reference)
 8. [List reference](#list-reference)
 9. [Custom unlock requirements](#custom-unlock-requirements)
-10. [Flavors and device capabilities](#flavors-and-device-capabilities)
-11. [Security model](#security-model)
-12. [Testing and troubleshooting](#testing-and-troubleshooting)
-13. [Implementation map](#implementation-map)
+10. [Goal stakes](#goal-stakes)
+11. [Flavors and device capabilities](#flavors-and-device-capabilities)
+12. [Security model](#security-model)
+13. [Testing and troubleshooting](#testing-and-troubleshooting)
+14. [Implementation map](#implementation-map)
 
 ## Capabilities and limits
 
@@ -43,6 +44,7 @@ An approved app can:
 - Get a callback when focus changes, and ask Curbox to keep it running (version 6).
 - Run or join a Pomodoro cycle, read its phase, and read, create, edit or delete focus groups'
   names, website and app lists, block mode and exit rule (version 7).
+- Offer a stake the user can add to a goal, and be told when that goal is missed (version 8).
 
 The API does **not** expose:
 
@@ -300,7 +302,9 @@ end time and group ID to `FOCUS_ACTIVE` and `STATUS`, and the optional `ends_at`
 `START_FOCUS`; older installations ignore `ends_at` and omit those fields. Version 5 adds the
 `USAGE_HISTORY` list. Version 6 adds change listeners and `HOST_COMPANION`. Version 7 adds Pomodoro
 fields to `START_FOCUS`, `FOCUS_ACTIVE` and `STATUS`, the `FOCUS_GROUP_DETAILS` list, `SAVE_FOCUS_GROUP`,
-`DELETE_FOCUS_GROUP`, and the `FOCUS_GROUPS` listener event. Check the version **before calling
+`DELETE_FOCUS_GROUP`, and the `FOCUS_GROUPS` listener event. Version 8 adds goal stakes:
+`REGISTER_GOAL_STAKE`, `REMOVE_GOAL_STAKE`, `CONFIRM_GOAL_MISS`, the `GOAL_MISSES` list, and the
+`GOAL_MISSES` listener event. Check the version **before calling
 methods or features an older installation may not implement**. A version number identifies the
 contract; it does not distinguish every security patch within a version.
 
@@ -572,6 +576,7 @@ Do not rely on array order, assume an item exists, or use a group name as a uniq
 | `AUTO_DND_GROUPS` | `id`: string, `name`: string, `autoTurnOnDnd`: boolean |
 | `UI_HIDER_SCRIPTS` | `id`: string, `label`: string, `packageName`: string, `isEnabled`: boolean |
 | `UNLOCK_CONDITIONS` | `packageName`: string, `id`: string, `label`: string, `activityName`: string, `signingCertificates`: array of strings |
+| `GOAL_MISSES` | Version 8. The caller's own misses only. See [Goal stakes](#goal-stakes). |
 | `USAGE_HISTORY` | Version 5. `date`: ISO `yyyy-MM-dd` string, `screenTimeMs`: integer, `apps`: array of `{packageName, label, ms, launches}`, `websites`: array of `{domain, ms}` |
 
 Focus `blockMode` is `BLOCK_SELECTED` or `BLOCK_ALL_EXCEPT_SELECTED`. The `websites` count is the
@@ -880,6 +885,84 @@ local registration list. A synced warning configuration still requires its exact
 matching signatures, and local API approval on the receiving installation. Sync does not grant API
 access or install the provider app.
 
+## Goal stakes
+
+Version 8. A goal in Curbox is an amount of time to spend on apps and websites. An approved app can
+offer something that happens when the user misses one, such as sending a mail. Curbox shows the
+offer only while an approved app has one registered. It never learns what the stake does.
+
+### Offer a stake
+
+Send `REGISTER_GOAL_STAKE` with `id`, `label` and `activity`. The fields have the same rules as an
+[unlock requirement](#register), with at most 20 per app. Registering the same `id` again updates
+its label and activity. `REMOVE_GOAL_STAKE` with the `id` takes the offer back. Goals that already
+use it keep it, and their misses still wait for you.
+
+### Set up activity
+
+When the user adds the stake or changes its details, Curbox opens your activity for result:
+
+| Request field | Value |
+| --- | --- |
+| Action | `neth.iecal.curbox.api.SET_UP_GOAL_STAKE` |
+| String extra `stake_id` | The registered ID |
+| String extra `goal_name` | The goal's name as typed so far, possibly empty |
+| String extra `payload` | The current details, absent for a new stake |
+
+Return `RESULT_OK` with these extras, or `RESULT_CANCELED` to change nothing:
+
+| Result extra | Rules |
+| --- | --- |
+| `payload` | Everything you need to act on a miss, such as an address and a message. 1 to 4,000 characters, in any format. |
+| `summary` | The same in a few words the user can read, at most 200 characters. |
+
+**Keep the details in the payload, not only in your app.** Curbox stores it with the goal, so
+changing it waits for the user's settings change delay. Details kept in your app could be swapped
+right before a miss. Check `callingPackage`, as for unlock requirements. Do not put secrets such as
+a mail password in the payload.
+
+The user picks in Curbox whether the stake counts for the first miss only, after which it is used
+up, or for every miss. You do not have to do anything for either.
+
+### Collect misses
+
+Days are judged some time after midnight, and only while Curbox's blocker service runs. A day that
+Curbox could not judge, because it was off, is not a miss. When a miss sets off your stake, Curbox
+saves it and then binds your exported service for this action for up to 2 minutes:
+
+```xml
+<service
+    android:name=".GoalMissService"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="neth.iecal.curbox.api.GOAL_MISSED" />
+    </intent-filter>
+</service>
+```
+
+Nothing is sent over that binding, and any app can bind it, so use it only as a hint. Then:
+
+1. Bind the Curbox API and call `list("GOAL_MISSES")`.
+2. Save each miss in your own storage. Skip an `id` you already have.
+3. Call `CONFIRM_GOAL_MISS` with that `id`. Curbox deletes its copy.
+4. Do the work from your own copy, for example with WorkManager once there is a network.
+
+Confirm only after saving. A miss you do not confirm stays in the list, and Curbox binds you again
+about every 30 minutes while the phone is in use. It keeps the latest 60 misses. Also read the list when your
+app starts. Several days can be judged at once, so consider combining misses that arrive together.
+Keep the IDs you handled, so that a repeat is never acted on twice.
+
+```json
+[{"id":"goal-id.2026-12-25.2026-12-25","stakeId":"mail","payload":"your own text","goalId":"goal-id","goalName":"Study","isAtLeast":true,"targetMinutes":30,"usedMinutes":12,"startDay":"2026-12-25","endDay":"2026-12-25"}]
+```
+
+`startDay` and `endDay` are ISO dates and differ for weekly goals. `isAtLeast` is false when the
+target was a maximum. An app only sees its own misses, and only while it is approved and signed with
+the key it had when the user added the stake. If access is revoked or the app is removed, misses
+wait until it is approved again.
+
+`GoalMissService` and `SampleStakeActivity` in `:apitester` show the whole flow.
+
 ## Flavors and device capabilities
 
 | Capability | `full` | `playstore` | `fdroid` |
@@ -944,7 +1027,7 @@ services. Use ordinary installation and manual accessibility setup if you need t
 In API Tester:
 
 1. Tap **Connect** and select the intended Curbox installation if prompted.
-2. Check the log for the selected package and `apiVersion=5`.
+2. Check the log for the selected package and `apiVersion=8`.
 3. Tap **Request permission** and approve in that same Curbox installation.
 4. Check `isGranted`, list groups, and send a command.
 5. Use **Dump everything** to inspect all list kinds and today's usage queries.
@@ -953,6 +1036,8 @@ For provider testing, tap **Register sample requirement**, select **Sample pract
 Curbox group's warning settings, trigger that group's block, and tap **Check requirement**. Approve
 or deny in the sample provider. Use **List requirements** to inspect the registration and **Remove
 sample requirement** to verify that a saved group remains blocked without its provider definition.
+For goal stakes, tap **Register sample goal stake** and add **Sample note** to a goal in Curbox. After
+a miss, `adb logcat -s GoalMissService` shows it being collected.
 The sample checks no real location or practice data.
 
 ### Suggested integration checks
@@ -1025,6 +1110,7 @@ replace testing the real provider Activity handoff and cross-process blocker lif
 | [`ApiPermissionActivity.kt`](app/src/main/java/neth/iecal/curbox/api/ApiPermissionActivity.kt) | User approval and verified Activity caller |
 | [`ApiPackageIdentity.kt`](app/src/main/java/neth/iecal/curbox/api/ApiPackageIdentity.kt) | APK signing certificate hashes |
 | [`ExternalUnlockProviders.kt`](app/src/main/java/neth/iecal/curbox/api/ExternalUnlockProviders.kt) | Registration validation, provider availability, and explicit check intent |
+| [`GoalStakes.kt`](app/src/main/java/neth/iecal/curbox/api/GoalStakes.kt) | Goal stake offers, set up intent, who may read a miss, and waking the other app |
 | [`ExternalUnlockAttempt.kt`](app/src/main/java/neth/iecal/curbox/api/ExternalUnlockAttempt.kt) | One-use request ID, expiry, and authorization revision matching |
 | [`ApiRestrictionPolicy.kt`](app/src/main/java/neth/iecal/curbox/api/ApiRestrictionPolicy.kt) | Protected focus and current warning configuration checks |
 | [`WarningActivity.kt`](app/src/main/java/neth/iecal/curbox/ui/activity/WarningActivity.kt) | Provider Activity launch/result and existing unlock flow |

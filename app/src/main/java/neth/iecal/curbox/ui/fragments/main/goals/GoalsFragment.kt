@@ -38,7 +38,13 @@ import java.time.LocalDate
 /** The goals and how today or this week is going. Usage opens from its menu. */
 class GoalsFragment : Fragment() {
 
-    private data class Shown(val goal: Goal, val record: GoalRecord?, val isTracked: Boolean)
+    private data class Shown(
+        val goal: Goal,
+        val record: GoalRecord?,
+        val isTracked: Boolean,
+        /** The app stake that has not been told about a miss yet. */
+        val waitingLabel: String?
+    )
     private data class Item(val shown: Shown, val usedMs: Long, val today: LocalDate)
 
     private var _binding: FragmentGoalsBinding? = null
@@ -75,7 +81,8 @@ class GoalsFragment : Fragment() {
                             Shown(
                                 goal,
                                 settings.goalRecords.find { it.goalId == goal.id },
-                                GoalJudge.isTracked(goal, settings)
+                                GoalJudge.isTracked(goal, settings),
+                                settings.goalMisses.lastOrNull { it.goalId == goal.id }?.label
                             )
                         }
                     }
@@ -135,14 +142,8 @@ class GoalsFragment : Fragment() {
                 next != null -> context.getString(R.string.goal_counts_from, goalDate(next.start))
                 else -> context.getString(R.string.goal_ended)
             }
-            textStake.isVisible = !hasEnded
-            textStake.setText(
-                when {
-                    goal.stakeText.isNotEmpty() -> R.string.goal_stake_live
-                    shown.record?.results?.any { it.lostText } == true -> R.string.goal_stake_lost
-                    else -> R.string.goal_stake_none
-                }
-            )
+            textStake.isVisible = !hasEnded || shown.waitingLabel != null
+            textStake.text = context.goalStakeText(goal, shown.record?.results.orEmpty(), shown.waitingLabel)
             root.setOnClickListener {
                 parentFragmentManager.openScreen(EditGoalFragment.newInstance(goal.id))
             }

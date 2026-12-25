@@ -29,6 +29,26 @@ internal fun Context.goalSummary(goal: Goal): String {
     return getString(R.string.goal_summary_days, kind, time, days)
 }
 
+/** What is at stake or was lost, one line for each. */
+internal fun Context.goalStakeText(goal: Goal, results: List<GoalResult>, waitingLabel: String?): String {
+    val usedApp = results.lastOrNull { it.appStakeLabel.isNotEmpty() }?.appStakeLabel
+    val lines = listOfNotNull(
+        when {
+            goal.stakeText.isNotEmpty() -> getString(R.string.goal_stake_live)
+            results.any { it.lostText } -> getString(R.string.goal_stake_lost)
+            else -> null
+        },
+        goal.appStake?.let {
+            getString(
+                if (it.isEveryMiss) R.string.goal_app_stake_live_every else R.string.goal_app_stake_live_first,
+                it.label
+            )
+        } ?: usedApp?.let { getString(R.string.goal_app_stake_used, it) },
+        waitingLabel?.let { getString(R.string.goal_app_stake_waiting, it) }
+    )
+    return lines.joinToString("\n").ifEmpty { getString(R.string.goal_stake_none) }
+}
+
 internal fun Context.goalResultText(result: GoalResult): String {
     val start = GoalRules.parseDay(result.startDay)?.let(::goalDate).orEmpty()
     val date = if (result.startDay == result.endDay) start
@@ -39,5 +59,7 @@ internal fun Context.goalResultText(result: GoalResult): String {
         result.outcome == GoalOutcome.MISSED -> R.string.goal_history_missed
         else -> R.string.goal_history_unchecked
     }
-    return getString(text, date, goalTime(result.usedMinutes))
+    val line = getString(text, date, goalTime(result.usedMinutes))
+    return if (result.appStakeLabel.isEmpty()) line
+    else getString(R.string.goal_history_app, line, result.appStakeLabel)
 }

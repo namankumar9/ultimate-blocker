@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
+import neth.iecal.curbox.api.GoalStakes
 import neth.iecal.curbox.utils.DataStoreManager
 import neth.iecal.curbox.utils.GoalJudge
 import neth.iecal.curbox.utils.ServiceProtectionManager
@@ -41,6 +42,7 @@ open class BaseBlockingService : AccessibilityService() {
 
     private val protectionScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var lastHeartbeatMs = 0L
+    private val goalStakeWaker by lazy { GoalStakes.Waker(this) }
     private val connectedAtMs = SystemClock.uptimeMillis()
 
     var lastBackPressTimeStamp: Long =
@@ -116,6 +118,7 @@ open class BaseBlockingService : AccessibilityService() {
         if (SystemClock.uptimeMillis() - connectedAtMs < 60_000L) return
         try {
             GoalJudge.judgeDue(this, dataStoreManager)
+            goalStakeWaker.wake(dataStoreManager.settings.first().goalMisses)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -171,6 +174,11 @@ open class BaseBlockingService : AccessibilityService() {
         try {
             protectionScope.cancel()
         } catch (_: Exception) {
+        }
+        try {
+            goalStakeWaker.stop()
+        } catch (e: Exception) {
+            CrashLogger(this).logNonFatalError(e)
         }
     }
 

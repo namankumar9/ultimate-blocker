@@ -24,7 +24,9 @@ data class Goal(
     /** The text that is deleted for good on a miss. Empty when nothing is at stake. */
     val stakeText: String = "",
     /** Only days and weeks that begin after this one can cost the text. */
-    val stakeSince: String = ""
+    val stakeSince: String = "",
+    /** What another app does on a miss. Can stand next to [stakeText]. */
+    val appStake: GoalAppStake? = null
 ) {
     companion object {
         val ALL_DAYS = (0..6).toList()
@@ -40,7 +42,9 @@ data class GoalResult(
     val endDay: String = "",
     val usedMinutes: Int = 0,
     val outcome: GoalOutcome = GoalOutcome.UNCHECKED,
-    val lostText: Boolean = false
+    val lostText: Boolean = false,
+    /** The name of the app stake this miss set off, or empty. */
+    val appStakeLabel: String = ""
 )
 
 /** How a goal went so far. Kept apart from [Goal], since goals can wait for the change delay. */

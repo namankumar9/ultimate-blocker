@@ -120,6 +120,18 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btn_list_conditions).setOnClickListener { list("UNLOCK_CONDITIONS") }
 
+        findViewById<Button>(R.id.btn_register_stake).setOnClickListener {
+            exec("REGISTER_GOAL_STAKE", Bundle().apply {
+                putString("id", "sample_note")
+                putString("label", getString(R.string.api_tester_stake_label))
+                putString("activity", "$packageName.SampleStakeActivity")
+            })
+        }
+        findViewById<Button>(R.id.btn_remove_stake).setOnClickListener {
+            exec("REMOVE_GOAL_STAKE", Bundle().apply { putString("id", "sample_note") })
+        }
+        findViewById<Button>(R.id.btn_list_misses).setOnClickListener { list("GOAL_MISSES") }
+
         findViewById<Button>(R.id.btn_clear).setOnClickListener { logView.text = "" }
 
         log("Ready. Tap Connect, then Request permission, then run a command.")

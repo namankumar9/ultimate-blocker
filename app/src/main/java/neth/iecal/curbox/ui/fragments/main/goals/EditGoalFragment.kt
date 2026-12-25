@@ -21,11 +21,16 @@ import com.google.android.material.datepicker.DateValidatorPointForward
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
+import neth.iecal.curbox.api.GoalStakes
 import neth.iecal.curbox.data.models.Goal
+import neth.iecal.curbox.data.models.GoalAppStake
+import neth.iecal.curbox.data.models.GoalStakeProvider
 import neth.iecal.curbox.databinding.FragmentEditGoalBinding
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
 import neth.iecal.curbox.utils.DataStoreManager
@@ -46,6 +51,10 @@ class EditGoalFragment : Fragment() {
         var days = Goal.ALL_DAYS.toSet()
         var startDay = ""
         var endDay = ""
+        var appStake: GoalAppStake? = null
+        var stakeProviders = listOf<GoalStakeProvider>()
+        /** Whose screen is open. */
+        var askedProvider: GoalStakeProvider? = null
     }
 
     private var _binding: FragmentEditGoalBinding? = null
@@ -56,6 +65,19 @@ class EditGoalFragment : Fragment() {
     private val selectApps = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
         state.packages = result.data?.getStringArrayListExtra("SELECTED_APPS") ?: return@registerForActivityResult
+        if (_binding != null) showChoices()
+    }
+
+    private val setUpAppStake = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val provider = state.askedProvider ?: return@registerForActivityResult
+        state.askedProvider = null
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val stake = GoalStakes.readSetUp(provider, result.data)
+        if (stake == null) {
+            Toast.makeText(requireContext(), R.string.goal_app_stake_bad, Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        state.appStake = stake
         if (_binding != null) showChoices()
     }
 
@@ -73,6 +95,8 @@ class EditGoalFragment : Fragment() {
             })
         }
         binding.togglePeriod.addOnButtonCheckedListener { _, _, _ -> showChoices() }
+        binding.toggleAppStake.addOnButtonCheckedListener { _, _, _ -> showChoices() }
+        binding.btnAppStake.setOnClickListener { onAppStakeTapped() }
         binding.btnStart.setOnClickListener { pickDate(state.startDay) { state.startDay = it } }
         binding.btnEnd.setOnClickListener { pickDate(state.endDay) { state.endDay = it } }
         binding.fabSave.setOnClickListener { save() }
@@ -89,6 +113,10 @@ class EditGoalFragment : Fragment() {
                 }
                 if (!state.isLoaded) goal?.let(::fill)
                 showHistory(goalId)
+            }
+            val context = requireContext().applicationContext
+            state.stakeProviders = withContext(Dispatchers.IO) {
+                dataStore.settings.first().goalStakeProviders.filter { GoalStakes.isAvailable(context, it) }
             }
             state.isLoaded = true
             addDayChips()
@@ -107,6 +135,7 @@ class EditGoalFragment : Fragment() {
         state.days = goal.days.toSet()
         state.startDay = goal.startDay
         state.endDay = goal.endDay
+        state.appStake = goal.appStake
         val inHours = goal.minutes >= 60 && goal.minutes % 30 == 0
         binding.editName.setText(goal.name)
         binding.editWebsites.setText(goal.websites.joinToString("\n"))
@@ -115,6 +144,7 @@ class EditGoalFragment : Fragment() {
             else (goal.minutes / 60.0).toString().removeSuffix(".0")
         )
         binding.editStake.setText(goal.stakeText)
+        if (goal.appStake?.isEveryMiss == true) binding.toggleAppStake.check(R.id.btn_every_miss)
         binding.toggleKind.check(if (goal.isAtLeast) R.id.btn_at_least else R.id.btn_at_most)
         binding.toggleUnit.check(if (inHours) R.id.btn_hours else R.id.btn_minutes)
         binding.togglePeriod.check(if (goal.isWeekly) R.id.btn_weekly else R.id.btn_daily)
@@ -152,6 +182,62 @@ class EditGoalFragment : Fragment() {
         }
         binding.btnEnd.text = GoalRules.parseDay(state.endDay)
             ?.let { getString(R.string.goal_ends, goalDate(it)) } ?: getString(R.string.goal_ends_never)
+        showAppStake()
+    }
+
+    private fun showAppStake() {
+        val stake = state.appStake
+        val isEveryMiss = binding.toggleAppStake.checkedButtonId == R.id.btn_every_miss
+        binding.sectionAppStake.isVisible = stake != null || state.stakeProviders.isNotEmpty()
+        binding.toggleAppStake.isVisible = stake != null
+        binding.textAppStakeHint.isVisible = stake != null
+        binding.textAppStakeHint.setText(
+            if (isEveryMiss) R.string.goal_app_stake_hint_every else R.string.goal_app_stake_hint_first
+        )
+        binding.btnAppStake.text = when {
+            stake != null && stake.summary.isEmpty() -> stake.label
+            stake != null -> getString(R.string.goal_app_stake_set, stake.label, stake.summary)
+            state.stakeProviders.size == 1 ->
+                getString(R.string.goal_app_stake_add, state.stakeProviders.single().label)
+            else -> getString(R.string.goal_app_stake_choose)
+        }
+    }
+
+    private fun onAppStakeTapped() {
+        val stake = state.appStake
+        val providers = state.stakeProviders
+        val dialog = MaterialAlertDialogBuilder(requireContext()).setNegativeButton(R.string.cancel, null)
+        when {
+            stake != null -> dialog.setTitle(stake.label).setItems(
+                arrayOf(getString(R.string.goal_app_stake_edit), getString(R.string.goal_app_stake_remove))
+            ) { _, choice ->
+                if (choice == 0) {
+                    openAppStake(providers.find { it.packageName == stake.packageName && it.id == stake.stakeId })
+                } else {
+                    state.appStake = null
+                    showChoices()
+                }
+            }.show()
+            providers.size == 1 -> openAppStake(providers.single())
+            else -> dialog.setTitle(R.string.goal_app_stake_choose).setItems(
+                providers.map { getString(R.string.goal_app_stake_from, it.label, it.packageName) }.toTypedArray()
+            ) { _, choice -> openAppStake(providers[choice]) }.show()
+        }
+    }
+
+    private fun openAppStake(provider: GoalStakeProvider?) {
+        val context = requireContext()
+        try {
+            requireNotNull(provider)
+            require(GoalStakes.isAvailable(context, provider))
+            state.askedProvider = provider
+            setUpAppStake.launch(
+                GoalStakes.setUpIntent(provider, binding.editName.text.toString().trim(), state.appStake)
+            )
+        } catch (_: Exception) {
+            state.askedProvider = null
+            Toast.makeText(context, R.string.goal_app_stake_gone, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun pickDate(current: String, onPicked: (String) -> Unit) {
@@ -207,12 +293,13 @@ class EditGoalFragment : Fragment() {
         // Days that passed under another kind of goal, or after it ended, are not judged by the new one.
         val startsOver = old == null || old.isWeekly != isWeekly || GoalRules.hasEnded(old, today)
         val startDay = if (startsOver && state.startDay < today.toString()) "" else state.startDay
+        // A new goal that was set to start today puts its stakes up for today too.
+        val newStakeSince = if (old == null && startDay == today.toString()) today.minusDays(1).toString()
+        else today.toString()
         val stakeSince = when {
             stake.isEmpty() -> ""
             old != null && old.stakeText.isNotEmpty() -> old.stakeSince
-            // A new goal that was set to start today puts the text up for today too.
-            old == null && startDay == today.toString() -> today.minusDays(1).toString()
-            else -> today.toString()
+            else -> newStakeSince
         }
         val goal = Goal(
             id = old?.id ?: UUID.randomUUID().toString(),
@@ -227,7 +314,11 @@ class EditGoalFragment : Fragment() {
             startDay = startDay,
             endDay = state.endDay,
             stakeText = stake,
-            stakeSince = stakeSince
+            stakeSince = stakeSince,
+            appStake = state.appStake?.copy(
+                isEveryMiss = binding.toggleAppStake.checkedButtonId == R.id.btn_every_miss,
+                since = old?.appStake?.since ?: newStakeSince
+            )
         )
         if (GoalRules.nextPeriod(goal, today) == null) return fail(R.string.goal_error_dates)
         return goal

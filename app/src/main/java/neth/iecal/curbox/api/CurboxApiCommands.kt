@@ -76,6 +76,11 @@ object CurboxApiCommands {
                 ApiCommand.HOST_COMPANION -> CompanionHost.request(app, callerPackage, enable)
                 ApiCommand.SAVE_FOCUS_GROUP -> saveFocusGroup(app, dataStore, target, args)
                 ApiCommand.DELETE_FOCUS_GROUP -> deleteFocusGroup(app, dataStore, target)
+                ApiCommand.REGISTER_GOAL_STAKE -> GoalStakes.register(app, callerPackage, args)
+                ApiCommand.REMOVE_GOAL_STAKE -> dataStore.removeGoalStakeProvider(
+                    callerPackage, args.getString("id").orEmpty()
+                )
+                ApiCommand.CONFIRM_GOAL_MISS -> dataStore.removeGoalMiss(callerPackage, args.getString("id").orEmpty())
             }
             true
         } catch (e: CancellationException) {
@@ -372,7 +377,8 @@ object CurboxApiCommands {
      * with [runCommand]; STATUS returns a snapshot of every global toggle and the active focus.
      * Returns a List (or a Map for STATUS) ready to be serialized, or null if the kind is unknown.
      */
-    suspend fun list(context: Context, kindName: String?): Any? {
+    /** [callerPackages] are the allowed packages of the calling app. */
+    suspend fun list(context: Context, kindName: String?, callerPackages: Set<String>): Any? {
         val kind = ApiList.fromNameOrNull(kindName) ?: return null
         val app = context.applicationContext
         val settings = DataStoreManager(app).settings.first()
@@ -449,6 +455,21 @@ object CurboxApiCommands {
                     "label" to s.label,
                     "packageName" to s.packageName,
                     "isEnabled" to s.isEnabled
+                )
+            }
+
+            ApiList.GOAL_MISSES -> GoalStakes.missesFor(app, settings.goalMisses, callerPackages).map { m ->
+                linkedMapOf(
+                    "id" to m.id,
+                    "stakeId" to m.stakeId,
+                    "payload" to m.payload,
+                    "goalId" to m.goalId,
+                    "goalName" to m.goalName,
+                    "isAtLeast" to m.isAtLeast,
+                    "targetMinutes" to m.targetMinutes,
+                    "usedMinutes" to m.usedMinutes,
+                    "startDay" to m.startDay,
+                    "endDay" to m.endDay
                 )
             }
 

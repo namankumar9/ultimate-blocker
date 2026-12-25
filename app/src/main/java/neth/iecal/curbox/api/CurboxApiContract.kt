@@ -9,7 +9,7 @@ package neth.iecal.curbox.api
  */
 object CurboxApiContract {
 
-    const val API_VERSION = 7
+    const val API_VERSION = 8
 
     // Argument keys placed in the Bundle passed to execute().
     const val ARG_TARGET = "target"
@@ -82,7 +82,12 @@ enum class ApiCommand {
     /** Since version 7: creates or updates a focus group's name, websites, mode and exit rule. */
     SAVE_FOCUS_GROUP,
     /** Since version 7: removes a focus group that is not in use. */
-    DELETE_FOCUS_GROUP;
+    DELETE_FOCUS_GROUP,
+    /** Since version 8: offers a stake the user can add to a goal, and takes the offer back. */
+    REGISTER_GOAL_STAKE,
+    REMOVE_GOAL_STAKE,
+    /** Since version 8: the caller has saved a miss from GOAL_MISSES and will act on it. */
+    CONFIRM_GOAL_MISS;
 
     companion object {
         fun fromNameOrNull(name: String?): ApiCommand? = entries.firstOrNull { it.name == name }
@@ -117,7 +122,9 @@ enum class ApiList {
     /** Since version 5: daily app and website totals for the retained days. */
     USAGE_HISTORY,
     /** Since version 7: focus groups with their website lists, for companions that share them. */
-    FOCUS_GROUP_DETAILS;
+    FOCUS_GROUP_DETAILS,
+    /** Since version 8: missed goals the caller has to act on. Never those of another app. */
+    GOAL_MISSES;
 
     companion object {
         fun fromNameOrNull(name: String?): ApiList? = entries.firstOrNull { it.name == name }
