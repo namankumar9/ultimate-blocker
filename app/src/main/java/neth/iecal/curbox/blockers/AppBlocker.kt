@@ -161,6 +161,8 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
     private val locationConfigs = ConcurrentHashMap<String, AppGroupLocationConfig>()
     // Ids of location groups whose place rule currently allows blocking.
     @Volatile private var locationAllowedGroups: Set<String> = emptySet()
+    /** Called when a move switched some group's place rule on or off. */
+    var onPlaceRulesChanged: (() -> Unit)? = null
 
     private val ignoredApps = mutableListOf("com.android.systemui")
 
@@ -413,6 +415,10 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
 
                     try {
                         val config = group.config ?: return@forEach
+                        // Groups with only websites need the phone's position too.
+                        if (group.locationConfig.isInEffect) {
+                            newLocationConfigs[group.id] = group.locationConfig
+                        }
                         val groupPackages = group.selectedPackages.map(String::trim)
                         // A group with only websites has nothing to block here. KeywordBlocker handles it.
                         if (groupPackages.isEmpty()) return@forEach
@@ -424,9 +430,6 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
                             group.warningScreenConfig,
                             group.locationConfig
                         )
-                        if (group.locationConfig.isInEffect) {
-                            newLocationConfigs[group.id] = group.locationConfig
-                        }
                         groupPackages.forEach { pkg ->
                             newBlockedAppsList.getOrPut(pkg) { mutableListOf() }.add(entry)
                         }
@@ -563,14 +566,15 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
     }
 
     /**
-     * True when the group blocks its apps right now: its schedule is on, it is not in cooldown,
-     * and it either blocks on every open or its usage limit is used up.
+     * True when the group blocks its apps right now: its schedule is on, its place rule allows it,
+     * it is not in cooldown, and it either blocks on every open or its usage limit is used up.
      */
     private suspend fun isEntryBlocked(entry: AppGroupEntry, now: Long): Boolean =
         !isGroupInCooldown(entry.groupId, now) && isEntryRestricting(entry, now)
 
     /** Like [isEntryBlocked], but also true while the user has unlocked the group for a while. */
     private suspend fun isEntryRestricting(entry: AppGroupEntry, now: Long): Boolean {
+        if (!isLocationAllowed(entry.location)) return false
         val activeWindow = entry.config.schedule.activeWindow(now) ?: return false
         if (entry.warningConfig.isOnOpenConfig) return true
         val usage = GroupUsage.between(
@@ -713,7 +717,8 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
         handler.postDelayed(runnable, delayMillis)
     }
 
-    private fun isLocationAllowed(location: AppGroupLocationConfig): Boolean {
+    /** Whether a group with this place rule may block where the phone is now. */
+    fun isLocationAllowed(location: AppGroupLocationConfig): Boolean {
         val monitor = locationMonitor ?: return location.allowsBlockingAt(null, null)
         if (location.blockOutside && !monitor.canTrack()) return location.allowsBlockingAt(null, null)
         return location.allowsBlockingAt(monitor.latitude, monitor.longitude)
@@ -728,11 +733,13 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
         if (locationConfigs.isEmpty()) monitor.stop() else monitor.start()
     }
 
-    /** Rechecks the open app only when a move switched some group's place rule on or off. */
+    /** Rechecks what is blocked only when a move switched some group's place rule on or off. */
     private fun onLocationChanged() {
         val allowed = computeLocationAllowedGroups()
         if (allowed == locationAllowedGroups) return
         locationAllowedGroups = allowed
+        refreshLauncherSuspension()
+        onPlaceRulesChanged?.invoke()
         try {
             val currentPackage = service.rootInActiveWindow?.packageName?.toString() ?: return
             lastPackage = ""

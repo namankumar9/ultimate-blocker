@@ -38,6 +38,7 @@ import neth.iecal.curbox.data.db.WebsiteStatsEntity
 import neth.iecal.curbox.data.models.AppUsageConfig
 import neth.iecal.curbox.data.models.FocusBlockMode
 import neth.iecal.curbox.data.models.AppGroup
+import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.hasWebsites
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
 import neth.iecal.curbox.hardcoded.URL_BAR_ID_LIST
@@ -59,7 +60,10 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
-class KeywordBlocker : BaseBlocker() {
+/** [isLocationAllowed] tells whether a group's place rule lets it block where the phone is now. */
+class KeywordBlocker(
+    private val isLocationAllowed: (AppGroupLocationConfig) -> Boolean = { true }
+) : BaseBlocker() {
 
     private val blockerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var destroyed = false
@@ -243,7 +247,7 @@ class KeywordBlocker : BaseBlocker() {
                 if (cooldownEnd > now) return@filter false
                 else removeCooldownFrom(group.id)
             }
-            true
+            isLocationAllowed(group.locationConfig)
         }
 
         for (group in eligible) {
@@ -473,6 +477,12 @@ class KeywordBlocker : BaseBlocker() {
                 }
             }
         }
+    }
+
+    /** Rechecks the open website after the phone moved into or out of a group's places. */
+    fun onPlaceRulesChanged() {
+        if (destroyed || !isTurnedOn) return
+        blockerScope.launch { reevaluateCurrentWebsite() }
     }
 
     private fun reevaluateCurrentWebsite() {

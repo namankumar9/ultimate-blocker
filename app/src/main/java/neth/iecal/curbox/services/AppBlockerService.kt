@@ -50,7 +50,7 @@ class AppBlockerService : BaseBlockingService() {
     private val autoDnd = AutoDnd()
     private val reelBlocker = ReelBlocker()
     private val reelScriptRunner = ReelScriptRunner()
-    private var keywordBlocker = KeywordBlocker()
+    private var keywordBlocker = KeywordBlocker(appBlocker::isLocationAllowed)
     private val uiHider = UiHider()
     private val nodePicker = NodePicker()
 
@@ -232,6 +232,7 @@ class AppBlockerService : BaseBlockingService() {
         super.onServiceConnected()
         launcherSuspender.setup(this)
         launcherSuspender.onEnabled = { appBlocker.refreshLauncherSuspension() }
+        appBlocker.onPlaceRulesChanged = { keywordBlocker.onPlaceRulesChanged() }
         appBlocker.setupAppBlocker(this)
         focusModeBlocker.setupFocusMode(this)
         autoDnd.setup(this)

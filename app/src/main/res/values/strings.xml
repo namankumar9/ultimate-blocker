@@ -444,6 +444,7 @@
     <string name="location_mode_outside">Everywhere else</string>
     <string name="location_outside_hint">This group blocks everywhere except these places. For example, block games unless you are at home. If Ultimate Blocker cannot tell where you are, it blocks.</string>
     <string name="location_only_here_hint">This group blocks only while you are at one of these places. For example, block games while you are at work.</string>
+    <string name="location_usage_counts_everywhere">If this group has a usage limit, the time you spend anywhere counts toward it, not only the time at these places.</string>
     <string name="location_no_places">No places yet. Add one below. Until you do, this group blocks everywhere.</string>
     <string name="location_add_current">Add where I am now</string>
     <string name="location_add_coordinates">Add by coordinates</string>
