@@ -1,0 +1,5 @@
+NEW:
+• UI Hider 2. Pick any button, tab, or area in an app, with no scripts, and add it to a block in App Pause. For example, block the Updates tab in WhatsApp and keep your chats. The block's hours, delay, password, and unlock steps count for it too. If a blocked tab opens anyway, you are sent back to the tab you came from.
+
+FIXED:
+• Place rules now also work for websites and for groups with a usage limit.
