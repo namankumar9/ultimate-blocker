@@ -78,8 +78,8 @@ android {
         applicationId = "app.ultimateblocker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "7.27"
+        versionCode = 35
+        versionName = "7.28"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "app_name", "Ultimate Blocker")
         // Changelogs are named by this code in every flavor, even where the flavor's own code differs.

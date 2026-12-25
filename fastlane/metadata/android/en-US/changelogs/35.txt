@@ -1,0 +1,6 @@
+NEW:
+• Goals. Spend at least, or at most, some time on apps and websites, each day, on days you pick, or each week. You can put up some text to lose. Miss the goal and it is deleted for good.
+
+CHANGED:
+• Usage moved into the menu at the top of the new Goals tab.
+• The Edge switch in Reducers now says that it also turns on website time tracking.
