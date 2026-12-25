@@ -81,6 +81,7 @@ object SettingsBackupCodec {
         val portable = portableSettings(settings)
         return portable.copy(
             uiHiderConfig = if (supportsUiHider) portable.uiHiderConfig else UiHiderConfig(),
+            blockedElements = if (supportsUiHider) portable.blockedElements else emptyList(),
             grayscaleGroups = if (supportsGrayscale) portable.grayscaleGroups else emptyList()
         )
     }

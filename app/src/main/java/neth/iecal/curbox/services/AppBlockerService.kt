@@ -30,6 +30,8 @@ import neth.iecal.curbox.blockers.FocusModeBlocker
 import neth.iecal.curbox.blockers.KeywordBlocker
 import neth.iecal.curbox.blockers.ReelBlocker
 import neth.iecal.curbox.blockers.ReelScriptRunner
+import neth.iecal.curbox.blockers.elementblocker.ElementBlocker
+import neth.iecal.curbox.blockers.elementblocker.ElementPicker
 import neth.iecal.curbox.blockers.uihider.NodePicker
 import neth.iecal.curbox.blockers.uihider.UiHider
 import neth.iecal.curbox.trackers.AppUsageTracker
@@ -53,6 +55,8 @@ class AppBlockerService : BaseBlockingService() {
     private var keywordBlocker = KeywordBlocker(appBlocker::isLocationAllowed)
     private val uiHider = UiHider()
     private val nodePicker = NodePicker()
+    private val elementBlocker = ElementBlocker()
+    private val elementPicker = ElementPicker()
 
     private var grayScaleFilter = GrayScaleFilter()
 
@@ -201,6 +205,7 @@ class AppBlockerService : BaseBlockingService() {
                     keywordBlocker.checkIfUnsupportedBrowser(event)
                     if (BuildConfig.SUPPORTS_UI_HIDER) {
                         uiHider.doUiHiderCheck(event)
+                        elementBlocker.onEvent(event)
                     }
                 } catch (t: Throwable) {
                     // Don't log normal coroutine cancellations as crashes
@@ -243,6 +248,8 @@ class AppBlockerService : BaseBlockingService() {
         if (BuildConfig.SUPPORTS_UI_HIDER) {
             uiHider.setupBlocker(this)
             nodePicker.setupBlocker(this)
+            elementBlocker.setup(this)
+            elementPicker.setup(this)
         }
         reelUsageTracker.setup(this)
         reelsCountTracker.setup(this, reelsOverlayManager) { packageName ->
@@ -267,6 +274,7 @@ class AppBlockerService : BaseBlockingService() {
         if (BuildConfig.SUPPORTS_UI_HIDER) {
             uiHider.setupReceivers()
             nodePicker.setupReceivers()
+            elementPicker.setupReceivers()
         }
         reelsCountTracker.setupReceivers()
         newAppAutoAdder.start()
@@ -311,6 +319,8 @@ class AppBlockerService : BaseBlockingService() {
         if (BuildConfig.SUPPORTS_UI_HIDER) {
             cleanupFeature("UI hider") { uiHider.removeReceivers() }
             cleanupFeature("node picker") { nodePicker.removeReceivers() }
+            cleanupFeature("element blocker") { elementBlocker.onDestroy() }
+            cleanupFeature("element picker") { elementPicker.onDestroy() }
         }
         cleanupFeature("mindful messages") { mindfulMessage.onDestroy() }
         cleanupFeature("sip and stretch") { sipStretch.onDestroy() }

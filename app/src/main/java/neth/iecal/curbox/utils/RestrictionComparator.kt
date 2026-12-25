@@ -29,6 +29,7 @@ import neth.iecal.curbox.data.models.SettingsChangeDelayConfig
 import neth.iecal.curbox.data.models.ScheduledNotificationsConfig
 import neth.iecal.curbox.data.models.SipStretchConfig
 import neth.iecal.curbox.data.models.TimeInterval
+import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.data.models.UiHiderConfig
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
@@ -97,6 +98,8 @@ object RestrictionComparator {
                         proposed.uiHiderConfig,
                         mainDelayMinutes(current.settingsChangeDelayConfig2)
                     )
+                GatedSettingsField.BLOCKED_ELEMENTS ->
+                    blockedElements(current.blockedElements, proposed.blockedElements)
                 GatedSettingsField.APP_USAGE_TRACKING ->
                     !current.isAppUsageTrackingEnabled || proposed.isAppUsageTrackingEnabled
                 GatedSettingsField.WEBSITE_USAGE_TRACKING ->
@@ -131,6 +134,11 @@ object RestrictionComparator {
             GatedSettingsField.GRAYSCALE_GROUPS -> current.copy(
                 grayscaleGroups = mergeStricter(
                     current.grayscaleGroups, proposed.grayscaleGroups, GrayscaleGroup::groupId, ::grayscaleGroups
+                )
+            )
+            GatedSettingsField.BLOCKED_ELEMENTS -> current.copy(
+                blockedElements = mergeStricter(
+                    current.blockedElements, proposed.blockedElements, BlockedElement::id, ::blockedElements
                 )
             )
             else -> return current
@@ -441,6 +449,13 @@ object RestrictionComparator {
     }
 
     /** [mainDelayMinutes] is what scripts without their own delay wait. */
+    /** Hiding and greying out both take every tap, so switching between them is not weaker. */
+    fun blockedElements(old: List<BlockedElement>, new: List<BlockedElement>): Boolean =
+        old.filter { it.isEnabled }.all { o ->
+            val n = new.find { it.id == o.id } ?: return@all false
+            n.isEnabled && n.hasSameTarget(o) && (n.leavesTab || !o.leavesTab)
+        }
+
     fun uiHider(old: UiHiderConfig, new: UiHiderConfig, mainDelayMinutes: Int = 0): Boolean {
         if (!old.isActive) return true
         if (!new.isActive) return false

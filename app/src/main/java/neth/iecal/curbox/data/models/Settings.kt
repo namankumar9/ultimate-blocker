@@ -49,6 +49,8 @@ data class Settings(
     val scheduledNotificationsConfig: ScheduledNotificationsConfig = ScheduledNotificationsConfig(),
     val urgeSurfConfig: UrgeSurfConfig = UrgeSurfConfig(),
     val uiHiderConfig: UiHiderConfig = UiHiderConfig(),
+    /** Parts of apps picked in UI Hider 2. */
+    val blockedElements: List<BlockedElement> = emptyList(),
     val reelCounterOverlayConfig: ReelCounterOverlayConfig = ReelCounterOverlayConfig(),
     val nextWebsiteRecheckTime: Long = 0L,
     val serviceProtectionConfig: ServiceProtectionConfig = ServiceProtectionConfig(),

@@ -572,6 +572,7 @@ class DataStoreManager(private val context: Context) {
                 sipStretchConfig = current.sipStretchConfig,
                 scheduledNotificationsConfig = current.scheduledNotificationsConfig,
                 uiHiderConfig = current.uiHiderConfig,
+                blockedElements = current.blockedElements,
                 nextWebsiteRecheckTime = current.nextWebsiteRecheckTime,
                 externalUnlockConditions = current.externalUnlockConditions,
                 settingsChangeDelayConfig2 = delayConfig,
@@ -955,6 +956,19 @@ class DataStoreManager(private val context: Context) {
         } else {
             updateUiHiderConfig(transform)
         }
+    }
+
+    /** Picking the same part again turns the existing rule back on instead of adding a copy. */
+    suspend fun addBlockedElement(element: neth.iecal.curbox.data.models.BlockedElement) {
+        updateBlockedElements { elements ->
+            val existing = elements.find { it.hasSameTarget(element) }
+            if (existing == null) elements + element
+            else elements.map { if (it.id == existing.id) element.copy(id = it.id, name = it.name) else it }
+        }
+    }
+
+    suspend fun updateBlockedElements(transform: (List<neth.iecal.curbox.data.models.BlockedElement>) -> List<neth.iecal.curbox.data.models.BlockedElement>) {
+        updateGated(GatedSettingsField.BLOCKED_ELEMENTS) { transform(it.blockedElements) }
     }
 
     suspend fun updateReelCounterOverlayConfig(config: neth.iecal.curbox.data.models.ReelCounterOverlayConfig) {
@@ -1387,6 +1401,9 @@ class DataStoreManager(private val context: Context) {
                 GatedSettingsField.UI_HIDER -> settings.copy(
                     uiHiderConfig = gson.fromJson(valueJson, neth.iecal.curbox.data.models.UiHiderConfig::class.java)
                 )
+                GatedSettingsField.BLOCKED_ELEMENTS -> settings.copy(
+                    blockedElements = gson.fromJson(valueJson, object : TypeToken<List<neth.iecal.curbox.data.models.BlockedElement>>() {}.type)
+                )
                 GatedSettingsField.APP_USAGE_TRACKING -> settings.copy(
                     isAppUsageTrackingEnabled = gson.fromJson(valueJson, Boolean::class.java)
                 )
@@ -1420,6 +1437,7 @@ class DataStoreManager(private val context: Context) {
                 GatedSettingsField.SCHEDULED_NOTIFICATIONS -> settings.scheduledNotificationsConfig
                 GatedSettingsField.GHOST_APPS -> settings.ghostAppsConfig
                 GatedSettingsField.UI_HIDER -> settings.uiHiderConfig
+                GatedSettingsField.BLOCKED_ELEMENTS -> settings.blockedElements
                 GatedSettingsField.APP_USAGE_TRACKING -> settings.isAppUsageTrackingEnabled
                 GatedSettingsField.WEBSITE_USAGE_TRACKING -> settings.isWebsiteUsageTrackingEnabled
                 GatedSettingsField.CHANGE_DELAY -> SettingsChangeDelayPrefs(

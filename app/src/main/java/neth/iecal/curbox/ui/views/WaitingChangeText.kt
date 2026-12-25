@@ -18,6 +18,7 @@ import neth.iecal.curbox.data.models.ReelBlockerConfig
 import neth.iecal.curbox.data.models.ReelTimeConfig
 import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.data.models.TimeInterval
+import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.data.models.UiHiderConfig
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.data.models.WebsiteListRef
@@ -76,6 +77,7 @@ class WaitingChangeText(private val context: Context) {
                 addApps(before.ghostAppsConfig.ghostApps, after.ghostAppsConfig.ghostApps)
             }
             GatedSettingsField.UI_HIDER -> uiHider(before.uiHiderConfig, after.uiHiderConfig)
+            GatedSettingsField.BLOCKED_ELEMENTS -> blockedElements(before.blockedElements, after.blockedElements)
             GatedSettingsField.CHANGE_DELAY -> buildList {
                 addValue(
                     R.string.waiting_looser_rules,
@@ -192,6 +194,18 @@ class WaitingChangeText(private val context: Context) {
         addNames(R.string.waiting_times_added, times(new.deliveryMinutes - old.deliveryMinutes.toSet()))
         addExceptions(old.allowedApps, new.allowedApps)
     }
+
+    private fun blockedElements(old: List<BlockedElement>, new: List<BlockedElement>): List<String> =
+        old.mapNotNull { before ->
+            val after = new.find { it.id == before.id }
+            val effect = when {
+                after == null -> R.string.waiting_effect_delete
+                before.isEnabled && !after.isEnabled -> R.string.waiting_effect_turn_off
+                else -> return@mapNotNull null
+            }
+            val name = before.name.ifEmpty { context.getString(R.string.element_picker_unnamed) }
+            context.getString(R.string.waiting_script_line, name, context.getString(effect))
+        }
 
     private fun uiHider(old: UiHiderConfig, new: UiHiderConfig): List<String> = buildList {
         fun nameOf(script: UiHiderScript) = script.label.ifBlank { script.packageName.substringAfterLast('.') }

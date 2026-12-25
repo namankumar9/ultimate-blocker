@@ -896,6 +896,28 @@
 
     <!-- UIHider -->
     <string name="delete">Delete</string>
+    <string name="element_blocker_title">UI Hider 2</string>
+    <string name="element_blocker_card_desc">Tap any button, tab, or area in an app to block it</string>
+    <string name="element_blocker_desc">Block one part of an app and keep the rest. For example, tap the Updates tab in WhatsApp to block it, and keep your chats.</string>
+    <string name="element_blocker_pick">Pick something to block</string>
+    <string name="element_blocker_list_empty">Nothing is blocked yet. What you pick shows up here.</string>
+    <string name="element_blocker_started">Open an app, go to what you want to block, then tap Pick.</string>
+    <string name="element_blocker_grey_out">Grey it out instead of hiding it</string>
+    <string name="element_blocker_name">Name</string>
+    <string name="element_picker_pick">Pick</string>
+    <string name="element_picker_close">Stop picking</string>
+    <string name="element_picker_hint">Tap what you want to block</string>
+    <string name="element_picker_unnamed">Part of the screen</string>
+    <string name="element_picker_smaller">Smaller</string>
+    <string name="element_picker_bigger">Bigger</string>
+    <plurals name="element_picker_all_like_this">
+        <item quantity="one">Block all like this (%1$d on screen)</item>
+        <item quantity="other">Block all like this (%1$d on screen)</item>
+    </plurals>
+    <string name="element_picker_leave_tab">Send me back if this tab opens</string>
+    <string name="element_picker_block">Block</string>
+    <string name="element_picker_blocked">Blocked. You can change it in UI Hider 2.</string>
+    <string name="element_picker_not_here">You cannot block parts of this screen.</string>
     <string name="ui_hider_title">UI Hider (scripts)</string>
     <string name="ui_hider_card_desc">Hide distracting parts of any app</string>
     <string name="ui_hider_desc">Write small scripts to analyze an app\'s UI and draw overlays, press back, or press home. Advanced; for users comfortable with simple scripting and android development. \nWe highly recommend you to join our discord to discover and request more scripts.</string>

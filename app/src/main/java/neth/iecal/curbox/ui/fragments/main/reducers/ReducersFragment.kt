@@ -124,6 +124,15 @@ class ReducersFragment : Fragment() {
             startActivity(intent)
         }
 
+        val elementBlockerCard = view.findViewById<MaterialCardView>(R.id.card_element_blocker)
+        elementBlockerCard.isVisible = BuildConfig.SUPPORTS_UI_HIDER
+        elementBlockerCard.setOnClickListener {
+            val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
+                putExtra("fragment", neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.ElementBlockerFragment.FRAGMENT_ID)
+            }
+            startActivity(intent)
+        }
+
         val intentsLogCard = view.findViewById<MaterialCardView>(R.id.card_logged_intents)
         intentsLogCard.setOnClickListener {
             val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
