@@ -25,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
 import neth.iecal.curbox.utils.DataStoreManager
+import neth.iecal.curbox.utils.GoalJudge
 import neth.iecal.curbox.utils.ServiceProtectionManager
 import neth.iecal.curbox.utils.WebAppResolver
 import kotlin.lazy
@@ -40,6 +41,7 @@ open class BaseBlockingService : AccessibilityService() {
 
     private val protectionScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var lastHeartbeatMs = 0L
+    private val connectedAtMs = SystemClock.uptimeMillis()
 
     var lastBackPressTimeStamp: Long =
         SystemClock.uptimeMillis() // prevents repetitive global actions
@@ -109,7 +111,20 @@ open class BaseBlockingService : AccessibilityService() {
         protectionScope.launch { runHeartbeat() }
     }
 
+    private suspend fun judgeGoals() {
+        // Lets the usage tracker note first how long the service was off.
+        if (SystemClock.uptimeMillis() - connectedAtMs < 60_000L) return
+        try {
+            GoalJudge.judgeDue(this, dataStoreManager)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CrashLogger(this).logNonFatalError(e)
+        }
+    }
+
     private suspend fun runHeartbeat() {
+        judgeGoals()
         // Lands settings changes whose delay has run out, even when the UI is never opened
         try {
             dataStoreManager.applyDuePendingChanges()

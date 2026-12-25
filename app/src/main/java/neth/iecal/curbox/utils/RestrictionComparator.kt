@@ -16,6 +16,7 @@ import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
 import neth.iecal.curbox.data.models.AutoDndGroup
 import neth.iecal.curbox.data.models.GatedSettingsField
+import neth.iecal.curbox.data.models.Goal
 import neth.iecal.curbox.data.models.GrayscaleGroup
 import neth.iecal.curbox.data.models.KeywordBlocker
 import neth.iecal.curbox.data.models.KeywordGroup
@@ -36,6 +37,7 @@ import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
 import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.hardcoded.normalized
+import java.time.LocalDate
 
 /**
  * Decides whether a proposed settings value keeps every restriction at least as strong as
@@ -101,6 +103,7 @@ object RestrictionComparator {
                     )
                 GatedSettingsField.BLOCKED_ELEMENTS ->
                     blockedElements(current.blockedElements, proposed.blockedElements, elementIdsInForce(current))
+                GatedSettingsField.GOALS -> goals(current.goals, proposed.goals)
                 GatedSettingsField.APP_USAGE_TRACKING ->
                     !current.isAppUsageTrackingEnabled || proposed.isAppUsageTrackingEnabled
                 GatedSettingsField.WEBSITE_USAGE_TRACKING ->
@@ -142,6 +145,9 @@ object RestrictionComparator {
                     current.blockedElements, proposed.blockedElements, BlockedElement::id
                 ) { old, new -> blockedElements(old, new, elementIdsInForce(current)) }
             )
+            GatedSettingsField.GOALS -> current.copy(
+                goals = mergeStricter(current.goals, proposed.goals, Goal::id) { old, new -> goals(old, new) }
+            )
             else -> return current
         }
         return if (isSameOrStricter(field, current, merged)) merged else current
@@ -160,6 +166,12 @@ object RestrictionComparator {
             if (allowed) replacement.firstOrNull() else o
         }
         return kept + new.filter { idOf(it) !in oldIds }
+    }
+
+    /** A goal that ended asks nothing anymore. It is kept one more day, until its last day is judged. */
+    fun goals(old: List<Goal>, new: List<Goal>, today: LocalDate = LocalDate.now()): Boolean = old.all { o ->
+        GoalRules.hasEnded(o, today.minusDays(1)) ||
+            new.find { it.id == o.id }?.let { GoalRules.isSameOrStricter(o, it) } == true
     }
 
     fun changeDelay(old: SettingsChangeDelayConfig, new: SettingsChangeDelayConfig): Boolean {

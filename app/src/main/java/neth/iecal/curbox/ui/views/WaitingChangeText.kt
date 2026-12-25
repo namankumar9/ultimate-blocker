@@ -12,6 +12,7 @@ import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
 import neth.iecal.curbox.data.models.AutoDndGroup
 import neth.iecal.curbox.data.models.GatedSettingsField
+import neth.iecal.curbox.data.models.Goal
 import neth.iecal.curbox.data.models.GrayscaleGroup
 import neth.iecal.curbox.data.models.ReelBlocker
 import neth.iecal.curbox.data.models.ReelBlockerConfig
@@ -78,6 +79,7 @@ class WaitingChangeText(private val context: Context) {
             }
             GatedSettingsField.UI_HIDER -> uiHider(before.uiHiderConfig, after.uiHiderConfig)
             GatedSettingsField.BLOCKED_ELEMENTS -> blockedElements(before.blockedElements, after.blockedElements)
+            GatedSettingsField.GOALS -> goals(before.goals, after.goals)
             GatedSettingsField.CHANGE_DELAY -> buildList {
                 addValue(
                     R.string.waiting_looser_rules,
@@ -206,6 +208,13 @@ class WaitingChangeText(private val context: Context) {
             val name = before.name.ifEmpty { context.getString(R.string.element_picker_unnamed) }
             context.getString(R.string.waiting_script_line, name, context.getString(R.string.waiting_effect_delete))
         }
+
+    private fun goals(old: List<Goal>, new: List<Goal>): List<String> = old.mapNotNull { before ->
+        val after = new.find { it.id == before.id }
+        if (after == before) return@mapNotNull null
+        val effect = if (after == null) R.string.waiting_effect_delete else R.string.goal_waiting_edited
+        context.getString(R.string.waiting_script_line, before.name, context.getString(effect))
+    }
 
     private fun uiHider(old: UiHiderConfig, new: UiHiderConfig): List<String> = buildList {
         fun nameOf(script: UiHiderScript) = script.label.ifBlank { script.packageName.substringAfterLast('.') }

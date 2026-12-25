@@ -7,6 +7,7 @@ import com.google.gson.JsonParser
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.BlockedActivity
+import neth.iecal.curbox.data.models.Goal
 import neth.iecal.curbox.data.models.MAX_BACKGROUND_WAIT_MINUTES
 import neth.iecal.curbox.data.models.PomodoroState
 import neth.iecal.curbox.data.models.Settings
@@ -18,6 +19,7 @@ import neth.iecal.curbox.data.models.moveKeywordGroupsIntoAppGroups
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.time.LocalDate
 
 /** Portable configuration only. No database files, account grants, or device permissions. */
 object SettingsBackupCodec {
@@ -81,6 +83,12 @@ object SettingsBackupCodec {
         val portable = portableSettings(settings)
         return portable.copy(
             uiHiderConfig = if (supportsUiHider) portable.uiHiderConfig else UiHiderConfig(),
+            // The time the goals were away from this phone is not judged.
+            goals = LocalDate.now().toString().let { today ->
+                portable.goals.map { goal ->
+                    goal.copy(createdDay = today, startDay = goal.startDay.takeIf { it > today }.orEmpty())
+                }
+            },
             blockedElements = if (supportsUiHider) portable.blockedElements else emptyList(),
             grayscaleGroups = if (supportsGrayscale) portable.grayscaleGroups else emptyList()
         )
@@ -97,6 +105,8 @@ object SettingsBackupCodec {
         },
         activeManualFocusGroupId = Pair(null, 0L),
         activePomodoroState = PomodoroState(),
+        // A copy of the staked text would survive losing it.
+        goals = settings.goals.map { it.copy(stakeText = "", stakeSince = "") },
         nextWebsiteRecheckTime = 0L,
         missedUsageGaps = emptyList(),
         serviceProtectionConfig = settings.serviceProtectionConfig.copy(appBlockerLastAliveMs = 0L),
@@ -192,6 +202,9 @@ object SettingsBackupCodec {
         // Groups link to lists by id, so ids must be usable and unique.
         require(settings.appLists.all { it.id.isNotBlank() })
         require(settings.appLists.map { it.id }.toSet().size == settings.appLists.size)
+        settings.goals.forEach {
+            require(it.id.isNotBlank() && it.minutes in 1..Goal.MAX_WEEK_MINUTES && it.days.all { day -> day in 0..6 })
+        }
         settings.manualFocusGroups.forEach { requireNotNull(it.blockMode) }
         settings.autoDndGroups.forEach { schedule(it.timeConfig) }
         settings.grayscaleGroups.forEach { schedule(it.timeConfig) }

@@ -22,6 +22,9 @@ import neth.iecal.curbox.R
 import neth.iecal.curbox.blockers.uihider.ScriptPassword
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.GatedSettingsField
+import neth.iecal.curbox.data.models.Goal
+import neth.iecal.curbox.data.models.GoalRecord
+import neth.iecal.curbox.data.models.GoalResult
 import neth.iecal.curbox.data.models.GhostAppsConfig
 import neth.iecal.curbox.data.models.MissedUsageGap
 import neth.iecal.curbox.data.models.KeywordBlocker
@@ -573,6 +576,8 @@ class DataStoreManager(private val context: Context) {
                 scheduledNotificationsConfig = current.scheduledNotificationsConfig,
                 uiHiderConfig = current.uiHiderConfig,
                 blockedElements = current.blockedElements,
+                goals = current.goals,
+                goalRecords = current.goalRecords,
                 nextWebsiteRecheckTime = current.nextWebsiteRecheckTime,
                 externalUnlockConditions = current.externalUnlockConditions,
                 settingsChangeDelayConfig2 = delayConfig,
@@ -1009,6 +1014,42 @@ class DataStoreManager(private val context: Context) {
         }
         if (applied) schedulePendingChanges()
         else updateGated(GatedSettingsField.BLOCKED_ELEMENTS) { transform(it.blockedElements) }
+    }
+
+    suspend fun updateGoals(transform: (List<Goal>) -> List<Goal>) {
+        updateGated(GatedSettingsField.GOALS) { transform(it.goals) }
+    }
+
+    /**
+     * Saves how [goal] went and deletes its text if it was lost, also from a change that still
+     * waits. Does nothing when the goal or its [record] changed since it was judged. The next
+     * check judges it again.
+     */
+    suspend fun saveGoalResults(goal: Goal, record: GoalRecord?, results: List<GoalResult>) {
+        settingsDataStore.updateData { current ->
+            if (goal !in current.goals || current.goalRecords.find { it.goalId == goal.id } != record) {
+                return@updateData current
+            }
+            val updated = GoalRules.addResults(record ?: GoalRecord(goalId = goal.id), results)
+            val goalIds = current.goals.map { it.id }.toSet()
+            val judged = current.copy(
+                goalRecords = current.goalRecords.filter { it.goalId != goal.id && it.goalId in goalIds } + updated
+            )
+            if (results.none { it.lostText }) return@updateData judged
+
+            fun List<Goal>.withoutText() =
+                map { if (it.id == goal.id) it.copy(stakeText = "", stakeSince = "") else it }
+            val delayConfig = current.settingsChangeDelayConfig2
+            judged.copy(
+                goals = current.goals.withoutText(),
+                settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = delayConfig.pendingChanges.map { change ->
+                    if (change.field != GatedSettingsField.GOALS.name) return@map change
+                    val waiting = withFieldValue(current, GatedSettingsField.GOALS, change.newValueJson)
+                        ?: return@map change
+                    change.copy(newValueJson = gson.toJson(waiting.goals.withoutText()))
+                })
+            )
+        }
     }
 
     suspend fun updateReelCounterOverlayConfig(config: neth.iecal.curbox.data.models.ReelCounterOverlayConfig) {
@@ -1448,6 +1489,9 @@ class DataStoreManager(private val context: Context) {
                 GatedSettingsField.BLOCKED_ELEMENTS -> settings.copy(
                     blockedElements = gson.fromJson(valueJson, object : TypeToken<List<neth.iecal.curbox.data.models.BlockedElement>>() {}.type)
                 )
+                GatedSettingsField.GOALS -> settings.copy(
+                    goals = gson.fromJson(valueJson, object : TypeToken<List<Goal>>() {}.type)
+                )
                 GatedSettingsField.APP_USAGE_TRACKING -> settings.copy(
                     isAppUsageTrackingEnabled = gson.fromJson(valueJson, Boolean::class.java)
                 )
@@ -1482,6 +1526,7 @@ class DataStoreManager(private val context: Context) {
                 GatedSettingsField.GHOST_APPS -> settings.ghostAppsConfig
                 GatedSettingsField.UI_HIDER -> settings.uiHiderConfig
                 GatedSettingsField.BLOCKED_ELEMENTS -> settings.blockedElements
+                GatedSettingsField.GOALS -> settings.goals
                 GatedSettingsField.APP_USAGE_TRACKING -> settings.isAppUsageTrackingEnabled
                 GatedSettingsField.WEBSITE_USAGE_TRACKING -> settings.isWebsiteUsageTrackingEnabled
                 GatedSettingsField.CHANGE_DELAY -> SettingsChangeDelayPrefs(

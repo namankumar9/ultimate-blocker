@@ -10,6 +10,7 @@ import neth.iecal.curbox.tipjar.TipJar
 import neth.iecal.curbox.ui.fragments.installation.AccessibilityGuide
 import neth.iecal.curbox.ui.fragments.installation.onboarding.OnboardingFragment
 import neth.iecal.curbox.ui.fragments.main.focus.FocusFragment
+import neth.iecal.curbox.ui.fragments.main.goals.GoalsFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.ReducersFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.analytics.AdvancedAnalyticsFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.analytics.IntentsLogFragment
@@ -399,17 +400,17 @@ class FragmentActivity : AppCompatActivity() {
     // used to force a full reload (and its loading flash) on every tab revisit.
     private val tabTags = mapOf(
         R.id.nav_apps to "tab_apps",
-        R.id.nav_usage to "tab_usage",
+        R.id.nav_goals to "tab_goals",
         R.id.nav_reducers to "tab_reducers",
         R.id.nav_info to "tab_info",
     )
 
     private fun createTabFragment(itemId: Int): Fragment = when (itemId) {
         R.id.nav_apps -> AppBlockerGroupsFragment()
-        R.id.nav_usage -> AllAppsUsageFragment()
+        R.id.nav_goals -> GoalsFragment()
         R.id.nav_reducers -> ReducersFragment()
         R.id.nav_info -> neth.iecal.curbox.ui.fragments.main.InfoFragment()
-        else -> AllAppsUsageFragment()
+        else -> GoalsFragment()
     }
 
     /** Moves from [fromItemId] in the direction of the new tab, or shows it at once when there is none. */

@@ -21,7 +21,8 @@ enum class GatedSettingsField {
     SIP_STRETCH,
     SCHEDULED_NOTIFICATIONS,
     GHOST_APPS,
-    BLOCKED_ELEMENTS
+    BLOCKED_ELEMENTS,
+    GOALS
 }
 
 /**

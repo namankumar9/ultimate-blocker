@@ -51,6 +51,8 @@ data class Settings(
     val uiHiderConfig: UiHiderConfig = UiHiderConfig(),
     /** Parts of apps picked in UI Hider 2. */
     val blockedElements: List<BlockedElement> = emptyList(),
+    val goals: List<Goal> = emptyList(),
+    val goalRecords: List<GoalRecord> = emptyList(),
     val reelCounterOverlayConfig: ReelCounterOverlayConfig = ReelCounterOverlayConfig(),
     val nextWebsiteRecheckTime: Long = 0L,
     val serviceProtectionConfig: ServiceProtectionConfig = ServiceProtectionConfig(),

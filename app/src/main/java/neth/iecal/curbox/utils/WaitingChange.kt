@@ -105,6 +105,7 @@ class LiveAndRequested(val live: Settings, val requested: Settings, val isLocked
         GatedSettingsField.KEYWORD_BLOCKER,
         GatedSettingsField.GHOST_APPS,
         GatedSettingsField.BLOCKED_ELEMENTS,
+        GatedSettingsField.GOALS,
         GatedSettingsField.CHANGE_DELAY -> true
     }
 }
