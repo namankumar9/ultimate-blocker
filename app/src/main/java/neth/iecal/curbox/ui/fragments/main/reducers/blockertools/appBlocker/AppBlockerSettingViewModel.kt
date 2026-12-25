@@ -22,6 +22,7 @@ import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppList
+import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.data.models.allPackages
 import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
@@ -88,6 +89,9 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     val groups: StateFlow<List<AppGroup>> = _groups
     private val _appLists = MutableStateFlow<List<AppList>>(emptyList())
     val appLists: StateFlow<List<AppList>> = _appLists
+    /** The parts of apps picked in UI Hider 2. */
+    private val _blockedElements = MutableStateFlow<List<BlockedElement>>(emptyList())
+    val blockedElements: StateFlow<List<BlockedElement>> = _blockedElements
     /** The groups as they work right now. For showing. */
     private val _listedGroups = MutableStateFlow<List<ListedGroup<AppGroup>>>(emptyList())
     val listedGroups: StateFlow<List<ListedGroup<AppGroup>>> = _listedGroups
@@ -97,6 +101,7 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         viewModelScope.launch {
             dataStoreManager.liveAndRequested.collectLatest { settings ->
                 _appLists.value = settings.requested.appLists
+                _blockedElements.value = settings.live.blockedElements
                 _groups.value = settings.requested.blockedAppGroups
                 _listedGroups.value = settings.appGroups()
             }

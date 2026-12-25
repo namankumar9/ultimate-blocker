@@ -17,18 +17,24 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.CrashLogger
+import neth.iecal.curbox.R
+import neth.iecal.curbox.blockers.AppBlocker
+import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.BlockedElement
+import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
 import neth.iecal.curbox.services.BaseBlockingService
+import neth.iecal.curbox.utils.nextChangeAfter
 
 /**
- * Blocks the parts of apps the user picked with [ElementPicker].
+ * Blocks the parts of apps the user picked with [ElementPicker], while a group that lists them
+ * blocks. [appBlocker] knows that, since it keeps the groups' unlocks and place rules.
  *
- * Every blocked part gets a cover that takes its taps. A blocked tab can still open in other
- * ways, such as a swipe. Then its page is covered and the user is sent back to the tab they came
- * from. That taps the other tab instead of pressing back, since back could close the app, which
+ * Every blocked part gets a cover. Tapping it opens the group's warning screen. A blocked tab can
+ * still open in other ways, such as a swipe. Then its page is covered and the user is sent back to
+ * the tab they came from. That taps the other tab instead of pressing back, since back could close the app, which
  * would then open on the blocked tab again.
  */
-class ElementBlocker {
+class ElementBlocker(private val appBlocker: AppBlocker) {
 
     companion object {
         private const val CHECK_GAP_MS = 80L
@@ -45,7 +51,10 @@ class ElementBlocker {
     private var settleJob: Job? = null
     private val checks = Channel<Unit>(Channel.CONFLATED)
 
-    @Volatile private var elementsByPackage: Map<String, List<BlockedElement>> = emptyMap()
+    private class Rule(val element: BlockedElement, val groups: List<AppGroup>)
+
+    @Volatile private var rulesByPackage: Map<String, List<Rule>> = emptyMap()
+    private var scheduleJob: Job? = null
     @Volatile private var shownCovers: List<ElementCover> = emptyList()
 
     /** The place in its row of the last allowed tab, for each blocked tab. */
@@ -54,16 +63,21 @@ class ElementBlocker {
 
     fun setup(service: BaseBlockingService) {
         this.service = service
-        covers = ElementCovers(service)
+        covers = ElementCovers(service, ::onCoverTapped)
         scope?.cancel()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { this.scope = it }
         scope.launch {
             service.dataStoreManager.settings
-                .map { it.blockedElements }
+                .map { it.blockedElements to it.blockedAppGroups }
                 .distinctUntilChanged()
-                .collect { elements ->
-                    elementsByPackage = elements.filter { it.isEnabled }.groupBy { it.packageName }
+                .collect { (elements, allGroups) ->
+                    val groups = allGroups.upgradeLegacyAppGroupConfigs().filter { it.isActive }
+                    rulesByPackage = elements
+                        .map { element -> Rule(element, groups.filter { element.id in it.blockedElementIds }) }
+                        .filter { it.groups.isNotEmpty() }
+                        .groupBy { it.element.packageName }
                     checks.trySend(Unit)
+                    recheckWhenSchedulesChange()
                 }
         }
         scope.launch {
@@ -82,11 +96,43 @@ class ElementBlocker {
     }
 
     fun onEvent(event: AccessibilityEvent) {
-        val hasElements = elementsByPackage.containsKey(event.packageName?.toString())
+        val hasElements = rulesByPackage.containsKey(event.packageName?.toString())
         // Other apps only matter while a cover is up, since it may have to go.
         if (!hasElements && shownCovers.isEmpty()) return
         checks.trySend(Unit)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkUntilSettled()
+    }
+
+    /** Checks the open app again, after a group was unlocked, locked again, or its place rule changed. */
+    fun recheck() {
+        checks.trySend(Unit)
+    }
+
+    /** A schedule can start or end while the app stays open and sends no events. */
+    private fun recheckWhenSchedulesChange() {
+        scheduleJob?.cancel()
+        scheduleJob = scope?.launch {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val next = rulesByPackage.values.flatten().flatMap { it.groups }.distinctBy { it.id }
+                    .mapNotNull { it.config?.schedule?.nextChangeAfter(now) }
+                    .minOrNull() ?: break
+                delay((next - now).coerceAtLeast(0L) + 500L)
+                checks.trySend(Unit)
+            }
+        }
+    }
+
+    private fun onCoverTapped(elementId: String) {
+        try {
+            val rule = rulesByPackage.values.flatten().find { it.element.id == elementId } ?: return
+            val group = rule.groups.firstOrNull { appBlocker.isBlockingElements(it) } ?: return
+            val name = rule.element.name.ifEmpty { service.getString(R.string.element_picker_unnamed) }
+            appBlocker.showElementWarning(rule.element.packageName, name, group)
+        } catch (e: Exception) {
+            Log.e("ElementBlocker", "Failed to show the warning", e)
+            CrashLogger(service).logNonFatalError(e)
+        }
     }
 
     fun onDestroy() {
@@ -108,16 +154,18 @@ class ElementBlocker {
 
     /** Returns how long to wait before the next check. */
     private fun checkScreen(): Long {
-        if (elementsByPackage.isEmpty() && shownCovers.isEmpty()) return CHECK_GAP_MS
+        if (rulesByPackage.isEmpty() && shownCovers.isEmpty()) return CHECK_GAP_MS
         val root = service.rootInActiveWindow ?: return CHECK_GAP_MS
-        val elements = elementsByPackage[root.packageName?.toString()].orEmpty()
+        val elements = rulesByPackage[root.packageName?.toString()].orEmpty()
+            .filter { rule -> rule.groups.any { appBlocker.isBlockingElements(it) } }
+            .map { it.element }
         val screen = ElementFinder.Screen(root)
         val found = elements.map { it to ElementFinder.find(screen, it) }
 
         val wanted = ArrayList<ElementCover>()
         found.forEach { (element, nodes) ->
             nodes.forEachIndexed { index, node ->
-                wanted += ElementCover("${element.id}#$index", ElementFinder.boundsOf(node), element.isGreyedOut)
+                wanted += ElementCover("${element.id}#$index", ElementFinder.boundsOf(node), element.isGreyedOut, element.id)
             }
         }
         val blockedTabs = found.filter { it.first.leavesTab }

@@ -12,9 +12,11 @@ import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.databinding.ItemBlockedElementBinding
 
 class BlockedElementAdapter(
-    private val onClick: (BlockedElement) -> Unit,
-    private val onToggle: (BlockedElement, Boolean) -> Unit
-) : ListAdapter<BlockedElement, BlockedElementAdapter.ViewHolder>(DiffCallback) {
+    private val onClick: (BlockedElement) -> Unit
+) : ListAdapter<BlockedElementAdapter.Item, BlockedElementAdapter.ViewHolder>(DiffCallback) {
+
+    /** A part and the names of the blocks that use it. */
+    data class Item(val element: BlockedElement, val blockNames: List<String>)
 
     class ViewHolder(val binding: ItemBlockedElementBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -22,30 +24,25 @@ class BlockedElementAdapter(
         ViewHolder(ItemBlockedElementBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val element = getItem(position)
+        val (element, blockNames) = getItem(position)
         val context = holder.itemView.context
         holder.binding.run {
             textName.text = element.name.ifEmpty { context.getString(R.string.element_picker_unnamed) }
-            textApp.text = appName(context, element.packageName)
-            switchEnabled.isChecked = element.isEnabled
-            switchEnabled.setOnClickListener {
-                val isChecked = switchEnabled.isChecked
-                // Shows what works right now, so it only moves once the change is live.
-                switchEnabled.isChecked = element.isEnabled
-                onToggle(element, isChecked)
-            }
+            textApp.text = context.appLabel(element.packageName)
+            textBlocks.text = if (blockNames.isEmpty()) context.getString(R.string.element_blocker_not_used)
+            else context.getString(R.string.element_blocker_used_in, blockNames.joinToString(", "))
             root.setOnClickListener { onClick(element) }
         }
     }
 
-    private fun appName(context: Context, packageName: String): String = try {
-        context.packageManager.run { getApplicationLabel(getApplicationInfo(packageName, 0)).toString() }
-    } catch (_: PackageManager.NameNotFoundException) {
-        packageName
+    companion object DiffCallback : DiffUtil.ItemCallback<Item>() {
+        override fun areItemsTheSame(oldItem: Item, newItem: Item) = oldItem.element.id == newItem.element.id
+        override fun areContentsTheSame(oldItem: Item, newItem: Item) = oldItem == newItem
     }
+}
 
-    companion object DiffCallback : DiffUtil.ItemCallback<BlockedElement>() {
-        override fun areItemsTheSame(oldItem: BlockedElement, newItem: BlockedElement) = oldItem.id == newItem.id
-        override fun areContentsTheSame(oldItem: BlockedElement, newItem: BlockedElement) = oldItem == newItem
-    }
+internal fun Context.appLabel(packageName: String): String = try {
+    packageManager.run { getApplicationLabel(getApplicationInfo(packageName, 0)).toString() }
+} catch (_: PackageManager.NameNotFoundException) {
+    packageName
 }

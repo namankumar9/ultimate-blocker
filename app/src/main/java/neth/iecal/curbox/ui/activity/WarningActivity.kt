@@ -234,6 +234,7 @@ class WarningActivity : AppCompatActivity() {
 
         val mode = intent.getIntExtra("mode", 0)
         isConfirmOnly = intent.getBooleanExtra(EXTRA_CONFIRM_ONLY, false)
+        val blockedPart = intent.getStringExtra(EXTRA_BLOCKED_PART)
 
         val warningScreenConfig = Gson().fromJson<AppBlockerWarningScreenConfig>(
             intent.getStringExtra("warning_config"),
@@ -297,7 +298,8 @@ class WarningActivity : AppCompatActivity() {
                 .toInt()
         )
         isCancelable =
-            mode != Constants.WARNING_SCREEN_MODE_APP_BLOCKER || isHomePressRequested || isConfirmOnly
+            mode != Constants.WARNING_SCREEN_MODE_APP_BLOCKER || isHomePressRequested || isConfirmOnly ||
+                blockedPart != null
 
         if (isProceedDisabled || isProceedLimitExceeded) {
             binding.btnProceed.visibility = View.GONE
@@ -493,7 +495,7 @@ class WarningActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val groupName = DataStoreManager(this@WarningActivity).settings.first()
                     .blockedAppGroups.find { it.id == targetId }?.name
-                val appName = intent.getStringExtra("launch_package")?.let { pkg ->
+                val appName = blockedPart ?: intent.getStringExtra("launch_package")?.let { pkg ->
                     withContext(Dispatchers.IO) {
                         runCatching {
                             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -520,7 +522,8 @@ class WarningActivity : AppCompatActivity() {
 
         binding.btnCancel.setOnClickListener {
             resetUnlockStreak()
-            if (!isConfirmOnly && (mode == Constants.WARNING_SCREEN_MODE_APP_BLOCKER || mode == Constants.WARNING_SCREEN_MODE_KEYWORD_BLOCKER || isHomePressRequested)) {
+            // With only a part of the app blocked, the rest of it stays open.
+            if (!isConfirmOnly && blockedPart == null && (mode == Constants.WARNING_SCREEN_MODE_APP_BLOCKER || mode == Constants.WARNING_SCREEN_MODE_KEYWORD_BLOCKER || isHomePressRequested)) {
                 val intent = Intent(Intent.ACTION_MAIN)
                 intent.addCategory(Intent.CATEGORY_HOME)
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1640,6 +1643,8 @@ class WarningActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_CONFIRM_ONLY = "confirm_only"
+        /** The name of the blocked part, when only a part of the app is blocked. */
+        const val EXTRA_BLOCKED_PART = "blocked_part"
         private const val LOST_UNLOCK_METHOD_WAIT_MS = 5 * 60_000L
         private const val KEY_MATH_RETRY_ENDS_AT_MS = "math_retry_ends_at_ms"
         private const val URGE_SURF_PREFS = "urge_surf"

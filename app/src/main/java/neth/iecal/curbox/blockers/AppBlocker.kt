@@ -27,6 +27,7 @@ import neth.iecal.curbox.Constants
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
+import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupConfig
 import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
@@ -163,6 +164,11 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
     @Volatile private var locationAllowedGroups: Set<String> = emptySet()
     /** Called when a move switched some group's place rule on or off. */
     var onPlaceRulesChanged: (() -> Unit)? = null
+    /** Called when the user unlocked a group for a while, or that unlock ended. */
+    var onUnlocksChanged: (() -> Unit)? = null
+
+    /** The apps each active group blocks parts of. */
+    @Volatile private var elementPackagesByGroup: Map<String, Set<String>> = emptyMap()
 
     private val ignoredApps = mutableListOf("com.android.systemui")
 
@@ -356,6 +362,14 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
             .distinct()
             .filter(cooldownGroupsList::containsKey)
             .forEach(::removeCooldownFrom)
+        elementPackagesByGroup
+            .filter { (groupId, packages) ->
+                groupId in onEachOpenGroupIds && cooldownGroupsList.containsKey(groupId) &&
+                    lastPackage in packages && currentPackage !in packages &&
+                    blockedAppsList[currentPackage].orEmpty().none { it.groupId == groupId }
+            }
+            .keys
+            .forEach(::removeCooldownFrom)
     }
 
     // All senders are in this app, including its other processes (the same UID).
@@ -441,6 +455,11 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
                         Log.e("AppBlocker", "Error loading group ${group.name}", e)
                     }
                 }
+
+                val packageByElement = settings.blockedElements.associate { it.id to it.packageName }
+                elementPackagesByGroup = groups
+                    .filter { it.isActive && it.blockedElementIds.isNotEmpty() }
+                    .associate { it.id to it.blockedElementIds.mapNotNull(packageByElement::get).toSet() }
 
                 ghostApps = GhostAppDetector.ignorableGhostApps(service, settings.ghostAppsConfig)
                 onEachOpenGroupIds = groups
@@ -554,6 +573,7 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
     private fun putCooldownTo(groupId: String, realTimeEnd: Long) {
         cooldownGroupsList[groupId] = realTimeEnd
         persistCooldownData()
+        onUnlocksChanged?.invoke()
     }
 
     private fun removeCooldownFrom(groupId: String) {
@@ -563,6 +583,34 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
             putStringSet("cooldown_keys", cooldownGroupsList.keys.toSet())
         }
         refreshLauncherSuspension()
+        onUnlocksChanged?.invoke()
+    }
+
+    /**
+     * Whether [group] blocks its parts of apps now: its schedule is on, its place rule allows it,
+     * and the user has not unlocked it for a while. Its usage limit does not count for them.
+     */
+    fun isBlockingElements(group: AppGroup, now: Long = System.currentTimeMillis()): Boolean =
+        (cooldownGroupsList[group.id] ?: 0L) <= now &&
+            isLocationAllowed(group.locationConfig) &&
+            group.config?.schedule?.activeWindow(now) != null
+
+    /** Shows [group]'s warning over the app after a tap on a part it blocks, so it can be unlocked. */
+    fun showElementWarning(packageName: String, partName: String, group: AppGroup) {
+        val warning = group.warningScreenConfig
+        // Without a way to unlock, the part is just dead.
+        if (warning.isWarningDialogHidden || warning.isProceedDisabled) return
+        if (!service.isDelayOver(BLOCK_COOLDOWN_MS)) return
+        appBlockerWarningScrnConfgs[group.id] = warning
+        service.startActivity(Intent(service, WarningActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                Intent.FLAG_ACTIVITY_NO_ANIMATION
+            putExtra("mode", Constants.WARNING_SCREEN_MODE_APP_BLOCKER)
+            putExtra("result_id", group.id)
+            putExtra("launch_package", packageName)
+            putExtra(WarningActivity.EXTRA_BLOCKED_PART, partName)
+            putExtra("warning_config", Gson().toJson(warning))
+        })
     }
 
     /**

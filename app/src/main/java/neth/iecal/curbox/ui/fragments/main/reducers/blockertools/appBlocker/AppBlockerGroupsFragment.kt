@@ -169,6 +169,11 @@ class AppBlockerGroupsFragment : Fragment() {
                 viewModel.appLists.collectLatest { adapter.notifyDataSetChanged() }
             }
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.blockedElements.collectLatest { adapter.notifyDataSetChanged() }
+            }
+        }
     }
 
     /** Shows [allGroups] filtered by the search and in the chosen order. */
@@ -245,7 +250,8 @@ class AppBlockerGroupsFragment : Fragment() {
             val group = item.group
             holder.tvName.text = group.name
 
-            holder.tvDetails.text = requireContext().appGroupDetails(group, viewModel.appLists.value)
+            holder.tvDetails.text = requireContext()
+                .appGroupDetails(group, viewModel.appLists.value, viewModel.blockedElements.value)
 
             holder.tvRemaining.visibility = View.GONE
             holder.tvRemaining.tag = group.id

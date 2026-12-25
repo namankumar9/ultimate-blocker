@@ -16,6 +16,11 @@ data class AppGroup(
     val selectedKeywords: List<String> = listOf(),
     /** Website lists imported from files. Their websites are in WebsiteLists, not in settings. */
     val websiteLists: List<WebsiteListRef> = listOf(),
+    /**
+     * Ids of the [BlockedElement]s this group blocks. Like activities, they follow its schedule,
+     * places, and warning screen, but not its usage limit. An id stays after its part is deleted.
+     */
+    val blockedElementIds: List<String> = listOf(),
     val config: AppGroupConfig? = null,
     val isActive: Boolean = false,
     /** Non-zero only while the group is using the opt-in temporary-disable escape hatch. */

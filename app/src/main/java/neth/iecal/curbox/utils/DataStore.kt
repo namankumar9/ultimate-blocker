@@ -958,17 +958,57 @@ class DataStoreManager(private val context: Context) {
         }
     }
 
-    /** Picking the same part again turns the existing rule back on instead of adding a copy. */
+    /** Picking the same part again keeps the one already in the list, so its blocks still hold. */
     suspend fun addBlockedElement(element: neth.iecal.curbox.data.models.BlockedElement) {
         updateBlockedElements { elements ->
             val existing = elements.find { it.hasSameTarget(element) }
             if (existing == null) elements + element
-            else elements.map { if (it.id == existing.id) element.copy(id = it.id, name = it.name) else it }
+            else elements.map {
+                if (it.id == existing.id) it.copy(leavesTab = it.leavesTab || element.leavesTab) else it
+            }
         }
     }
 
-    suspend fun updateBlockedElements(transform: (List<neth.iecal.curbox.data.models.BlockedElement>) -> List<neth.iecal.curbox.data.models.BlockedElement>) {
-        updateGated(GatedSettingsField.BLOCKED_ELEMENTS) { transform(it.blockedElements) }
+    /**
+     * Changes the parts of apps that groups can block. Loosening one waits like loosening the
+     * groups that block it, see [gateDelayMinutes].
+     *
+     * [passwords] maps group ids to the edit password the user typed for them. When every group
+     * that makes the change wait is unlocked this way, it applies at once. As with
+     * [updateUiHiderConfigWithPassword], [transform] then runs on the live parts and on the
+     * waiting ones, so nothing else that waits is released early.
+     */
+    suspend fun updateBlockedElements(
+        passwords: Map<String, String> = emptyMap(),
+        transform: (List<neth.iecal.curbox.data.models.BlockedElement>) -> List<neth.iecal.curbox.data.models.BlockedElement>
+    ): Unit = withContext(Dispatchers.Default) {
+        var applied = false
+        if (passwords.isNotEmpty()) settingsDataStore.updateData { current ->
+            applied = false
+            val delayConfig = current.settingsChangeDelayConfig2
+            if (delayConfig.isHeldByLock(AntiUninstallBridge.isLocked(context))) return@updateData current
+            val live = transform(current.blockedElements)
+            val mainDelay = RestrictionComparator.mainDelayMinutes(delayConfig)
+            val unlocked = AppGroupGate.unlockedGroups(current, passwords)
+            val isStillHeld = RestrictionComparator.groupsLoosenedByElements(current, live).any {
+                it.id !in unlocked && RestrictionComparator.groupDelayMinutes(it, mainDelay) > 0
+            }
+            if (isStillHeld) return@updateData current
+            applied = true
+            val field = GatedSettingsField.BLOCKED_ELEMENTS
+            val pendingChanges = delayConfig.pendingChanges.mapNotNull { change ->
+                if (change.field != field.name) return@mapNotNull change
+                val waiting = withFieldValue(current, field, change.newValueJson) ?: return@mapNotNull change
+                val newWaiting = transform(waiting.blockedElements)
+                if (newWaiting == live) null else change.copy(newValueJson = gson.toJson(newWaiting))
+            }
+            current.copy(
+                blockedElements = live,
+                settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = pendingChanges)
+            )
+        }
+        if (applied) schedulePendingChanges()
+        else updateGated(GatedSettingsField.BLOCKED_ELEMENTS) { transform(it.blockedElements) }
     }
 
     suspend fun updateReelCounterOverlayConfig(config: neth.iecal.curbox.data.models.ReelCounterOverlayConfig) {
@@ -1326,7 +1366,8 @@ class DataStoreManager(private val context: Context) {
 
     /**
      * How long a weaker change to [field] waits. The app lists wait for the longest delay among
-     * the groups the change loosens, and UIHider for the longest among the scripts it loosens.
+     * the groups the change loosens, parts of apps for the longest among the groups that block
+     * them, and UIHider for the longest among the scripts it loosens.
      * A main delay change that shortens some groups' or scripts' waits waits for the longest
      * of those. Everything else uses the main delay.
      */
@@ -1334,6 +1375,9 @@ class DataStoreManager(private val context: Context) {
         val mainDelay = RestrictionComparator.mainDelayMinutes(current.settingsChangeDelayConfig2)
         return when (field) {
             GatedSettingsField.APP_LISTS -> AppGroupGate.appListsDelayMinutes(current, proposed)
+            GatedSettingsField.BLOCKED_ELEMENTS ->
+                RestrictionComparator.groupsLoosenedByElements(current, proposed.blockedElements)
+                    .maxOfOrNull { RestrictionComparator.groupDelayMinutes(it, mainDelay) } ?: 0
             GatedSettingsField.UI_HIDER -> RestrictionComparator.uiHiderDelayMinutes(
                 current.uiHiderConfig.normalized(), proposed.uiHiderConfig.normalized(), mainDelay
             )

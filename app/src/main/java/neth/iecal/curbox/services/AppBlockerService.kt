@@ -55,7 +55,7 @@ class AppBlockerService : BaseBlockingService() {
     private var keywordBlocker = KeywordBlocker(appBlocker::isLocationAllowed)
     private val uiHider = UiHider()
     private val nodePicker = NodePicker()
-    private val elementBlocker = ElementBlocker()
+    private val elementBlocker = ElementBlocker(appBlocker)
     private val elementPicker = ElementPicker()
 
     private var grayScaleFilter = GrayScaleFilter()
@@ -237,7 +237,11 @@ class AppBlockerService : BaseBlockingService() {
         super.onServiceConnected()
         launcherSuspender.setup(this)
         launcherSuspender.onEnabled = { appBlocker.refreshLauncherSuspension() }
-        appBlocker.onPlaceRulesChanged = { keywordBlocker.onPlaceRulesChanged() }
+        appBlocker.onPlaceRulesChanged = {
+            keywordBlocker.onPlaceRulesChanged()
+            elementBlocker.recheck()
+        }
+        appBlocker.onUnlocksChanged = { elementBlocker.recheck() }
         appBlocker.setupAppBlocker(this)
         focusModeBlocker.setupFocusMode(this)
         autoDnd.setup(this)

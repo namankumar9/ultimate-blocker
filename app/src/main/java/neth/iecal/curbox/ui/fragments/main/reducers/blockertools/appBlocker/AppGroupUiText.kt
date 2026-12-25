@@ -7,6 +7,7 @@ import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppList
 import neth.iecal.curbox.data.models.AppTimeConfig
+import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.data.models.allPackages
 import neth.iecal.curbox.data.models.partialActivities
 import neth.iecal.curbox.data.models.TimeInterval
@@ -20,7 +21,11 @@ import java.util.Calendar
  * "3 Apps + 2 activities, 4 Websites • All day • Near home". App counts include the apps of
  * linked [appLists].
  */
-fun Context.appGroupDetails(group: AppGroup, appLists: List<AppList> = emptyList()): String {
+fun Context.appGroupDetails(
+    group: AppGroup,
+    appLists: List<AppList> = emptyList(),
+    elements: List<BlockedElement> = emptyList()
+): String {
     val appCount = group.allPackages(appLists).size
     val activityCount = group.partialActivities(appLists).size
     val apps = getString(R.string.group_details_apps_only, appCount).let { apps ->
@@ -31,8 +36,15 @@ fun Context.appGroupDetails(group: AppGroup, appLists: List<AppList> = emptyList
             resources.getQuantityString(R.plurals.activity_count, activityCount, activityCount)
         )
     }
-    val contents = if (!group.hasWebsites) apps
+    val withWebsites = if (!group.hasWebsites) apps
         else getString(R.string.group_details_apps_and_websites_custom, apps, group.websiteCount)
+    val partCount = elements.count { it.id in group.blockedElementIds }
+    val contents = if (partCount == 0) withWebsites
+        else getString(
+            R.string.group_details_with_parts,
+            withWebsites,
+            resources.getQuantityString(R.plurals.app_part_count, partCount, partCount)
+        )
     val withSchedule = group.config?.schedule
         ?.let { getString(R.string.group_details_with_schedule, contents, appGroupScheduleSummary(it)) }
         ?: contents

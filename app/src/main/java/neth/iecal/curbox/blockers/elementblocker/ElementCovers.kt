@@ -14,10 +14,16 @@ import android.view.View
 import android.view.WindowManager
 import neth.iecal.curbox.services.BaseBlockingService
 
-data class ElementCover(val key: String, val bounds: Rect, val isGreyedOut: Boolean)
+/** A tap on the cover counts as a tap on part [elementId]. Null for a cover that only hides. */
+data class ElementCover(
+    val key: String,
+    val bounds: Rect,
+    val isGreyedOut: Boolean,
+    val elementId: String? = null
+)
 
 /** Patches over blocked parts. They take every tap, so what is under them cannot be used. */
-class ElementCovers(private val service: BaseBlockingService) {
+class ElementCovers(private val service: BaseBlockingService, private val onTap: (elementId: String) -> Unit) {
 
     companion object {
         private const val MAX_COVERS = 40
@@ -61,6 +67,7 @@ class ElementCovers(private val service: BaseBlockingService) {
                 val view = View(service).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setBackgroundColor(colorOf(cover))
+                    setOnClickListener { shown[cover.key]?.cover?.elementId?.let(onTap) }
                 }
                 windowManager.addView(view, windowParams(cover.bounds))
                 shown[cover.key] = Shown(view, cover)

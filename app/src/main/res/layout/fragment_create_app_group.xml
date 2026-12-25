@@ -93,13 +93,39 @@
                 android:id="@+id/btn_select_websites"
                 android:layout_width="match_parent"
                 android:layout_height="60dp"
-                android:layout_marginBottom="24dp"
+                android:layout_marginBottom="8dp"
                 android:text="@string/add_websites_and_keywords"
                 android:textColor="?attr/colorOnSurface"
                 app:backgroundTint="?attr/colorSurfaceContainer"
                 app:cornerRadius="16dp"
                 app:icon="@drawable/ic_keywords_aesthetic"
                 app:iconTint="?attr/colorPrimary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_select_elements"
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:text="@string/add_app_parts"
+                android:textColor="?attr/colorOnSurface"
+                app:backgroundTint="?attr/colorSurfaceContainer"
+                app:cornerRadius="16dp"
+                app:icon="@drawable/ic_block_aesthetic"
+                app:iconTint="?attr/colorPrimary" />
+
+            <TextView
+                android:id="@+id/text_elements_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/app_parts_hint"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="24dp" />
 
             <TextView
                 android:layout_width="wrap_content"

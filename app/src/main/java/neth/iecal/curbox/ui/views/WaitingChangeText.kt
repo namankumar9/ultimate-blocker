@@ -111,6 +111,11 @@ class WaitingChangeText(private val context: Context) {
         addNames(R.string.waiting_websites_removed, before.selectedKeywords - after.selectedKeywords.toSet())
         addNames(R.string.waiting_websites_added, after.selectedKeywords - before.selectedKeywords.toSet())
         addWebsiteLists(before.websiteLists, after.websiteLists)
+        addValue(
+            R.string.waiting_app_parts,
+            before.blockedElementIds.size.toString(),
+            after.blockedElementIds.size.toString()
+        )
         addToggle(R.string.waiting_auto_add, before.autoAddNewApps, after.autoAddNewApps)
         val oldConfig = before.config
         val newConfig = after.config
@@ -197,14 +202,9 @@ class WaitingChangeText(private val context: Context) {
 
     private fun blockedElements(old: List<BlockedElement>, new: List<BlockedElement>): List<String> =
         old.mapNotNull { before ->
-            val after = new.find { it.id == before.id }
-            val effect = when {
-                after == null -> R.string.waiting_effect_delete
-                before.isEnabled && !after.isEnabled -> R.string.waiting_effect_turn_off
-                else -> return@mapNotNull null
-            }
+            if (new.any { it.id == before.id }) return@mapNotNull null
             val name = before.name.ifEmpty { context.getString(R.string.element_picker_unnamed) }
-            context.getString(R.string.waiting_script_line, name, context.getString(effect))
+            context.getString(R.string.waiting_script_line, name, context.getString(R.string.waiting_effect_delete))
         }
 
     private fun uiHider(old: UiHiderConfig, new: UiHiderConfig): List<String> = buildList {

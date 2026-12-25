@@ -30,6 +30,7 @@ import neth.iecal.curbox.data.models.ScheduledNotificationsConfig
 import neth.iecal.curbox.data.models.SipStretchConfig
 import neth.iecal.curbox.data.models.TimeInterval
 import neth.iecal.curbox.data.models.BlockedElement
+import neth.iecal.curbox.data.models.groupsBlockingElement
 import neth.iecal.curbox.data.models.UiHiderConfig
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
@@ -99,7 +100,7 @@ object RestrictionComparator {
                         mainDelayMinutes(current.settingsChangeDelayConfig2)
                     )
                 GatedSettingsField.BLOCKED_ELEMENTS ->
-                    blockedElements(current.blockedElements, proposed.blockedElements)
+                    blockedElements(current.blockedElements, proposed.blockedElements, elementIdsInForce(current))
                 GatedSettingsField.APP_USAGE_TRACKING ->
                     !current.isAppUsageTrackingEnabled || proposed.isAppUsageTrackingEnabled
                 GatedSettingsField.WEBSITE_USAGE_TRACKING ->
@@ -138,8 +139,8 @@ object RestrictionComparator {
             )
             GatedSettingsField.BLOCKED_ELEMENTS -> current.copy(
                 blockedElements = mergeStricter(
-                    current.blockedElements, proposed.blockedElements, BlockedElement::id, ::blockedElements
-                )
+                    current.blockedElements, proposed.blockedElements, BlockedElement::id
+                ) { old, new -> blockedElements(old, new, elementIdsInForce(current)) }
             )
             else -> return current
         }
@@ -258,6 +259,7 @@ object RestrictionComparator {
         if (!n.selectedKeywords.toHashSet().containsAll(o.selectedKeywords)) return false
         // A list never changes once saved, so the same ID means the same websites.
         if (!n.websiteLists.map { it.id }.containsAll(o.websiteLists.map { it.id })) return false
+        if (!n.blockedElementIds.containsAll(o.blockedElementIds)) return false
         // No longer catching new installs lets future apps slip past the group.
         if (o.catchesNewApps(oldLists) && !n.catchesNewApps(newLists)) return false
         if (!warningConfig(o.warningScreenConfig, n.warningScreenConfig)) return false
@@ -448,14 +450,27 @@ object RestrictionComparator {
             old.allowedApps.containsAll(new.allowedApps)
     }
 
-    /** [mainDelayMinutes] is what scripts without their own delay wait. */
-    /** Hiding and greying out both take every tap, so switching between them is not weaker. */
-    fun blockedElements(old: List<BlockedElement>, new: List<BlockedElement>): Boolean =
-        old.filter { it.isEnabled }.all { o ->
+    private fun elementIdsInForce(settings: Settings): Set<String> = settings.blockedAppGroups
+        .filter { it.isActive || it.temporarilyDisabledUntilMs > 0L }
+        .flatMap { it.blockedElementIds }
+        .toSet()
+
+    /** A part that no group blocks, so is not in [idsInForce], can change freely. */
+    fun blockedElements(old: List<BlockedElement>, new: List<BlockedElement>, idsInForce: Set<String>): Boolean =
+        old.filter { it.id in idsInForce }.all { o ->
             val n = new.find { it.id == o.id } ?: return@all false
-            n.isEnabled && n.hasSameTarget(o) && (n.leavesTab || !o.leavesTab)
+            // Greyed out, the part can be seen again.
+            n.hasSameTarget(o) && (n.leavesTab || !o.leavesTab) && (o.isGreyedOut || !n.isGreyedOut)
         }
 
+    /** The groups whose hurdles hold the change from [current] to [proposed] parts. */
+    fun groupsLoosenedByElements(current: Settings, proposed: List<BlockedElement>): List<AppGroup> =
+        current.blockedElements
+            .filterNot { blockedElements(listOf(it), proposed, setOf(it.id)) }
+            .flatMap { current.groupsBlockingElement(it.id) }
+            .distinctBy { it.id }
+
+    /** [mainDelayMinutes] is what scripts without their own delay wait. */
     fun uiHider(old: UiHiderConfig, new: UiHiderConfig, mainDelayMinutes: Int = 0): Boolean {
         if (!old.isActive) return true
         if (!new.isActive) return false

@@ -897,12 +897,14 @@
     <!-- UIHider -->
     <string name="delete">Delete</string>
     <string name="element_blocker_title">UI Hider 2</string>
-    <string name="element_blocker_card_desc">Tap any button, tab, or area in an app to block it</string>
-    <string name="element_blocker_desc">Block one part of an app and keep the rest. For example, tap the Updates tab in WhatsApp to block it, and keep your chats.</string>
-    <string name="element_blocker_pick">Pick something to block</string>
-    <string name="element_blocker_list_empty">Nothing is blocked yet. What you pick shows up here.</string>
+    <string name="element_blocker_card_desc">Pick a button, tab, or area in an app, then add it to a block</string>
+    <string name="element_blocker_desc">Pick the parts of apps you want to block, then add them to a block in App Pause. For example, block the Updates tab in WhatsApp and keep your chats.</string>
+    <string name="element_blocker_pick">Pick a part of an app</string>
+    <string name="element_blocker_list_empty">Nothing here yet. What you pick shows up here, ready to add to a block.</string>
     <string name="element_blocker_started">Open an app, go to what you want to block, then tap Pick.</string>
     <string name="element_blocker_grey_out">Grey it out instead of hiding it</string>
+    <string name="element_blocker_used_in">Used in: %1$s</string>
+    <string name="element_blocker_not_used">Not in a block yet</string>
     <string name="element_blocker_name">Name</string>
     <string name="element_picker_pick">Pick</string>
     <string name="element_picker_close">Stop picking</string>
@@ -915,8 +917,8 @@
         <item quantity="other">Block all like this (%1$d on screen)</item>
     </plurals>
     <string name="element_picker_leave_tab">Send me back if this tab opens</string>
-    <string name="element_picker_block">Block</string>
-    <string name="element_picker_blocked">Blocked. You can change it in UI Hider 2.</string>
+    <string name="element_picker_block">Save</string>
+    <string name="element_picker_blocked">Saved. Now add it to a block in App Pause.</string>
     <string name="element_picker_not_here">You cannot block parts of this screen.</string>
     <string name="ui_hider_title">UI Hider (scripts)</string>
     <string name="ui_hider_card_desc">Hide distracting parts of any app</string>
@@ -1199,6 +1201,7 @@
     <string name="waiting_apps_removed">Apps removed: %1$s</string>
     <string name="waiting_apps_added">Apps added: %1$s</string>
     <string name="waiting_websites_removed">Websites removed: %1$s</string>
+    <string name="waiting_app_parts">Parts of apps</string>
     <string name="waiting_websites_added">Websites added: %1$s</string>
     <string name="waiting_website_lists_changed">Lists changed: %1$s</string>
     <string name="waiting_website_lists_removed">Lists removed: %1$s</string>
@@ -1369,9 +1372,21 @@
     <string name="group_details_with_schedule">%1$s • %2$s</string>
     <string name="add_websites_and_keywords">Add websites and keywords</string>
     <string name="websites_and_keywords_count">Websites and keywords (%1$d)</string>
+    <string name="add_app_parts">Add parts of apps</string>
+    <string name="app_parts_count">Parts of apps (%1$d)</string>
+    <string name="app_parts_title">Parts of apps</string>
+    <string name="app_parts_item">%1$s (%2$s)</string>
+    <string name="app_parts_hint">These stay blocked for all of the block\'s active hours. The usage limit does not count for them. If this block can be unlocked, tap a blocked part to start.</string>
+    <string name="app_parts_empty">First pick a part of an app in UI Hider 2, such as a tab or a button. Then add it here.</string>
+    <string name="app_parts_open_ui_hider">Open UI Hider 2</string>
+    <string name="group_details_with_parts">%1$s, %2$s</string>
+    <plurals name="app_part_count">
+        <item quantity="one">%d part of an app</item>
+        <item quantity="other">%d parts of apps</item>
+    </plurals>
     <string name="websites_and_keywords_title">Websites and keywords</string>
     <string name="websites_and_keywords_hint">Add a website like youtube.com. Time spent there counts toward this group\'s limit, together with its apps.\n\nWant to block a whole topic, like adult or gambling sites? Tap Get lists to find a ready list. Save it, then tap Import to add it here.</string>
-    <string name="please_select_at_least_one_app_or_website">Pick at least one app or website</string>
+    <string name="please_select_something_to_block">Pick at least one thing to block</string>
     <string name="group_no_usage_left">No time left in this schedule</string>
     <string name="group_usage_left">%1$s left in this schedule</string>
     <string name="warning_show_on_each_open">Show every time I open these apps</string>

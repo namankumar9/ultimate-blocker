@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -17,8 +18,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import neth.iecal.curbox.CrashLogger
 import kotlinx.coroutines.flow.collectLatest
+import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
+import neth.iecal.curbox.blockers.elementblocker.ElementPicker
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.OWN_CHANGE_DELAY_CHOICES
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.ownChangeDelayLabel
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
@@ -26,7 +29,10 @@ import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupAutostartConfig
 import neth.iecal.curbox.data.models.AppGroupConfig
 import neth.iecal.curbox.databinding.FragmentCreateAppGroupBinding
+import neth.iecal.curbox.ui.activity.FragmentActivity
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.ElementBlockerFragment
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.appLabel
 import neth.iecal.curbox.utils.GroupPasswordPrompt
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.DisableWarningGate
 import neth.iecal.curbox.utils.scheduleConflictsWith
@@ -45,6 +51,8 @@ class CreateAppGroupFragment : Fragment() {
     private var selectedApps: ArrayList<String> = arrayListOf()
     private var selectedListIds: ArrayList<String> = arrayListOf()
     private var selectedActivities: ArrayList<String> = arrayListOf()
+    /** Also holds ids of deleted parts, since dropping an id counts as loosening the group. */
+    private var blockedElementIds: List<String> = emptyList()
     private var isPrefilled = false
     private var autoAddNewApps = false
     /** This group's own settings change delay. Null uses the main delay. */
@@ -113,6 +121,8 @@ class CreateAppGroupFragment : Fragment() {
                         selectedApps = ArrayList(group.selectedPackages)
                         selectedListIds = ArrayList(group.appListIds)
                         selectedActivities = ArrayList(group.selectedActivities)
+                        blockedElementIds = group.blockedElementIds
+                        updateElementsButton()
                         autoAddNewApps = group.autoAddNewApps
                         changeDelayMinutes = group.changeDelayMinutes
                         editPasswordHash = group.editPasswordHash
@@ -159,6 +169,11 @@ class CreateAppGroupFragment : Fragment() {
         updatePasswordButton()
         binding.btnSelectWebsites.setOnClickListener { openWebsitesEditor() }
         updateWebsitesButton()
+        binding.btnSelectElements.isVisible = BuildConfig.SUPPORTS_UI_HIDER
+        binding.btnSelectElements.setOnClickListener { pickElements() }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.blockedElements.collect { updateElementsButton() }
+        }
 
         binding.btnConfigureSchedule.setOnClickListener { openScheduleEditor() }
         binding.btnConfigureUsage.setOnClickListener { openUsageEditor() }
@@ -194,9 +209,10 @@ class CreateAppGroupFragment : Fragment() {
         }
 
         if (selectedApps.isEmpty() && selectedListIds.isEmpty() && selectedActivities.isEmpty() &&
-            !autoAddNewApps && viewModel.selectedKeywords.isEmpty() && viewModel.websiteLists.isEmpty()
+            !autoAddNewApps && viewModel.selectedKeywords.isEmpty() && viewModel.websiteLists.isEmpty() &&
+            chosenElements().isEmpty()
         ) {
-            Toast.makeText(requireContext(), getString(R.string.please_select_at_least_one_app_or_website), Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), getString(R.string.please_select_something_to_block), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -219,6 +235,7 @@ class CreateAppGroupFragment : Fragment() {
             selectedActivities = selectedActivities.toList(),
             selectedKeywords = viewModel.selectedKeywords.toList(),
             websiteLists = viewModel.websiteLists.toList(),
+            blockedElementIds = blockedElementIds,
             config = AppGroupConfig(
                 schedule = viewModel.currentTimeConfig,
                 usage = viewModel.currentUsageConfig
@@ -428,6 +445,47 @@ class CreateAppGroupFragment : Fragment() {
         }
     }
 
+    private fun chosenElements() = viewModel.blockedElements.value.filter { it.id in blockedElementIds }
+
+    private fun updateElementsButton() {
+        if (_binding == null) return
+        val count = chosenElements().size
+        binding.btnSelectElements.text = if (count == 0) getString(R.string.add_app_parts)
+        else getString(R.string.app_parts_count, count)
+        binding.textElementsHint.isVisible = count > 0
+    }
+
+    private fun pickElements() {
+        val elements = viewModel.blockedElements.value.sortedBy { it.packageName }
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.app_parts_title)
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.app_parts_open_ui_hider) { _, _ -> openElementBlocker() }
+        if (elements.isEmpty()) {
+            dialog.setMessage(R.string.app_parts_empty).show()
+            return
+        }
+        val labels = elements.map {
+            val name = it.name.ifEmpty { getString(R.string.element_picker_unnamed) }
+            getString(R.string.app_parts_item, name, requireContext().appLabel(it.packageName))
+        }.toTypedArray()
+        val checked = BooleanArray(elements.size) { elements[it].id in blockedElementIds }
+        dialog
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton(R.string.okay) { _, _ ->
+                val shownIds = elements.map { it.id }
+                blockedElementIds = blockedElementIds - shownIds.toSet() + shownIds.filterIndexed { i, _ -> checked[i] }
+                updateElementsButton()
+            }
+            .show()
+    }
+
+    private fun openElementBlocker() {
+        startActivity(Intent(requireContext(), FragmentActivity::class.java).apply {
+            putExtra("fragment", ElementBlockerFragment.FRAGMENT_ID)
+        })
+    }
+
     private fun openScheduleEditor() {
         TimeBasedSettingsFragment().show(
             parentFragmentManager,
@@ -440,6 +498,13 @@ class CreateAppGroupFragment : Fragment() {
             parentFragmentManager,
             UsageBasedSettingsFragment.FRAGMENT_ID
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The floating Pick button of UI Hider 2 would cover this screen.
+        val context = requireContext()
+        context.sendBroadcast(Intent(ElementPicker.ACTION_CLOSE).setPackage(context.packageName))
     }
 
     override fun onResume() {
