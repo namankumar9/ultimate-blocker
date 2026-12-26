@@ -1042,7 +1042,7 @@ class DataStoreManager(private val context: Context) {
             current.copy(
                 goalRecords = current.goalRecords.filter { it.goalId != goal.id && it.goalId in goalIds } + updated,
                 goalMisses = (current.goalMisses + GoalRules.misses(goal, results))
-                    .distinctBy { it.id }.takeLast(GoalMiss.MAX_WAITING),
+                    .distinctBy { it.packageName to it.id }.takeLast(GoalMiss.MAX_WAITING),
                 goals = current.goals.withoutUsedStakes(),
                 settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = delayConfig.pendingChanges.map { change ->
                     if (change.field != GatedSettingsField.GOALS.name) return@map change
