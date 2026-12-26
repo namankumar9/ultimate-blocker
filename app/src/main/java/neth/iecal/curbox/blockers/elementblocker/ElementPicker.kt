@@ -146,10 +146,7 @@ class ElementPicker {
             return@readScreen
         }
         // Blocking the whole screen would leave no way to use the app at all.
-        val parts = ElementFinder.chainAt(screen.root, x, y).filter { part ->
-            val bounds = ElementFinder.boundsOf(part)
-            bounds.width().toLong() * bounds.height() * 10 < screen.bounds.width().toLong() * screen.bounds.height() * 9
-        }
+        val parts = ElementFinder.chainAt(screen, x, y).filterNot { ElementFinder.fillsScreen(it, screen) }
         val best = if (parts.isEmpty()) 0 else ElementFinder.bestMatch(parts, screen.bounds)
         val newPick = parts.getOrNull(best)?.let { describe(screen, it) }
         withContext(Dispatchers.Main) {

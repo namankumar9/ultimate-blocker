@@ -92,8 +92,15 @@ object ElementFinder {
         return if (button > 0 && areaOf(boundsOf(chain[button])) * 2 < areaOf(screen)) button else chain.lastIndex
     }
 
-    /** Parts under a point, from the whole screen to the smallest one. Later siblings are on top. */
-    fun chainAt(root: AccessibilityNodeInfo, x: Int, y: Int): List<AccessibilityNodeInfo> {
+    /** Whether [node] covers so much of [screen] that blocking it would block the whole app. */
+    fun fillsScreen(node: AccessibilityNodeInfo, screen: Screen): Boolean =
+        areaOf(boundsOf(node)) * 10 >= areaOf(screen.bounds) * 9
+
+    /**
+     * Parts under a point, from the whole screen to the smallest one. Later siblings are on top,
+     * but one that fills the screen, like an empty layer kept for popups, never hides the others.
+     */
+    fun chainAt(screen: Screen, x: Int, y: Int): List<AccessibilityNodeInfo> {
         var visited = 0
         fun visit(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo>? {
             if (visited++ >= MAX_NODES) return null
@@ -101,9 +108,10 @@ object ElementFinder {
                 val child = node.getChild(i) ?: continue
                 visit(child)?.let { return listOf(node) + it }
             }
-            return if (node.isVisibleToUser && boundsOf(node).contains(x, y)) listOf(node) else null
+            val isHit = node.isVisibleToUser && boundsOf(node).contains(x, y) && !fillsScreen(node, screen)
+            return if (isHit) listOf(node) else null
         }
-        return visit(root).orEmpty()
+        return visit(screen.root).orEmpty()
     }
 
     /** The row [node] belongs to when it is a tab: a few siblings with exactly one selected. */
