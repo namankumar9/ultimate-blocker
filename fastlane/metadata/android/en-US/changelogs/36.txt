@@ -1,2 +1,5 @@
 NEW:
 • Goals can work with other apps. An app you allow can offer something that happens when you miss a goal, for the first miss only or for every miss. You add it inside the goal.
+
+FIXED:
+• UI Hider 2 can now pick parts it could not pick before in some apps, such as the bottom tabs in Rapido.
