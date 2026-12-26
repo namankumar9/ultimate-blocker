@@ -1,0 +1,5 @@
+NEW:
+• Connected apps can now act when you miss a goal, if you set that up.
+
+FIXED:
+• UI Hider 2 can now pick parts it could not pick before in some apps, such as the bottom tabs in Rapido.
