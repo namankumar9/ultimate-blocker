@@ -37,6 +37,14 @@
     </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_edit_place"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/location_edit_place"
+        app:icon="@drawable/baseline_edit_24" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_delete_place"
         style="@style/Widget.Material3.Button.IconButton"
         android:layout_width="48dp"

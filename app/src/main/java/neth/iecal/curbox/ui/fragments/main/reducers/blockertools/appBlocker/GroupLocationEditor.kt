@@ -33,6 +33,7 @@ import neth.iecal.curbox.utils.parseCoordinates
 import java.text.DecimalFormat
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -147,6 +148,9 @@ class GroupLocationEditor(
                 formatCoordinate(place.longitude),
                 formatRadius(place.radiusMeters)
             )
+            row.btnEditPlace.setOnClickListener {
+                showPlaceDialog(place.latitude to place.longitude, place)
+            }
             row.btnDeletePlace.setOnClickListener {
                 val config = getConfig()
                 setConfig(config.copy(places = config.places.filter { it.id != place.id }))
@@ -164,9 +168,9 @@ class GroupLocationEditor(
 
     /**
      * Asks for the place's name and size. [known] holds coordinates found from the phone;
-     * without them the user types the coordinates in.
+     * without them the user types the coordinates in. [editing] is the place to change, if any.
      */
-    private fun showPlaceDialog(known: Pair<Double, Double>?) {
+    private fun showPlaceDialog(known: Pair<Double, Double>?, editing: SavedPlace? = null) {
         val context = fragment.context ?: return
         val dialogBinding = DialogSavedPlaceBinding.inflate(fragment.layoutInflater)
         dialogBinding.layoutCoordinates.visibility = if (known == null) View.VISIBLE else View.GONE
@@ -174,21 +178,26 @@ class GroupLocationEditor(
         slider.valueFrom = 0f
         slider.valueTo = RADIUS_CHOICES.lastIndex.toFloat()
         slider.stepSize = 1f
-        slider.value = RADIUS_CHOICES.indexOf(DEFAULT_RADIUS_METERS).toFloat()
+        // An older place may have a size between two stops. It keeps it until the slider moves.
+        var radius = editing?.radiusMeters ?: DEFAULT_RADIUS_METERS
+        slider.value = RADIUS_CHOICES.indices.minByOrNull { abs(RADIUS_CHOICES[it] - radius) }!!.toFloat()
         slider.setLabelFormatter { formatRadius(RADIUS_CHOICES[it.roundToInt()]) }
-        fun selectedRadius() = RADIUS_CHOICES[slider.value.roundToInt()]
         fun showRadius() {
             dialogBinding.tvRadius.text =
-                fragment.getString(R.string.location_radius, formatRadius(selectedRadius()))
+                fragment.getString(R.string.location_radius, formatRadius(radius))
         }
         showRadius()
-        slider.addOnChangeListener { _, _, _ -> showRadius() }
+        slider.addOnChangeListener { _, value, _ ->
+            radius = RADIUS_CHOICES[value.roundToInt()]
+            showRadius()
+        }
+        editing?.let { dialogBinding.etPlaceName.setText(it.name) }
 
         val dialog = MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.location_add_place_title)
+            .setTitle(if (editing == null) R.string.location_add_place_title else R.string.location_edit_place)
             .setView(dialogBinding.root)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.location_add, null)
+            .setPositiveButton(if (editing == null) R.string.location_add else R.string.save, null)
             .show()
         // Set here so a bad coordinate keeps the dialog open.
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
@@ -200,26 +209,32 @@ class GroupLocationEditor(
             val name = dialogBinding.etPlaceName.text.toString().trim()
                 .ifEmpty { fragment.getString(R.string.location_place_default_name) }
             val place = SavedPlace(
-                id = UUID.randomUUID().toString(),
+                id = editing?.id ?: UUID.randomUUID().toString(),
                 name = name,
                 latitude = coordinates.first,
                 longitude = coordinates.second,
-                radiusMeters = selectedRadius()
+                radiusMeters = radius
             )
             val config = getConfig()
-            setConfig(config.copy(places = config.places + place))
+            val places = if (editing == null) config.places + place
+            else config.places.map { if (it.id == editing.id) place else it }
+            setConfig(config.copy(places = places))
             renderPlaces()
-            savePlace(place)
+            savePlace(place, editing)
             dialog.dismiss()
         }
     }
 
     private val dataStore by lazy { DataStoreManager(fragment.requireContext()) }
 
-    /** Keeps a newly added place for picking in other groups, unless the same place is saved. */
-    private fun savePlace(place: SavedPlace) {
+    /**
+     * Keeps a place for picking in other groups, unless the same place is saved. An edited place
+     * takes the spot of its old version, [replaced]. Other groups keep their own copies.
+     */
+    private fun savePlace(place: SavedPlace, replaced: SavedPlace? = null) {
         fragment.lifecycleScope.launch {
-            dataStore.updateSavedPlaces { saved ->
+            dataStore.updateSavedPlaces { all ->
+                val saved = if (replaced == null) all else all.filterNot { it.samePlace(replaced) }
                 if (saved.any { it.samePlace(place) }) saved else saved + place
             }
         }
@@ -259,7 +274,7 @@ class GroupLocationEditor(
                         setConfig(config.copy(places = config.places + picked))
                         renderPlaces()
                         // Places from before saving existed join the saved list once picked.
-                        picked.forEach(::savePlace)
+                        picked.forEach { savePlace(it) }
                     }
             }
             if (saved.isNotEmpty()) builder.setNeutralButton(R.string.location_saved_forget) { _, _ -> forgetSavedPlaces(saved) }

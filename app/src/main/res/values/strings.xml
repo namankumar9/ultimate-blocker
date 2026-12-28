@@ -456,6 +456,7 @@
     <string name="location_saved_forget_title">Forget saved places</string>
     <string name="location_saved_place_label">%1$s (%2$s)</string>
     <string name="location_place_details">%1$s, %2$s • %3$s around it</string>
+    <string name="location_edit_place">Edit place</string>
     <string name="location_delete_place">Remove place</string>
     <string name="location_place_name">Place name</string>
     <string name="location_place_default_name">My place</string>
