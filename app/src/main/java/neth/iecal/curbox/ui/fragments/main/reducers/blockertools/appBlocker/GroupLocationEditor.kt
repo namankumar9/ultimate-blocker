@@ -30,8 +30,10 @@ import neth.iecal.curbox.databinding.SectionGroupLocationBinding
 import neth.iecal.curbox.utils.DataStoreManager
 import neth.iecal.curbox.utils.LocationMonitor
 import neth.iecal.curbox.utils.parseCoordinates
+import java.text.DecimalFormat
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToInt
 
 /**
  * Runs the "Depends on where I am" section of the app group screen. The config lives in
@@ -44,6 +46,16 @@ class GroupLocationEditor(
     private val getConfig: () -> AppGroupLocationConfig,
     private val setConfig: (AppGroupLocationConfig) -> Unit,
 ) {
+    private companion object {
+        const val DEFAULT_RADIUS_METERS = 200
+
+        /** The slider's stops. They grow with the size, so small places stay easy to pick. */
+        val RADIUS_CHOICES = listOf(
+            100, 150, 200, 250, 300, 400, 500, 750, 1_000, 1_500, 2_000, 3_000, 5_000, 7_500,
+            10_000, 15_000, 20_000, 30_000, 40_000, 50_000
+        )
+    }
+
     private var binding: SectionGroupLocationBinding? = null
     private var locationRequest: CancellationSignal? = null
 
@@ -133,7 +145,7 @@ class GroupLocationEditor(
                 R.string.location_place_details,
                 formatCoordinate(place.latitude),
                 formatCoordinate(place.longitude),
-                place.radiusMeters
+                formatRadius(place.radiusMeters)
             )
             row.btnDeletePlace.setOnClickListener {
                 val config = getConfig()
@@ -143,6 +155,10 @@ class GroupLocationEditor(
             binding.placesContainer.addView(row.root)
         }
     }
+
+    private fun formatRadius(meters: Int): String =
+        if (meters < 1000) fragment.getString(R.string.location_meters, meters)
+        else fragment.getString(R.string.location_kilometers, DecimalFormat("0.##").format(meters / 1000.0))
 
     private fun formatCoordinate(value: Double) = String.format(Locale.US, "%.5f", value)
 
@@ -154,12 +170,19 @@ class GroupLocationEditor(
         val context = fragment.context ?: return
         val dialogBinding = DialogSavedPlaceBinding.inflate(fragment.layoutInflater)
         dialogBinding.layoutCoordinates.visibility = if (known == null) View.VISIBLE else View.GONE
+        val slider = dialogBinding.sliderRadius
+        slider.valueFrom = 0f
+        slider.valueTo = RADIUS_CHOICES.lastIndex.toFloat()
+        slider.stepSize = 1f
+        slider.value = RADIUS_CHOICES.indexOf(DEFAULT_RADIUS_METERS).toFloat()
+        slider.setLabelFormatter { formatRadius(RADIUS_CHOICES[it.roundToInt()]) }
+        fun selectedRadius() = RADIUS_CHOICES[slider.value.roundToInt()]
         fun showRadius() {
             dialogBinding.tvRadius.text =
-                fragment.getString(R.string.location_radius, dialogBinding.sliderRadius.value.toInt())
+                fragment.getString(R.string.location_radius, formatRadius(selectedRadius()))
         }
         showRadius()
-        dialogBinding.sliderRadius.addOnChangeListener { _, _, _ -> showRadius() }
+        slider.addOnChangeListener { _, _, _ -> showRadius() }
 
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.location_add_place_title)
@@ -181,7 +204,7 @@ class GroupLocationEditor(
                 name = name,
                 latitude = coordinates.first,
                 longitude = coordinates.second,
-                radiusMeters = dialogBinding.sliderRadius.value.toInt()
+                radiusMeters = selectedRadius()
             )
             val config = getConfig()
             setConfig(config.copy(places = config.places + place))
@@ -224,7 +247,7 @@ class GroupLocationEditor(
             } else {
                 val checked = BooleanArray(candidates.size)
                 val labels = candidates.map {
-                    fragment.getString(R.string.location_saved_place_label, it.name, it.radiusMeters)
+                    fragment.getString(R.string.location_saved_place_label, it.name, formatRadius(it.radiusMeters))
                 }.toTypedArray()
                 builder.setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
                     .setNegativeButton(R.string.cancel, null)
@@ -249,7 +272,7 @@ class GroupLocationEditor(
         val context = fragment.context ?: return
         val checked = BooleanArray(saved.size)
         val labels = saved.map {
-            fragment.getString(R.string.location_saved_place_label, it.name, it.radiusMeters)
+            fragment.getString(R.string.location_saved_place_label, it.name, formatRadius(it.radiusMeters))
         }.toTypedArray()
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.location_saved_forget_title)

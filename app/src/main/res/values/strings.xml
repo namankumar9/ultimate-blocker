@@ -454,15 +454,18 @@
     <string name="location_pick_saved_all_used">This group already has every saved place.</string>
     <string name="location_saved_forget">Forget places</string>
     <string name="location_saved_forget_title">Forget saved places</string>
-    <string name="location_saved_place_label">%1$s (%2$d m)</string>
-    <string name="location_place_details">%1$s, %2$s • %3$d m around it</string>
+    <string name="location_saved_place_label">%1$s (%2$s)</string>
+    <string name="location_place_details">%1$s, %2$s • %3$s around it</string>
     <string name="location_delete_place">Remove place</string>
     <string name="location_place_name">Place name</string>
     <string name="location_place_default_name">My place</string>
     <string name="location_coordinates">Coordinates</string>
     <string name="location_coordinates_helper">Copy them from a map app. Example: 48.8584, 2.2945</string>
     <string name="location_coordinates_invalid">These coordinates do not look right</string>
-    <string name="location_radius">Size: %1$d m around the place</string>
+    <string name="location_radius">Size: %1$s around the place</string>
+    <string name="location_meters">%1$d m</string>
+    <!-- %1$s is a number like "1.5" -->
+    <string name="location_kilometers">%1$s km</string>
     <string name="location_add_place_title">Add a place</string>
     <string name="location_add">Add</string>
     <string name="location_finding">Finding where you are…</string>
