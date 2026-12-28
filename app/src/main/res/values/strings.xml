@@ -2524,6 +2524,7 @@
     <string name="change_delay_none">None</string>
     <!-- Goals -->
     <string name="goals">Goals</string>
+    <string name="nav_usage_and_goals">Usage &amp; Goals</string>
     <string name="goals_intro">Spend at least, or at most, some time on apps and websites. Goals only count time. They never block anything.</string>
     <string name="goals_empty">No goals yet. Tap the plus button to add one. For example, read in Kindle for at least 30 minutes a day.</string>
     <string name="goal_new">New goal</string>
