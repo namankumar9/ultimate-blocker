@@ -1,0 +1,10 @@
+NEW:
+• Folders in UI Hider and UI Hider 2. Press and hold an item.
+• Tamper protection can ask for group passwords on app list edits.
+• Saved places can be edited and reach up to 50 km.
+
+CHANGED:
+• UI Hider scripts now run from blocks in App Pause. Scripts that were on moved into new blocks and kept their wait. Script passwords are gone.
+• Goals is now Usage & Goals.
+
+• Commitment Lock is not part of Ultimate Blocker.
