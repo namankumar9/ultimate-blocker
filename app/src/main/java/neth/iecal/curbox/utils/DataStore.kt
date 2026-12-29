@@ -34,6 +34,7 @@ import neth.iecal.curbox.data.models.PendingSettingsChange
 import neth.iecal.curbox.data.models.PomodoroPhase
 import neth.iecal.curbox.data.models.PomodoroState
 import neth.iecal.curbox.data.models.Settings
+import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.data.models.SettingsChangeDelayConfig
 import neth.iecal.curbox.data.models.SettingsChangeDelayPrefs
 import neth.iecal.curbox.data.models.holdsWeakerChanges
@@ -469,6 +470,15 @@ class DataStoreManager(private val context: Context) {
         transform: (List<neth.iecal.curbox.data.models.SavedPlace>) -> List<neth.iecal.curbox.data.models.SavedPlace>
     ) {
         settingsDataStore.updateData { it.copy(savedPlaces = transform(it.savedPlaces)) }
+    }
+
+    /** Also forgets the folders of deleted scripts and parts. */
+    suspend fun updateUiHiderFolders(transform: (Settings) -> Map<String, String>) {
+        settingsDataStore.updateData { current ->
+            val ids = current.uiHiderConfig.allScripts().mapTo(HashSet()) { it.id }
+            current.blockedElements.mapTo(ids) { it.id }
+            current.copy(uiHiderFolders = transform(current).filterKeys { it in ids })
+        }
     }
 
     suspend fun updateAppLists(newLists: List<neth.iecal.curbox.data.models.AppList>) {

@@ -98,6 +98,9 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     /** The UI Hider scripts a group can run. Empty in builds without UI Hider. */
     private val _uiHiderScripts = MutableStateFlow<List<UiHiderScript>>(emptyList())
     val uiHiderScripts: StateFlow<List<UiHiderScript>> = _uiHiderScripts
+    /** See [Settings.uiHiderFolders]. */
+    var uiHiderFolders: Map<String, String> = emptyMap()
+        private set
     /** The groups as they work right now. For showing. */
     private val _listedGroups = MutableStateFlow<List<ListedGroup<AppGroup>>>(emptyList())
     val listedGroups: StateFlow<List<ListedGroup<AppGroup>>> = _listedGroups
@@ -108,6 +111,7 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
             dataStoreManager.liveAndRequested.collectLatest { settings ->
                 _appLists.value = settings.requested.appLists
                 _blockedElements.value = settings.live.blockedElements
+                uiHiderFolders = settings.live.uiHiderFolders
                 if (BuildConfig.SUPPORTS_UI_HIDER) {
                     _uiHiderScripts.value = settings.live.uiHiderConfig.allScripts()
                 }

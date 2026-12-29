@@ -91,6 +91,7 @@ object SettingsBackupCodec {
                 }
             },
             blockedElements = if (supportsUiHider) portable.blockedElements else emptyList(),
+            uiHiderFolders = if (supportsUiHider) portable.uiHiderFolders else emptyMap(),
             grayscaleGroups = if (supportsGrayscale) portable.grayscaleGroups else emptyList()
         )
     }

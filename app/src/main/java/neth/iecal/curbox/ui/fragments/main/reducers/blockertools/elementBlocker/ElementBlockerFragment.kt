@@ -24,6 +24,10 @@ import neth.iecal.curbox.databinding.FragmentElementBlockerBinding
 import neth.iecal.curbox.services.AppBlockerService
 import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.GroupHurdles
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderFolderDialogs
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderItem
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderItemAdapter
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.appLabel
 import neth.iecal.curbox.utils.DataStoreManager
 import neth.iecal.curbox.utils.PermissionUtils
 import neth.iecal.curbox.utils.RestrictionComparator
@@ -40,7 +44,7 @@ class ElementBlockerFragment : Fragment() {
 
     private val dataStoreManager by lazy { DataStoreManager(requireContext().applicationContext) }
     private val groupHurdles = GroupHurdles(this)
-    private val adapter = BlockedElementAdapter(::openEditor)
+    private val folderDialogs = UiHiderFolderDialogs(this)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -52,19 +56,29 @@ class ElementBlockerFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         binding.rvElements.layoutManager = LinearLayoutManager(requireContext())
+        val adapter = UiHiderItemAdapter(
+            requireContext(), { openEditor(it.id) }, { folderDialogs.moveItem(it.id) }, folderDialogs::editFolder
+        )
         binding.rvElements.adapter = adapter
         binding.btnPick.setOnClickListener { startPicking() }
         binding.waitingChange.bindTo(viewLifecycleOwner, GatedSettingsField.BLOCKED_ELEMENTS)
         viewLifecycleOwner.lifecycleScope.launch {
-            dataStoreManager.settings.map { it.blockedElements to it.blockedAppGroups }.distinctUntilChanged()
-                .collect { (elements, groups) ->
+            dataStoreManager.settings
+                .map { Triple(it.blockedElements, it.blockedAppGroups, it.uiHiderFolders) }
+                .distinctUntilChanged()
+                .collect { (elements, groups, folders) ->
                     binding.textEmpty.isVisible = elements.isEmpty()
-                    adapter.submitList(elements.sortedBy { it.packageName }.map { element ->
-                        BlockedElementAdapter.Item(
-                            element,
+                    binding.textFoldersHint.isVisible = elements.isNotEmpty()
+                    val context = requireContext()
+                    adapter.submit(context, elements.map { element ->
+                        UiHiderItem(
+                            element.id,
+                            element.packageName,
+                            element.name.ifEmpty { getString(R.string.element_picker_unnamed) },
+                            context.appLabel(element.packageName),
                             groups.filter { element.id in it.blockedElementIds }.map { it.name }
                         )
-                    })
+                    }, folders)
                 }
         }
     }
@@ -91,7 +105,13 @@ class ElementBlockerFragment : Fragment() {
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
     }
 
-    private fun openEditor(element: BlockedElement) {
+    private fun openEditor(elementId: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            dataStoreManager.settings.first().blockedElements.find { it.id == elementId }?.let(::showEditor)
+        }
+    }
+
+    private fun showEditor(element: BlockedElement) {
         val editor = DialogBlockedElementBinding.inflate(layoutInflater)
         editor.inputName.setText(element.name)
         editor.switchGreyOut.isChecked = element.isGreyedOut

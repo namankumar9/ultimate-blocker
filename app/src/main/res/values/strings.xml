@@ -1365,6 +1365,17 @@
     <string name="scripts_count">UI Hider scripts (%1$d)</string>
     <string name="scripts_hint">These run for all of the block\'s active hours. The usage limit does not count for them. If this block can be unlocked, tap a hidden part to start.</string>
     <string name="scripts_open_ui_hider">Open UI Hider</string>
+    <string name="ui_hider_folders_hint">Press and hold an item to put it in a folder.</string>
+    <string name="ui_hider_folder_heading">%1$s (%2$d)</string>
+    <string name="ui_hider_folder_open">Open</string>
+    <string name="ui_hider_folder_close">Close</string>
+    <string name="ui_hider_folder_move">Move to folder</string>
+    <string name="ui_hider_folder_new">New folder</string>
+    <string name="ui_hider_folder_name">Folder name</string>
+    <string name="ui_hider_folder_take_out">Take out of %1$s</string>
+    <string name="ui_hider_folder_rename">Rename folder</string>
+    <string name="ui_hider_folder_remove">Remove folder</string>
+    <string name="ui_hider_folder_remove_message">The items inside are not deleted. They go back under their apps, in both UI Hider and UI Hider 2.</string>
     <string name="group_details_with_parts">%1$s, %2$s</string>
     <plurals name="app_part_count">
         <item quantity="one">%d part of an app</item>

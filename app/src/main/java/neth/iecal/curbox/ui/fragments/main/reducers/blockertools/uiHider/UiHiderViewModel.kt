@@ -11,25 +11,29 @@ import kotlinx.coroutines.flow.stateIn
 import neth.iecal.curbox.blockers.uihider.script.Parser
 import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.data.models.UiHiderConfig
-import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.hardcoded.allScripts
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderItem
 import neth.iecal.curbox.utils.DataStoreManager
 
 class UiHiderViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dataStoreManager = DataStoreManager(application)
 
-    val scripts: StateFlow<List<UiHiderScriptAdapter.Item>> = dataStoreManager.settings
+    /** The scripts to show, and the folder of each one that is in a folder. */
+    val scripts: StateFlow<Pair<List<UiHiderItem>, Map<String, String>>> = dataStoreManager.settings
         .map { settings ->
             settings.uiHiderConfig.allScripts().map { script ->
-                UiHiderScriptAdapter.Item(
-                    script,
+                UiHiderItem(
+                    script.id,
+                    script.packageName,
+                    script.label.ifBlank { script.packageName.substringAfterLast('.') },
+                    script.packageName,
                     settings.blockedAppGroups.filter { script.id in it.uiHiderScriptIds }.map { it.name } +
                         settings.manualFocusGroups.filter { script.id in it.uiHiderScriptIds }.map { it.groupName }
                 )
-            }
+            } to settings.uiHiderFolders
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList<UiHiderItem>() to emptyMap())
 
     suspend fun liveSettings(): Settings = dataStoreManager.settings.first()
 

@@ -17,10 +17,13 @@ import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.databinding.FragmentUiHiderBinding
+import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.services.AppBlockerService
 import neth.iecal.curbox.services.NodePickerService
 import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.ui.activity.FragmentActivity
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderFolderDialogs
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderItemAdapter
 import neth.iecal.curbox.utils.PermissionUtils
 import neth.iecal.curbox.utils.SystemPermission
 
@@ -35,7 +38,7 @@ class UiHiderFragment : Fragment() {
 
     private val viewModel: UiHiderViewModel by activityViewModels()
 
-    private val adapter = UiHiderScriptAdapter(::openEditor)
+    private val folderDialogs = UiHiderFolderDialogs(this)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -48,6 +51,9 @@ class UiHiderFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.rvScripts.layoutManager = LinearLayoutManager(requireContext())
+        val adapter = UiHiderItemAdapter(
+            requireContext(), { openEditor(it.id) }, { folderDialogs.moveItem(it.id) }, folderDialogs::editFolder
+        )
         binding.rvScripts.adapter = adapter
 
         binding.btnAddScript.setOnClickListener { openEditor(null) }
@@ -59,7 +65,9 @@ class UiHiderFragment : Fragment() {
 
         binding.waitingChange.bindTo(viewLifecycleOwner, GatedSettingsField.UI_HIDER)
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.scripts.collectLatest(adapter::submitList)
+            viewModel.scripts.collectLatest { (scripts, folders) ->
+                adapter.submit(requireContext(), scripts, folders)
+            }
         }
     }
 
@@ -77,7 +85,13 @@ class UiHiderFragment : Fragment() {
         Toast.makeText(context, R.string.node_picker_started_hint, Toast.LENGTH_LONG).show()
     }
 
-    private fun openEditor(script: UiHiderScript?) {
+    private fun openEditor(scriptId: String?) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            showEditor(viewModel.liveSettings().uiHiderConfig.allScripts().find { it.id == scriptId })
+        }
+    }
+
+    private fun showEditor(script: UiHiderScript?) {
         val intent = Intent(requireContext(), FragmentActivity::class.java).apply {
             putExtra("fragment", UiHiderEditorFragment.FRAGMENT_ID)
             if (script != null) {

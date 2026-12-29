@@ -12,6 +12,8 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.gson.Gson
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -28,11 +30,13 @@ import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupAutostartConfig
 import neth.iecal.curbox.data.models.AppGroupConfig
+import neth.iecal.curbox.data.models.groupIntoFolders
 import neth.iecal.curbox.databinding.FragmentCreateAppGroupBinding
 import neth.iecal.curbox.ui.activity.FragmentActivity
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.ElementBlockerFragment
-import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.appLabel
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderItemPicker
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.appLabel
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider.UiHiderFragment
 import neth.iecal.curbox.utils.GroupPasswordPrompt
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.DisableWarningGate
@@ -466,28 +470,44 @@ class CreateAppGroupFragment : Fragment() {
     }
 
     private fun pickElements() {
-        val elements = viewModel.blockedElements.value.sortedBy { it.packageName }
+        val choices = viewModel.blockedElements.value.map {
+            val name = it.name.ifEmpty { getString(R.string.element_picker_unnamed) }
+            UiHiderItemPicker.Choice(
+                it.id, it.packageName,
+                getString(R.string.app_parts_item, name, requireContext().appLabel(it.packageName))
+            )
+        }
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.app_parts_title)
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.app_parts_open_ui_hider) { _, _ -> openElementBlocker() }
-        if (elements.isEmpty()) {
+        if (choices.isEmpty()) {
             dialog.setMessage(R.string.app_parts_empty).show()
             return
         }
-        val labels = elements.map {
-            val name = it.name.ifEmpty { getString(R.string.element_picker_unnamed) }
-            getString(R.string.app_parts_item, name, requireContext().appLabel(it.packageName))
-        }.toTypedArray()
-        val checked = BooleanArray(elements.size) { elements[it].id in blockedElementIds }
-        dialog
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton(R.string.okay) { _, _ ->
-                val shownIds = elements.map { it.id }
-                blockedElementIds = blockedElementIds - shownIds.toSet() + shownIds.filterIndexed { i, _ -> checked[i] }
-                updateElementsButton()
-            }
-            .show()
+        dialog.showPicker(choices, blockedElementIds) {
+            blockedElementIds = it
+            updateElementsButton()
+        }
+    }
+
+    /** Lets the user tick [choices] under their folders and apps. */
+    private fun MaterialAlertDialogBuilder.showPicker(
+        choices: List<UiHiderItemPicker.Choice>, pickedIds: List<String>, onPicked: (List<String>) -> Unit
+    ) {
+        val folders = groupIntoFolders(
+            choices, viewModel.uiHiderFolders, { it.id }, { it.packageName }, requireContext()::appLabel
+        )
+        val picker = UiHiderItemPicker(folders, pickedIds)
+        val list = RecyclerView(context).apply {
+            layoutManager = LinearLayoutManager(context)
+            adapter = picker
+            val side = (16 * resources.displayMetrics.density).toInt()
+            setPadding(side, side / 2, side, 0)
+        }
+        setView(list)
+        setPositiveButton(R.string.okay) { _, _ -> onPicked(picker.applyTo(pickedIds)) }
+        show()
     }
 
     private fun chosenScripts() = viewModel.uiHiderScripts.value.filter { it.id in uiHiderScriptIds }
@@ -501,22 +521,19 @@ class CreateAppGroupFragment : Fragment() {
     }
 
     private fun pickScripts() {
-        val scripts = viewModel.uiHiderScripts.value.sortedBy { it.packageName }
-        val labels = scripts.map { script ->
-            script.label.ifBlank { requireContext().appLabel(script.packageName) }
-        }.toTypedArray()
-        val checked = BooleanArray(scripts.size) { scripts[it].id in uiHiderScriptIds }
+        val choices = viewModel.uiHiderScripts.value.map {
+            UiHiderItemPicker.Choice(
+                it.id, it.packageName, it.label.ifBlank { requireContext().appLabel(it.packageName) }
+            )
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.ui_hider_scripts)
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton(R.string.okay) { _, _ ->
-                val shownIds = scripts.map { it.id }
-                uiHiderScriptIds = uiHiderScriptIds - shownIds.toSet() + shownIds.filterIndexed { i, _ -> checked[i] }
-                updateScriptsButton()
-            }
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.scripts_open_ui_hider) { _, _ -> openUiHider() }
-            .show()
+            .showPicker(choices, uiHiderScriptIds) {
+                uiHiderScriptIds = it
+                updateScriptsButton()
+            }
     }
 
     private fun openUiHider() {

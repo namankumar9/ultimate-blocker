@@ -85,6 +85,15 @@
                 android:layout_marginBottom="12dp"
                 android:layout_marginStart="4dp" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/ui_hider_folders_hint"
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_scripts"
                 android:layout_width="match_parent"

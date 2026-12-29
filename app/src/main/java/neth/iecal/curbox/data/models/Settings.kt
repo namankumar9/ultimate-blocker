@@ -51,6 +51,11 @@ data class Settings(
     val uiHiderConfig: UiHiderConfig = UiHiderConfig(),
     /** Parts of apps picked in UI Hider 2. */
     val blockedElements: List<BlockedElement> = emptyList(),
+    /**
+     * The folder each UI Hider script or picked part is shown in, by item id. It only sorts the
+     * lists and never changes what a group blocks, so it needs no change delay.
+     */
+    val uiHiderFolders: Map<String, String> = emptyMap(),
     val goals: List<Goal> = emptyList(),
     val goalRecords: List<GoalRecord> = emptyList(),
     val goalStakeProviders: List<GoalStakeProvider> = emptyList(),
