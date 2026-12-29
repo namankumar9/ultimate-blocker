@@ -226,13 +226,22 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
         persistGroups(updatedGroups, password?.let { mapOf(groupId to it) }.orEmpty())
     }
 
-    /** Adds the list, or replaces the one with the same id. Removing apps may be delayed. */
-    suspend fun saveAppList(list: AppList) {
-        val current = dataStoreManager.settingsForEditing.first().appLists
-        val updated = if (current.any { it.id == list.id }) {
-            current.map { if (it.id == list.id) list else it }
-        } else current + list
-        dataStoreManager.updateAppLists(updated)
+    /** The groups to ask an edit password for before saving [list]. Empty to save it as is. */
+    suspend fun passwordGroupsForAppList(list: AppList): List<AppGroup> {
+        val settings = dataStoreManager.liveAndRequested.first()
+        val live = settings.live
+        if (!live.askPasswordsForAppLists || live.settingsChangeDelayConfig2.isHeldByLock(settings.isLocked)) {
+            return emptyList()
+        }
+        return AppGroupGate.passwordGroupsForAppList(live, settings.requested.appLists, list)
+    }
+
+    /**
+     * Adds the list, or replaces the one with the same id. Removing apps may be delayed, unless
+     * [passwords] holds the edit password of every group that makes it wait.
+     */
+    suspend fun saveAppList(list: AppList, passwords: Map<String, String> = emptyMap()) {
+        dataStoreManager.saveAppList(list, passwords)
         requestAppBlockerRefresh()
     }
 

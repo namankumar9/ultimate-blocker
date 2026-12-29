@@ -230,6 +230,12 @@ object RestrictionComparator {
         }
     }
 
+    /** The groups whose hurdles hold the change from [current] to [proposed] app lists. */
+    fun groupsLoosenedByAppLists(current: Settings, proposed: List<AppList>): List<AppGroup> =
+        current.blockedAppGroups.filterNot {
+            appGroups(listOf(it), listOf(it), current.appLists, proposed)
+        }
+
     private fun appGroup(
         o: AppGroup,
         n: AppGroup,

@@ -44,6 +44,7 @@ import neth.iecal.curbox.data.models.moveKeywordGroupsIntoAppGroups
 import neth.iecal.curbox.data.models.moveUiHiderScriptsIntoAppGroups
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
 import neth.iecal.curbox.data.models.withoutOldSwitches
+import neth.iecal.curbox.data.models.withList
 import neth.iecal.curbox.hardcoded.normalized
 import neth.iecal.curbox.services.AppGroupAutostartJob
 import neth.iecal.curbox.services.TemporaryGroupDisableJob
@@ -483,6 +484,29 @@ class DataStoreManager(private val context: Context) {
 
     suspend fun updateAppLists(newLists: List<neth.iecal.curbox.data.models.AppList>) {
         updateGated(GatedSettingsField.APP_LISTS) { newLists }
+    }
+
+    /**
+     * Adds the list, or replaces the one with the same id. [passwords] maps group ids to the
+     * edit password the user typed for them, see [applyWithGroupPasswords].
+     */
+    suspend fun saveAppList(
+        list: neth.iecal.curbox.data.models.AppList,
+        passwords: Map<String, String> = emptyMap()
+    ) {
+        val applied = applyWithGroupPasswords(
+            GatedSettingsField.APP_LISTS,
+            passwords,
+            loosenedGroups = { current, proposed ->
+                RestrictionComparator.groupsLoosenedByAppLists(current, proposed.appLists)
+            },
+            transform = { it.copy(appLists = it.appLists.withList(list)) }
+        )
+        if (!applied) updateGated(GatedSettingsField.APP_LISTS) { it.appLists.withList(list) }
+    }
+
+    suspend fun updateAskPasswordsForAppLists(isEnabled: Boolean) {
+        settingsDataStore.updateData { it.copy(askPasswordsForAppLists = isEnabled) }
     }
 
     // Skips the settings change delay on purpose: it only adds apps, which is stricter.

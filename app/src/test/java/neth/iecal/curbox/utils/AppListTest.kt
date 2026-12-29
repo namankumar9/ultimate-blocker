@@ -7,6 +7,7 @@ import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.data.models.allPackages
 import neth.iecal.curbox.data.models.resolvedAppGroups
+import neth.iecal.curbox.data.models.withList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -131,6 +132,53 @@ class AppListTest {
             appLists = listOf(social)
         )
         assertTrue(RestrictionComparator.isSameOrStricter(GatedSettingsField.APP_LISTS, catching, proposed))
+    }
+
+    private val locked = group.copy(id = "locked", editPasswordHash = "salt:hash")
+
+    private fun passwordGroups(list: AppList, live: Settings, requested: List<AppList> = live.appLists) =
+        AppGroupGate.passwordGroupsForAppList(live, requested, list).map { it.id }
+
+    @Test
+    fun removingAppsAsksForThePasswordOfEveryGroupItLoosens() {
+        val live = current.copy(blockedAppGroups = listOf(
+            locked,
+            locked.copy(id = "second"),
+            // None of these get weaker, or have anything to ask for.
+            locked.copy(id = "off", isActive = false),
+            locked.copy(id = "own", selectedPackages = listOf("b")),
+            locked.copy(id = "unlinked", appListIds = emptyList()),
+            group,
+        ))
+        assertEquals(listOf("locked", "second"), passwordGroups(social.copy(packages = listOf("a")), live))
+    }
+
+    @Test
+    fun addingAppsOrRenamingAsksForNoPassword() {
+        val live = current.copy(blockedAppGroups = listOf(locked))
+        assertEquals(emptyList<String>(), passwordGroups(social.copy(packages = listOf("a", "b", "d")), live))
+        assertEquals(emptyList<String>(), passwordGroups(social.copy(name = "New"), live))
+    }
+
+    @Test
+    fun addingAppsOnTopOfAWaitingRemovalAsksForNoPassword() {
+        val live = current.copy(blockedAppGroups = listOf(locked))
+        val waiting = social.copy(packages = listOf("a"))
+        assertEquals(emptyList<String>(), passwordGroups(waiting.copy(packages = listOf("a", "d")), live, listOf(waiting)))
+    }
+
+    @Test
+    fun noPasswordIsAskedForWhenAnotherGroupHoldsTheChangeAnyway() {
+        val live = current.copy(blockedAppGroups = listOf(locked, group.copy(changeDelayMinutes = 60)))
+        assertEquals(emptyList<String>(), passwordGroups(social.copy(packages = listOf("a")), live))
+    }
+
+    @Test
+    fun savingAListKeepsTheOthers() {
+        val other = AppList("L2", "Games", listOf("x"))
+        val edited = social.copy(packages = listOf("a"))
+        assertEquals(listOf(edited, other), listOf(social, other).withList(edited))
+        assertEquals(listOf(social, other), listOf(social).withList(other))
     }
 }
 

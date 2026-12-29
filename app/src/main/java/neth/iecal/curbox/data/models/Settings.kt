@@ -5,6 +5,11 @@ data class Settings(
     val blockedAppGroups: List<AppGroup> = listOf(),
     val appLists: List<AppList> = listOf(),
     /**
+     * Removing apps from a list asks for the edit passwords of the groups that use it. Those
+     * passwords can already loosen each group alone, so this needs no change delay.
+     */
+    val askPasswordsForAppLists: Boolean = false,
+    /**
      * Places saved for picking again in a group's location section. A group keeps its own copy,
      * so changing this list never changes a group and needs no change delay.
      */

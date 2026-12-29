@@ -126,6 +126,10 @@ class TamperProtectionFragment : Fragment() {
         binding.chipsLoosen.children.forEach { chip -> chip.setOnClickListener { preview(chip.id) } }
         binding.btnCancelChoice.setOnClickListener { preview(View.NO_ID) }
         binding.btnSaveChoice.setOnClickListener { saveChoice() }
+        binding.switchListPasswords.setOnClickListener {
+            val isEnabled = binding.switchListPasswords.isChecked
+            viewLifecycleOwner.lifecycleScope.launch { dataStore.updateAskPasswordsForAppLists(isEnabled) }
+        }
         binding.btnEscapeKey.setOnClickListener {
             EscapeKeyDialog.show(this) {
                 isLocked = AntiUninstallBridge.isLocked(requireContext())
@@ -141,6 +145,7 @@ class TamperProtectionFragment : Fragment() {
                     dataStore.settings.collect { settings ->
                         waitClock = settings.waitClock
                         liveDelay = settings.settingsChangeDelayConfig2
+                        binding.switchListPasswords.isChecked = settings.askPasswordsForAppLists
                         render()
                     }
                 }

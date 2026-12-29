@@ -23,9 +23,11 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.R
+import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppList
 import neth.iecal.curbox.databinding.DialogAddKeywordBinding
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
+import neth.iecal.curbox.utils.GroupPasswordPrompt
 import java.util.UUID
 
 /**
@@ -152,8 +154,30 @@ class AppListsFragment : Fragment() {
 
     private fun save(list: AppList) {
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.saveAppList(list)
+            askPasswords(viewModel.passwordGroupsForAppList(list)) { passwords ->
+                lifecycleScope.launch { viewModel.saveAppList(list, passwords) }
+            }
         }
+    }
+
+    /**
+     * Asks for the edit password of each of [groups] in turn. One group left to wait holds the
+     * whole list, so choosing to wait skips the rest and gives no passwords.
+     */
+    private fun askPasswords(
+        groups: List<AppGroup>,
+        passwords: Map<String, String> = emptyMap(),
+        onDone: (Map<String, String>) -> Unit
+    ) {
+        val group = groups.firstOrNull() ?: return onDone(passwords)
+        GroupPasswordPrompt.show(
+            requireContext(),
+            layoutInflater,
+            group.editPasswordHash,
+            getString(R.string.group_password_app_list_message, group.name),
+            onPassword = { askPasswords(groups.drop(1), passwords + (group.id to it), onDone) },
+            onWait = { onDone(emptyMap()) }
+        )
     }
 
     private fun askName(title: Int, initial: String, onName: (String) -> Unit) {

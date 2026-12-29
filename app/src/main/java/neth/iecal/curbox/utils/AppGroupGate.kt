@@ -4,11 +4,13 @@ import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import neth.iecal.curbox.data.models.AppGroup
+import neth.iecal.curbox.data.models.AppList
 import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.PendingSettingsChange
 import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.data.models.SettingsChangeDelayConfig
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
+import neth.iecal.curbox.data.models.withList
 
 /**
  * The settings change delay for App Pause groups, one group at a time.
@@ -257,6 +259,24 @@ object AppGroupGate {
             .filter { group -> group.appListIds.any { it in changedIds } }
             .maxOfOrNull { RestrictionComparator.groupDelayMinutes(it, mainDelay) }
             ?: mainDelay
+    }
+
+    /**
+     * The groups whose edit passwords together let [list] be saved right away. Empty when the
+     * edit loosens nothing, or when a group without a password makes it wait anyway.
+     *
+     * [requestedLists] are the lists the edit was made on, with waiting changes applied.
+     */
+    fun passwordGroupsForAppList(live: Settings, requestedLists: List<AppList>, list: AppList): List<AppGroup> {
+        // An edit that only adds to a list with a waiting change must not ask for passwords.
+        val shown = live.copy(appLists = requestedLists)
+        if (RestrictionComparator.groupsLoosenedByAppLists(shown, requestedLists.withList(list)).isEmpty()) {
+            return emptyList()
+        }
+        val mainDelay = RestrictionComparator.mainDelayMinutes(live.settingsChangeDelayConfig2)
+        val holding = RestrictionComparator.groupsLoosenedByAppLists(live, live.appLists.withList(list))
+            .filter { RestrictionComparator.groupDelayMinutes(it, mainDelay) > 0 }
+        return if (holding.all { it.editPasswordHash.isNotEmpty() }) holding else emptyList()
     }
 
     /**

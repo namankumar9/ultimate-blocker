@@ -15,6 +15,10 @@ data class AppList(
     val autoAddCheckedUntilMs: Long = 0L,
 )
 
+/** The lists with [list] added, or in place of the one with the same id. */
+fun List<AppList>.withList(list: AppList): List<AppList> =
+    if (any { it.id == list.id }) map { if (it.id == list.id) list else it } else this + list
+
 /** True when new installs join this group, on its own or through a linked list. */
 fun AppGroup.catchesNewApps(lists: List<AppList>): Boolean {
     if (autoAddNewApps) return true
