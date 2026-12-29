@@ -15,21 +15,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
 import neth.iecal.curbox.blockers.elementblocker.ElementPicker
-import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.data.models.GatedSettingsField
-import neth.iecal.curbox.data.models.Settings
 import neth.iecal.curbox.databinding.DialogBlockedElementBinding
 import neth.iecal.curbox.databinding.FragmentElementBlockerBinding
 import neth.iecal.curbox.services.AppBlockerService
 import neth.iecal.curbox.ui.PermissionDisclosure
-import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.DisableWarningGate
-import neth.iecal.curbox.utils.AntiUninstallBridge
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.GroupHurdles
 import neth.iecal.curbox.utils.DataStoreManager
-import neth.iecal.curbox.utils.GroupPasswordPrompt
 import neth.iecal.curbox.utils.PermissionUtils
 import neth.iecal.curbox.utils.RestrictionComparator
 import neth.iecal.curbox.utils.SystemPermission
@@ -44,7 +39,7 @@ class ElementBlockerFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val dataStoreManager by lazy { DataStoreManager(requireContext().applicationContext) }
-    private val warningGate = DisableWarningGate(this)
+    private val groupHurdles = GroupHurdles(this)
     private val adapter = BlockedElementAdapter(::openEditor)
 
     override fun onCreateView(
@@ -121,44 +116,10 @@ class ElementBlockerFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val live = dataStoreManager.settings.first()
             val groups = RestrictionComparator.groupsLoosenedByElements(live, transform(live.blockedElements))
-            passHurdles(live, groups, emptyMap()) { passwords ->
+            groupHurdles.pass(live, groups) { passwords ->
                 lifecycleScope.launch { dataStoreManager.updateBlockedElements(passwords, transform) }
             }
         }
-    }
-
-    /**
-     * Asks for what each of [groups] asks for before it can be loosened: its edit password, or
-     * its warning screen when no wait holds the change. [onPassed] gets the typed passwords.
-     */
-    private fun passHurdles(
-        live: Settings,
-        groups: List<AppGroup>,
-        passwords: Map<String, String>,
-        onPassed: (Map<String, String>) -> Unit
-    ) {
-        val group = groups.firstOrNull() ?: return onPassed(passwords)
-        val rest = groups.drop(1)
-        when {
-            group.editPasswordHash.isNotEmpty() -> GroupPasswordPrompt.show(
-                requireContext(),
-                layoutInflater,
-                group.editPasswordHash,
-                getString(R.string.group_password_edit_message, group.name),
-                onPassword = { passHurdles(live, rest, passwords + (group.id to it), onPassed) },
-                onWait = { passHurdles(live, rest, passwords, onPassed) }
-            )
-            isHeldByWait(live, group) -> passHurdles(live, rest, passwords, onPassed)
-            else -> warningGate.launch(
-                Constants.WARNING_SCREEN_MODE_APP_BLOCKER, group.id, group.warningScreenConfig
-            ) { passHurdles(live, rest, passwords, onPassed) }
-        }
-    }
-
-    private fun isHeldByWait(live: Settings, group: AppGroup): Boolean {
-        val config = live.settingsChangeDelayConfig2
-        return config.isHeldByLock(AntiUninstallBridge.isLocked(requireContext())) ||
-            RestrictionComparator.groupDelayMinutes(group, RestrictionComparator.mainDelayMinutes(config)) > 0
     }
 
     override fun onDestroyView() {

@@ -94,7 +94,6 @@ class LiveAndRequested(val live: Settings, val requested: Settings, val isLocked
         GatedSettingsField.MINDFUL_MESSAGES -> mindfulMessageConfig.isActive
         GatedSettingsField.SIP_STRETCH -> sipStretchConfig.isActive
         GatedSettingsField.SCHEDULED_NOTIFICATIONS -> scheduledNotificationsConfig.isActive
-        GatedSettingsField.UI_HIDER -> uiHiderConfig.isActive
         GatedSettingsField.APP_USAGE_TRACKING -> isAppUsageTrackingEnabled
         GatedSettingsField.WEBSITE_USAGE_TRACKING -> isWebsiteUsageTrackingEnabled
         // These have no single switch, so a waiting change to them is always an edit.
@@ -104,6 +103,7 @@ class LiveAndRequested(val live: Settings, val requested: Settings, val isLocked
         GatedSettingsField.GRAYSCALE_GROUPS,
         GatedSettingsField.KEYWORD_BLOCKER,
         GatedSettingsField.GHOST_APPS,
+        GatedSettingsField.UI_HIDER,
         GatedSettingsField.BLOCKED_ELEMENTS,
         GatedSettingsField.GOALS,
         GatedSettingsField.CHANGE_DELAY -> true

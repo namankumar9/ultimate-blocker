@@ -31,10 +31,12 @@ class SettingsBackupCodecTest {
             settings.blockedAppGroups + AppGroup(
                 id = "sites", selectedKeywords = listOf("example.com", "こんにちは"), config = ScheduledUsageConfig()
             ),
-            restored.blockedAppGroups
+            restored.blockedAppGroups.dropLast(1)
         )
+        // Scripts that were on in older backups move into a block of their own.
+        assertEquals(listOf("ig_feed", "custom"), restored.blockedAppGroups.last().uiHiderScriptIds)
         assertEquals(KeywordBlocker(isActive = true), restored.keywordBlockerConfig)
-        assertEquals(settings.uiHiderConfig, restored.uiHiderConfig)
+        assertEquals(settings.uiHiderConfig.withoutOldSwitches(), restored.uiHiderConfig)
         assertEquals(settings.manualFocusGroups, restored.manualFocusGroups)
         assertEquals(settings.grayscaleGroups, restored.grayscaleGroups)
         assertFalse(restored.isAppUsageTrackingEnabled)
@@ -72,12 +74,13 @@ class SettingsBackupCodecTest {
 
     @Test
     fun unsupportedFeaturesAreRemovedForTheTargetFlavor() {
-        val settings = Settings(uiHiderConfig = UiHiderConfig(isActive = true),
+        val scripts = listOf(UiHiderScript(id = "custom", packageName = "example.app", source = "back()"))
+        val settings = Settings(uiHiderConfig = UiHiderConfig(scripts = scripts),
             grayscaleGroups = listOf(GrayscaleGroup()))
         val restored = SettingsBackupCodec.forDevice(settings, supportsUiHider = false, supportsGrayscale = false)
-        assertFalse(restored.uiHiderConfig.isActive)
+        assertTrue(restored.uiHiderConfig.scripts.isEmpty())
         assertTrue(restored.grayscaleGroups.isEmpty())
-        assertTrue(SettingsBackupCodec.forDevice(settings, true, true).uiHiderConfig.isActive)
+        assertEquals(scripts, SettingsBackupCodec.forDevice(settings, true, true).uiHiderConfig.scripts)
     }
 
     @Test

@@ -33,6 +33,7 @@ import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
 import neth.iecal.curbox.data.models.partialActivities
+import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.services.BaseBlockingService
 import neth.iecal.curbox.trackers.GhostAppDetector
 import neth.iecal.curbox.ui.activity.WarningActivity
@@ -457,9 +458,13 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
                 }
 
                 val packageByElement = settings.blockedElements.associate { it.id to it.packageName }
+                val packageByScript = settings.uiHiderConfig.allScripts().associate { it.id to it.packageName }
                 elementPackagesByGroup = groups
-                    .filter { it.isActive && it.blockedElementIds.isNotEmpty() }
-                    .associate { it.id to it.blockedElementIds.mapNotNull(packageByElement::get).toSet() }
+                    .filter { it.isActive && (it.blockedElementIds.isNotEmpty() || it.uiHiderScriptIds.isNotEmpty()) }
+                    .associate {
+                        it.id to (it.blockedElementIds.mapNotNull(packageByElement::get) +
+                            it.uiHiderScriptIds.mapNotNull(packageByScript::get)).toSet()
+                    }
 
                 ghostApps = GhostAppDetector.ignorableGhostApps(service, settings.ghostAppsConfig)
                 onEachOpenGroupIds = groups
@@ -587,7 +592,7 @@ class AppBlocker(private val launcherSuspender: LauncherSuspender? = null) : Bas
     }
 
     /**
-     * Whether [group] blocks its parts of apps now: its schedule is on, its place rule allows it,
+     * Whether [group] blocks its parts of apps and runs its UIHider scripts now: its schedule is on, its place rule allows it,
      * and the user has not unlocked it for a while. Its usage limit does not count for them.
      */
     fun isBlockingElements(group: AppGroup, now: Long = System.currentTimeMillis()): Boolean =

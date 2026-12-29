@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.blockers.AppBlocker
 import neth.iecal.curbox.blockers.KeywordBlocker
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,8 @@ import neth.iecal.curbox.data.models.allPackages
 import neth.iecal.curbox.data.models.AppTimeConfig
 import neth.iecal.curbox.data.models.AppUsageConfig
 import neth.iecal.curbox.data.models.GatedSettingsField
+import neth.iecal.curbox.data.models.UiHiderScript
+import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.utils.AppGroupGate
 import neth.iecal.curbox.utils.DataStoreManager
 import neth.iecal.curbox.utils.RestrictionComparator
@@ -92,6 +95,9 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     /** The parts of apps picked in UI Hider 2. */
     private val _blockedElements = MutableStateFlow<List<BlockedElement>>(emptyList())
     val blockedElements: StateFlow<List<BlockedElement>> = _blockedElements
+    /** The UI Hider scripts a group can run. Empty in builds without UI Hider. */
+    private val _uiHiderScripts = MutableStateFlow<List<UiHiderScript>>(emptyList())
+    val uiHiderScripts: StateFlow<List<UiHiderScript>> = _uiHiderScripts
     /** The groups as they work right now. For showing. */
     private val _listedGroups = MutableStateFlow<List<ListedGroup<AppGroup>>>(emptyList())
     val listedGroups: StateFlow<List<ListedGroup<AppGroup>>> = _listedGroups
@@ -102,6 +108,9 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
             dataStoreManager.liveAndRequested.collectLatest { settings ->
                 _appLists.value = settings.requested.appLists
                 _blockedElements.value = settings.live.blockedElements
+                if (BuildConfig.SUPPORTS_UI_HIDER) {
+                    _uiHiderScripts.value = settings.live.uiHiderConfig.allScripts()
+                }
                 _groups.value = settings.requested.blockedAppGroups
                 _listedGroups.value = settings.appGroups()
             }

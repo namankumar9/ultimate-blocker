@@ -11,7 +11,6 @@ import neth.iecal.curbox.blockers.AppBlocker
 import neth.iecal.curbox.blockers.FocusModeBlocker
 import neth.iecal.curbox.blockers.KeywordBlocker
 import neth.iecal.curbox.blockers.ReelBlocker
-import neth.iecal.curbox.blockers.uihider.UiHider
 import neth.iecal.curbox.data.db.AppDatabase
 import neth.iecal.curbox.data.db.FocusStatsEntity
 import neth.iecal.curbox.data.models.FocusBlockMode
@@ -66,10 +65,8 @@ object CurboxApiCommands {
                 ApiCommand.SET_KEYWORD_BLOCKER -> setKeywordBlocker(app, dataStore, enable)
                 ApiCommand.SET_KEYWORD_GROUP -> setKeywordGroup(app, dataStore, target, enable)
                 ApiCommand.SET_REEL_BLOCKER -> setReelBlocker(app, dataStore, enable)
-                ApiCommand.SET_UI_HIDER -> {
-                    if (!BuildConfig.SUPPORTS_UI_HIDER) return false
-                    setUiHider(app, dataStore, enable)
-                }
+                // UI hider has no switch of its own anymore. Blocks decide when its scripts run.
+                ApiCommand.SET_UI_HIDER -> return false
                 ApiCommand.SET_GRAYSCALE_GROUP -> setGrayscaleGroup(app, dataStore, target, enable)
                 ApiCommand.SET_REEL_COUNTER -> setReelCounter(app, dataStore, enable)
                 ApiCommand.SET_DND -> DndHelper.applyDndState(app, enable)
@@ -311,11 +308,6 @@ object CurboxApiCommands {
         broadcast(context, ReelBlocker.INTENT_ACTION_REFRESH_REEL_BLOCKER)
     }
 
-    private suspend fun setUiHider(context: Context, dataStore: DataStoreManager, enable: Boolean) {
-        dataStore.updateUiHiderConfig { it.copy(isActive = enable) }
-        broadcast(context, UiHider.INTENT_ACTION_REFRESH_UI_HIDER)
-    }
-
     private suspend fun setGrayscaleGroup(context: Context, dataStore: DataStoreManager, groupId: String, enable: Boolean) {
         val settings = dataStore.settings.first()
         require(settings.grayscaleGroups.any { it.groupId == groupId }) {
@@ -454,7 +446,7 @@ object CurboxApiCommands {
                     "id" to s.id,
                     "label" to s.label,
                     "packageName" to s.packageName,
-                    "isEnabled" to s.isEnabled
+                    "isEnabled" to settings.runsInActiveBlock(s.id)
                 )
             }
 
@@ -492,11 +484,14 @@ object CurboxApiCommands {
                     "keywordBlocker" to settings.keywordBlockerConfig.isActive,
                     "reelBlocker" to settings.reelBlockerConfig.isActive,
                     "reelCounter" to settings.isReelCounterOn,
-                    "uiHider" to (BuildConfig.SUPPORTS_UI_HIDER && settings.uiHiderConfig.isActive)
+                    "uiHider" to (BuildConfig.SUPPORTS_UI_HIDER && settings.uiHiderConfig.allScripts().any { settings.runsInActiveBlock(it.id) })
                 )
             }
         }
     }
+
+    private fun Settings.runsInActiveBlock(scriptId: String): Boolean =
+        blockedAppGroups.any { it.isActive && scriptId in it.uiHiderScriptIds }
 
     private const val USAGE_DAYS = 28
     private const val USAGE_TOP = 25

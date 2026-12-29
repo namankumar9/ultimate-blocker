@@ -11,6 +11,7 @@ import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.data.models.allPackages
 import neth.iecal.curbox.data.models.partialActivities
 import neth.iecal.curbox.data.models.TimeInterval
+import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.data.models.hasWebsites
 import neth.iecal.curbox.data.models.websiteCount
 import neth.iecal.curbox.utils.AppGroupScheduleConflict
@@ -24,7 +25,8 @@ import java.util.Calendar
 fun Context.appGroupDetails(
     group: AppGroup,
     appLists: List<AppList> = emptyList(),
-    elements: List<BlockedElement> = emptyList()
+    elements: List<BlockedElement> = emptyList(),
+    scripts: List<UiHiderScript> = emptyList()
 ): String {
     val appCount = group.allPackages(appLists).size
     val activityCount = group.partialActivities(appLists).size
@@ -39,11 +41,18 @@ fun Context.appGroupDetails(
     val withWebsites = if (!group.hasWebsites) apps
         else getString(R.string.group_details_apps_and_websites_custom, apps, group.websiteCount)
     val partCount = elements.count { it.id in group.blockedElementIds }
-    val contents = if (partCount == 0) withWebsites
+    val withParts = if (partCount == 0) withWebsites
         else getString(
             R.string.group_details_with_parts,
             withWebsites,
             resources.getQuantityString(R.plurals.app_part_count, partCount, partCount)
+        )
+    val scriptCount = scripts.count { it.id in group.uiHiderScriptIds }
+    val contents = if (scriptCount == 0) withParts
+        else getString(
+            R.string.group_details_with_parts,
+            withParts,
+            resources.getQuantityString(R.plurals.focus_group_ui_hider_scripts, scriptCount, scriptCount)
         )
     val withSchedule = group.config?.schedule
         ?.let { getString(R.string.group_details_with_schedule, contents, appGroupScheduleSummary(it)) }

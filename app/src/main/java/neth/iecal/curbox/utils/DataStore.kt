@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
-import neth.iecal.curbox.blockers.uihider.ScriptPassword
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.Goal
@@ -41,7 +40,9 @@ import neth.iecal.curbox.data.models.holdsWeakerChanges
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
 import neth.iecal.curbox.data.models.keywordGroupsAsAppGroups
 import neth.iecal.curbox.data.models.moveKeywordGroupsIntoAppGroups
+import neth.iecal.curbox.data.models.moveUiHiderScriptsIntoAppGroups
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
+import neth.iecal.curbox.data.models.withoutOldSwitches
 import neth.iecal.curbox.hardcoded.normalized
 import neth.iecal.curbox.services.AppGroupAutostartJob
 import neth.iecal.curbox.services.TemporaryGroupDisableJob
@@ -165,6 +166,27 @@ private class ScheduledUsageConfigMigration(
     }.getOrNull()
 }
 
+/** Moves the UIHider scripts that were on into groups, see [moveUiHiderScriptsIntoAppGroups]. */
+private class UiHiderScriptMigration(private val gson: Gson) : DataMigration<Settings> {
+    override suspend fun shouldMigrate(currentData: Settings): Boolean = currentData.uiHiderConfig.isActive
+
+    override suspend fun migrate(currentData: Settings): Settings {
+        val moved = currentData.moveUiHiderScriptsIntoAppGroups()
+        val delayConfig = moved.settingsChangeDelayConfig2
+        val pending = delayConfig.pendingChanges.mapNotNull { change ->
+            if (change.field != GatedSettingsField.UI_HIDER.name) return@mapNotNull change
+            val waiting = runCatching {
+                gson.fromJson(change.newValueJson, neth.iecal.curbox.data.models.UiHiderConfig::class.java)
+            }.getOrNull()?.withoutOldSwitches() ?: return@mapNotNull null
+            // A change that only turned scripts off is dropped. The new groups keep them on.
+            if (waiting == moved.uiHiderConfig) null else change.copy(newValueJson = gson.toJson(waiting))
+        }
+        return moved.copy(settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = pending))
+    }
+
+    override suspend fun cleanUp() = Unit
+}
+
 /** Moves websites imported before lists existed out of settings, see [WebsiteLists]. */
 private class WebsiteListMigration(
     private val context: Context,
@@ -274,6 +296,7 @@ class DataStoreManager(private val context: Context) {
                     ),
                     migrations = listOf(
                         ScheduledUsageConfigMigration(gson),
+                        UiHiderScriptMigration(gson),
                         WebsiteListMigration(context.applicationContext, gson),
                         OldUninstallLockMigration(context.applicationContext)
                     ),
@@ -528,8 +551,8 @@ class DataStoreManager(private val context: Context) {
      * and pending changes remain local because their deadlines are based on this device's clock.
      */
     suspend fun updateFromSync(incoming: Settings) {
-        // A device on an older version still sends its website groups separately.
-        val remote = incoming.moveKeywordGroupsIntoAppGroups(gson)
+        // A device on an older version still sends its website groups and scripts separately.
+        val remote = incoming.moveKeywordGroupsIntoAppGroups(gson).moveUiHiderScriptsIntoAppGroups()
         settingsDataStore.updateData { current ->
             val delayConfig = current.settingsChangeDelayConfig2
             val isLocked = AntiUninstallBridge.isLocked(context)
@@ -910,61 +933,20 @@ class DataStoreManager(private val context: Context) {
         settingsDataStore.updateData { it.copy(urgeSurfConfig = config) }
     }
 
-    suspend fun updateUiHiderConfig(transform: (neth.iecal.curbox.data.models.UiHiderConfig) -> neth.iecal.curbox.data.models.UiHiderConfig) {
-        updateGated(GatedSettingsField.UI_HIDER) { transform(it.uiHiderConfig.normalized()) }
-    }
-
-    /**
-     * Applies a UIHider change the user unlocked with a script password, skipping the settings
-     * change delay. [scriptId] names the script whose password was typed; null accepts the
-     * password of any enabled protected script (turning the whole feature off).
-     *
-     * [transform] runs on the live config, so other changes still waiting are not released
-     * early. A waiting UIHider change takes the same edit, so it is not lost when it lands.
-     * The password is checked against the live script. When it does not match, or "After I
-     * unlock" holds changes, this falls back to the normal delay.
-     */
-    suspend fun updateUiHiderConfigWithPassword(
-        scriptId: String?,
-        password: String,
+    /** Changes the UIHider scripts that groups can run. Works like [updateBlockedElements]. */
+    suspend fun updateUiHiderConfig(
+        passwords: Map<String, String> = emptyMap(),
         transform: (neth.iecal.curbox.data.models.UiHiderConfig) -> neth.iecal.curbox.data.models.UiHiderConfig
-    ): Unit = withContext(Dispatchers.Default) {
-        var applied = false
-        settingsDataStore.updateData { current ->
-            applied = false
-            val delayConfig = current.settingsChangeDelayConfig2
-            if (delayConfig.isHeldByLock(AntiUninstallBridge.isLocked(context))) {
-                return@updateData current
-            }
-            val live = current.uiHiderConfig.normalized()
-            val unlocked = live.scripts.any { script ->
-                !script.passwordHash.isNullOrEmpty() &&
-                    (if (scriptId == null) script.isEnabled else script.id == scriptId) &&
-                    ScriptPassword.verify(script.id, password, script.passwordHash)
-            }
-            if (!unlocked) return@updateData current
-            applied = true
-            val newLive = transform(live)
-            val newLiveJson = gson.toJson(newLive)
-            val field = GatedSettingsField.UI_HIDER.name
-            val pendingChanges = delayConfig.pendingChanges.mapNotNull { change ->
-                if (change.field != field) return@mapNotNull change
-                val waiting = runCatching {
-                    gson.fromJson(change.newValueJson, neth.iecal.curbox.data.models.UiHiderConfig::class.java)
-                }.getOrNull() ?: return@mapNotNull change
-                val newWaitingJson = gson.toJson(transform(waiting.normalized()))
-                if (newWaitingJson == newLiveJson) null else change.copy(newValueJson = newWaitingJson)
-            }
-            current.copy(
-                uiHiderConfig = newLive,
-                settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = pendingChanges)
-            )
-        }
-        if (applied) {
-            schedulePendingChanges()
-        } else {
-            updateUiHiderConfig(transform)
-        }
+    ) {
+        val applied = applyWithGroupPasswords(
+            GatedSettingsField.UI_HIDER,
+            passwords,
+            loosenedGroups = { current, proposed ->
+                RestrictionComparator.groupsLoosenedByScripts(current, proposed.uiHiderConfig)
+            },
+            transform = { it.copy(uiHiderConfig = transform(it.uiHiderConfig.withoutOldSwitches())) }
+        )
+        if (!applied) updateGated(GatedSettingsField.UI_HIDER) { transform(it.uiHiderConfig.withoutOldSwitches()) }
     }
 
     /** Picking the same part again keeps the one already in the list, so its blocks still hold. */
@@ -982,42 +964,62 @@ class DataStoreManager(private val context: Context) {
      * Changes the parts of apps that groups can block. Loosening one waits like loosening the
      * groups that block it, see [gateDelayMinutes].
      *
-     * [passwords] maps group ids to the edit password the user typed for them. When every group
-     * that makes the change wait is unlocked this way, it applies at once. As with
-     * [updateUiHiderConfigWithPassword], [transform] then runs on the live parts and on the
-     * waiting ones, so nothing else that waits is released early.
+     * [passwords] maps group ids to the edit password the user typed for them, see
+     * [applyWithGroupPasswords].
      */
     suspend fun updateBlockedElements(
         passwords: Map<String, String> = emptyMap(),
         transform: (List<neth.iecal.curbox.data.models.BlockedElement>) -> List<neth.iecal.curbox.data.models.BlockedElement>
-    ): Unit = withContext(Dispatchers.Default) {
+    ) {
+        val applied = applyWithGroupPasswords(
+            GatedSettingsField.BLOCKED_ELEMENTS,
+            passwords,
+            loosenedGroups = { current, proposed ->
+                RestrictionComparator.groupsLoosenedByElements(current, proposed.blockedElements)
+            },
+            transform = { it.copy(blockedElements = transform(it.blockedElements)) }
+        )
+        if (!applied) updateGated(GatedSettingsField.BLOCKED_ELEMENTS) { transform(it.blockedElements) }
+    }
+
+    /**
+     * Applies a change to things that groups use, such as parts of apps, right away when every
+     * group that makes it wait is unlocked by [passwords]. Returns false when it still has to wait.
+     *
+     * [transform] runs on the live [field] and on the waiting one, so nothing else that waits is
+     * released early.
+     */
+    private suspend fun applyWithGroupPasswords(
+        field: GatedSettingsField,
+        passwords: Map<String, String>,
+        loosenedGroups: (current: Settings, proposed: Settings) -> List<AppGroup>,
+        transform: (Settings) -> Settings
+    ): Boolean = withContext(Dispatchers.Default) {
+        if (passwords.isEmpty()) return@withContext false
         var applied = false
-        if (passwords.isNotEmpty()) settingsDataStore.updateData { current ->
+        settingsDataStore.updateData { current ->
             applied = false
             val delayConfig = current.settingsChangeDelayConfig2
             if (delayConfig.isHeldByLock(AntiUninstallBridge.isLocked(context))) return@updateData current
-            val live = transform(current.blockedElements)
+            val live = transform(current)
             val mainDelay = RestrictionComparator.mainDelayMinutes(delayConfig)
             val unlocked = AppGroupGate.unlockedGroups(current, passwords)
-            val isStillHeld = RestrictionComparator.groupsLoosenedByElements(current, live).any {
+            val isStillHeld = loosenedGroups(current, live).any {
                 it.id !in unlocked && RestrictionComparator.groupDelayMinutes(it, mainDelay) > 0
             }
             if (isStillHeld) return@updateData current
             applied = true
-            val field = GatedSettingsField.BLOCKED_ELEMENTS
+            val liveJson = syncedFieldValueJson(live, field)
             val pendingChanges = delayConfig.pendingChanges.mapNotNull { change ->
                 if (change.field != field.name) return@mapNotNull change
                 val waiting = withFieldValue(current, field, change.newValueJson) ?: return@mapNotNull change
-                val newWaiting = transform(waiting.blockedElements)
-                if (newWaiting == live) null else change.copy(newValueJson = gson.toJson(newWaiting))
+                val newWaitingJson = syncedFieldValueJson(transform(waiting), field) ?: return@mapNotNull change
+                if (newWaitingJson == liveJson) null else change.copy(newValueJson = newWaitingJson)
             }
-            current.copy(
-                blockedElements = live,
-                settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = pendingChanges)
-            )
+            live.copy(settingsChangeDelayConfig2 = delayConfig.copy(pendingChanges = pendingChanges))
         }
         if (applied) schedulePendingChanges()
-        else updateGated(GatedSettingsField.BLOCKED_ELEMENTS) { transform(it.blockedElements) }
+        applied
     }
 
     suspend fun updateGoals(transform: (List<Goal>) -> List<Goal>) {
@@ -1435,10 +1437,9 @@ class DataStoreManager(private val context: Context) {
 
     /**
      * How long a weaker change to [field] waits. The app lists wait for the longest delay among
-     * the groups the change loosens, parts of apps for the longest among the groups that block
-     * them, and UIHider for the longest among the scripts it loosens.
-     * A main delay change that shortens some groups' or scripts' waits waits for the longest
-     * of those. Everything else uses the main delay.
+     * the groups the change loosens, and parts of apps and UIHider scripts for the longest
+     * among the groups that use them.
+     * A main delay change that shortens some groups' waits waits for the longest of those. Everything else uses the main delay.
      */
     private fun gateDelayMinutes(field: GatedSettingsField, current: Settings, proposed: Settings): Int {
         val mainDelay = RestrictionComparator.mainDelayMinutes(current.settingsChangeDelayConfig2)
@@ -1447,15 +1448,13 @@ class DataStoreManager(private val context: Context) {
             GatedSettingsField.BLOCKED_ELEMENTS ->
                 RestrictionComparator.groupsLoosenedByElements(current, proposed.blockedElements)
                     .maxOfOrNull { RestrictionComparator.groupDelayMinutes(it, mainDelay) } ?: 0
-            GatedSettingsField.UI_HIDER -> RestrictionComparator.uiHiderDelayMinutes(
-                current.uiHiderConfig.normalized(), proposed.uiHiderConfig.normalized(), mainDelay
-            )
+            GatedSettingsField.UI_HIDER ->
+                RestrictionComparator.groupsLoosenedByScripts(current, proposed.uiHiderConfig)
+                    .maxOfOrNull { RestrictionComparator.groupDelayMinutes(it, mainDelay) } ?: 0
             GatedSettingsField.CHANGE_DELAY -> maxOf(
                 mainDelay,
                 RestrictionComparator.groupsShortenedByMainDelay(current, proposed)
-                    .maxOfOrNull { RestrictionComparator.groupDelayMinutes(it, mainDelay) } ?: 0,
-                RestrictionComparator.uiHiderScriptsShortenedByMainDelay(current, proposed)
-                    .maxOfOrNull { RestrictionComparator.uiHiderScriptDelayMinutes(it, mainDelay) } ?: 0
+                    .maxOfOrNull { RestrictionComparator.groupDelayMinutes(it, mainDelay) } ?: 0
             )
             else -> mainDelay
         }
@@ -1513,6 +1512,7 @@ class DataStoreManager(private val context: Context) {
                 )
                 GatedSettingsField.UI_HIDER -> settings.copy(
                     uiHiderConfig = gson.fromJson(valueJson, neth.iecal.curbox.data.models.UiHiderConfig::class.java)
+                        .withoutOldSwitches()
                 )
                 GatedSettingsField.BLOCKED_ELEMENTS -> settings.copy(
                     blockedElements = gson.fromJson(valueJson, object : TypeToken<List<neth.iecal.curbox.data.models.BlockedElement>>() {}.type)

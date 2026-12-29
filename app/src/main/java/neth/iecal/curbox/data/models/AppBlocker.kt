@@ -21,6 +21,8 @@ data class AppGroup(
      * places, and warning screen, but not its usage limit. An id stays after its part is deleted.
      */
     val blockedElementIds: List<String> = listOf(),
+    /** Ids of the [UiHiderScript]s that run while this group blocks. They follow the same rules as [blockedElementIds]. */
+    val uiHiderScriptIds: List<String> = listOf(),
     val config: AppGroupConfig? = null,
     val isActive: Boolean = false,
     /** Non-zero only while the group is using the opt-in temporary-disable escape hatch. */

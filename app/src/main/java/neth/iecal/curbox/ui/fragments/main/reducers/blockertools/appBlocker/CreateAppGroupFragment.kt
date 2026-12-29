@@ -33,6 +33,7 @@ import neth.iecal.curbox.ui.activity.FragmentActivity
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.ElementBlockerFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.appLabel
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider.UiHiderFragment
 import neth.iecal.curbox.utils.GroupPasswordPrompt
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.DisableWarningGate
 import neth.iecal.curbox.utils.scheduleConflictsWith
@@ -53,6 +54,7 @@ class CreateAppGroupFragment : Fragment() {
     private var selectedActivities: ArrayList<String> = arrayListOf()
     /** Also holds ids of deleted parts, since dropping an id counts as loosening the group. */
     private var blockedElementIds: List<String> = emptyList()
+    private var uiHiderScriptIds: List<String> = emptyList()
     private var isPrefilled = false
     private var autoAddNewApps = false
     /** This group's own settings change delay. Null uses the main delay. */
@@ -123,6 +125,8 @@ class CreateAppGroupFragment : Fragment() {
                         selectedActivities = ArrayList(group.selectedActivities)
                         blockedElementIds = group.blockedElementIds
                         updateElementsButton()
+                        uiHiderScriptIds = group.uiHiderScriptIds
+                        updateScriptsButton()
                         autoAddNewApps = group.autoAddNewApps
                         changeDelayMinutes = group.changeDelayMinutes
                         editPasswordHash = group.editPasswordHash
@@ -174,6 +178,11 @@ class CreateAppGroupFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.blockedElements.collect { updateElementsButton() }
         }
+        binding.btnSelectScripts.isVisible = BuildConfig.SUPPORTS_UI_HIDER
+        binding.btnSelectScripts.setOnClickListener { pickScripts() }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.uiHiderScripts.collect { updateScriptsButton() }
+        }
 
         binding.btnConfigureSchedule.setOnClickListener { openScheduleEditor() }
         binding.btnConfigureUsage.setOnClickListener { openUsageEditor() }
@@ -210,7 +219,7 @@ class CreateAppGroupFragment : Fragment() {
 
         if (selectedApps.isEmpty() && selectedListIds.isEmpty() && selectedActivities.isEmpty() &&
             !autoAddNewApps && viewModel.selectedKeywords.isEmpty() && viewModel.websiteLists.isEmpty() &&
-            chosenElements().isEmpty()
+            chosenElements().isEmpty() && chosenScripts().isEmpty()
         ) {
             Toast.makeText(requireContext(), getString(R.string.please_select_something_to_block), Toast.LENGTH_SHORT).show()
             return
@@ -236,6 +245,7 @@ class CreateAppGroupFragment : Fragment() {
             selectedKeywords = viewModel.selectedKeywords.toList(),
             websiteLists = viewModel.websiteLists.toList(),
             blockedElementIds = blockedElementIds,
+            uiHiderScriptIds = uiHiderScriptIds,
             config = AppGroupConfig(
                 schedule = viewModel.currentTimeConfig,
                 usage = viewModel.currentUsageConfig
@@ -478,6 +488,41 @@ class CreateAppGroupFragment : Fragment() {
                 updateElementsButton()
             }
             .show()
+    }
+
+    private fun chosenScripts() = viewModel.uiHiderScripts.value.filter { it.id in uiHiderScriptIds }
+
+    private fun updateScriptsButton() {
+        if (_binding == null) return
+        val count = chosenScripts().size
+        binding.btnSelectScripts.text = if (count == 0) getString(R.string.add_scripts)
+        else getString(R.string.scripts_count, count)
+        binding.textScriptsHint.isVisible = count > 0
+    }
+
+    private fun pickScripts() {
+        val scripts = viewModel.uiHiderScripts.value.sortedBy { it.packageName }
+        val labels = scripts.map { script ->
+            script.label.ifBlank { requireContext().appLabel(script.packageName) }
+        }.toTypedArray()
+        val checked = BooleanArray(scripts.size) { scripts[it].id in uiHiderScriptIds }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.ui_hider_scripts)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton(R.string.okay) { _, _ ->
+                val shownIds = scripts.map { it.id }
+                uiHiderScriptIds = uiHiderScriptIds - shownIds.toSet() + shownIds.filterIndexed { i, _ -> checked[i] }
+                updateScriptsButton()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.scripts_open_ui_hider) { _, _ -> openUiHider() }
+            .show()
+    }
+
+    private fun openUiHider() {
+        startActivity(Intent(requireContext(), FragmentActivity::class.java).apply {
+            putExtra("fragment", UiHiderFragment.FRAGMENT_ID)
+        })
     }
 
     private fun openElementBlocker() {

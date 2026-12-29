@@ -118,6 +118,11 @@ class WaitingChangeText(private val context: Context) {
             before.blockedElementIds.size.toString(),
             after.blockedElementIds.size.toString()
         )
+        addValue(
+            R.string.ui_hider_scripts,
+            before.uiHiderScriptIds.size.toString(),
+            after.uiHiderScriptIds.size.toString()
+        )
         addToggle(R.string.waiting_auto_add, before.autoAddNewApps, after.autoAddNewApps)
         val oldConfig = before.config
         val newConfig = after.config
@@ -225,8 +230,6 @@ class WaitingChangeText(private val context: Context) {
             val line = when {
                 after == before -> return@forEach
                 after == null -> context.getString(R.string.waiting_effect_delete)
-                before.isEnabled && !after.isEnabled -> context.getString(R.string.waiting_effect_turn_off)
-                !before.isEnabled && after.isEnabled -> context.getString(R.string.waiting_effect_turn_on)
                 else -> context.getString(R.string.waiting_script_edited)
             }
             add(context.getString(R.string.waiting_script_line, nameOf(before), line))

@@ -17,7 +17,6 @@ import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.databinding.FragmentUiHiderBinding
-import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.services.AppBlockerService
 import neth.iecal.curbox.services.NodePickerService
 import neth.iecal.curbox.ui.PermissionDisclosure
@@ -25,18 +24,18 @@ import neth.iecal.curbox.ui.activity.FragmentActivity
 import neth.iecal.curbox.utils.PermissionUtils
 import neth.iecal.curbox.utils.SystemPermission
 
+/**
+ * The user's scripts. They are only written, edited, and deleted here. Blocks in App Pause and
+ * focus groups decide when they run.
+ */
 class UiHiderFragment : Fragment() {
 
     private var _binding: FragmentUiHiderBinding? = null
     private val binding get() = _binding!!
 
     private val viewModel: UiHiderViewModel by activityViewModels()
-    private var isUpdatingUi = false
 
-    private val adapter = UiHiderScriptAdapter(
-        onClick = { openEditor(it) },
-        onToggle = { script, checked -> onScriptToggled(script, checked) }
-    )
+    private val adapter = UiHiderScriptAdapter(::openEditor)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -51,12 +50,6 @@ class UiHiderFragment : Fragment() {
         binding.rvScripts.layoutManager = LinearLayoutManager(requireContext())
         binding.rvScripts.adapter = adapter
 
-        binding.switchEnableUiHider.setOnCheckedChangeListener { _, isChecked ->
-            if (isUpdatingUi) return@setOnCheckedChangeListener
-            // The switch shows what works right now, so it only moves once the change is live.
-            renderSwitch(viewModel.config.value.isActive)
-            onMasterSwitchToggled(isChecked)
-        }
         binding.btnAddScript.setOnClickListener { openEditor(null) }
         binding.btnStartNodePicker.setOnClickListener { startNodePicker() }
 
@@ -66,66 +59,8 @@ class UiHiderFragment : Fragment() {
 
         binding.waitingChange.bindTo(viewLifecycleOwner, GatedSettingsField.UI_HIDER)
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.config.collectLatest { config ->
-                renderSwitch(config.isActive)
-                adapter.submitList(config.allScripts())
-            }
+            viewModel.scripts.collectLatest(adapter::submitList)
         }
-    }
-
-    /**
-     * Turning UIHider off disables every script at once, so when any enabled script is password
-     * protected the user enters a matching password first, or lets the change wait.
-     */
-    private fun onMasterSwitchToggled(isChecked: Boolean) {
-        if (isChecked || viewModel.protectedEnabledScriptIds().isEmpty()) {
-            viewModel.setIsActive(isChecked)
-            return
-        }
-        UiHiderPasswordDialog.show(
-            requireContext(),
-            title = getString(R.string.ui_hider_password_dialog_title),
-            message = getString(R.string.ui_hider_password_master_or_wait_message),
-            onWait = { viewModel.setIsActive(false) }
-        ) { password ->
-            when {
-                password == null -> Unit // cancelled; switch stays on
-                viewModel.isAnyProtectedPasswordCorrect(password) ->
-                    viewModel.setIsActive(false, password)
-                else -> showWrongPassword()
-            }
-        }
-    }
-
-    /** Disabling a password protected script asks for its password, or lets the change wait. */
-    private fun onScriptToggled(script: UiHiderScript, checked: Boolean) {
-        if (checked || script.passwordHash.isNullOrEmpty()) {
-            viewModel.setScriptEnabled(script.id, checked)
-            return
-        }
-        UiHiderPasswordDialog.show(
-            requireContext(),
-            title = getString(R.string.ui_hider_password_dialog_title),
-            message = getString(R.string.ui_hider_password_or_wait_message, script.label),
-            onWait = { viewModel.setScriptEnabled(script.id, false) }
-        ) { password ->
-            when {
-                password == null -> Unit // cancelled; switch stays on
-                viewModel.isScriptPasswordCorrect(script.id, password) ->
-                    viewModel.setScriptEnabled(script.id, false, password)
-                else -> showWrongPassword()
-            }
-        }
-    }
-
-    private fun showWrongPassword() {
-        Toast.makeText(requireContext(), R.string.ui_hider_wrong_password, Toast.LENGTH_SHORT).show()
-    }
-
-    private fun renderSwitch(isOn: Boolean) {
-        isUpdatingUi = true
-        binding.switchEnableUiHider.isChecked = isOn
-        isUpdatingUi = false
     }
 
     private fun startNodePicker() {
@@ -150,9 +85,6 @@ class UiHiderFragment : Fragment() {
                 putExtra(UiHiderEditorFragment.EXTRA_PACKAGE_NAME, script.packageName)
                 putExtra(UiHiderEditorFragment.EXTRA_LABEL, script.label)
                 putExtra(UiHiderEditorFragment.EXTRA_SOURCE, script.source)
-                putExtra(UiHiderEditorFragment.EXTRA_IS_ENABLED, script.isEnabled)
-                putExtra(UiHiderEditorFragment.EXTRA_PASSWORD_HASH, script.passwordHash)
-                script.changeDelayMinutes?.let { putExtra(UiHiderEditorFragment.EXTRA_CHANGE_DELAY, it) }
             }
         }
         startActivity(intent)

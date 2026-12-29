@@ -33,10 +33,9 @@ import neth.iecal.curbox.data.models.TimeInterval
 import neth.iecal.curbox.data.models.BlockedElement
 import neth.iecal.curbox.data.models.groupsBlockingElement
 import neth.iecal.curbox.data.models.UiHiderConfig
-import neth.iecal.curbox.data.models.UiHiderScript
+import neth.iecal.curbox.data.models.groupsRunningScript
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
 import neth.iecal.curbox.hardcoded.allScripts
-import neth.iecal.curbox.hardcoded.normalized
 import java.time.LocalDate
 
 /**
@@ -96,11 +95,7 @@ object RestrictionComparator {
                 GatedSettingsField.GHOST_APPS ->
                     current.ghostAppsConfig.ghostApps.containsAll(proposed.ghostAppsConfig.ghostApps)
                 GatedSettingsField.UI_HIDER ->
-                    uiHider(
-                        current.uiHiderConfig,
-                        proposed.uiHiderConfig,
-                        mainDelayMinutes(current.settingsChangeDelayConfig2)
-                    )
+                    uiHider(current.uiHiderConfig, proposed.uiHiderConfig, scriptIdsInForce(current))
                 GatedSettingsField.BLOCKED_ELEMENTS ->
                     blockedElements(current.blockedElements, proposed.blockedElements, elementIdsInForce(current))
                 GatedSettingsField.GOALS -> goals(current.goals, proposed.goals)
@@ -114,8 +109,7 @@ object RestrictionComparator {
                     changeDelay(
                         old.copy(requireTamperProtectionOff = old.isHeldByLock(isLocked)),
                         proposed.settingsChangeDelayConfig2
-                    ) && groupsShortenedByMainDelay(current, proposed).isEmpty() &&
-                        uiHiderScriptsShortenedByMainDelay(current, proposed).isEmpty()
+                    ) && groupsShortenedByMainDelay(current, proposed).isEmpty()
                 }
             }
         } catch (e: Exception) {
@@ -196,17 +190,6 @@ object RestrictionComparator {
             .filter { groupDelayMinutes(it, newMain) < groupDelayMinutes(it, oldMain) }
     }
 
-    /** Enabled UIHider scripts whose wait gets shorter when the main delay changes, like [groupsShortenedByMainDelay]. */
-    fun uiHiderScriptsShortenedByMainDelay(current: Settings, proposed: Settings): List<UiHiderScript> {
-        val config = current.uiHiderConfig.normalized()
-        if (!config.isActive) return emptyList()
-        val oldMain = mainDelayMinutes(current.settingsChangeDelayConfig2)
-        val newMain = mainDelayMinutes(proposed.settingsChangeDelayConfig2)
-        return config.allScripts()
-            .filter { it.isEnabled }
-            .filter { uiHiderScriptDelayMinutes(it, newMain) < uiHiderScriptDelayMinutes(it, oldMain) }
-    }
-
     /** The main delay in force, in minutes: 0 while it is switched off. */
     fun mainDelayMinutes(config: SettingsChangeDelayConfig): Int =
         if (config.isEnabled) config.delayMinutes.coerceIn(0, SettingsChangeDelayConfig.MAX_DELAY_MINUTES) else 0
@@ -272,6 +255,7 @@ object RestrictionComparator {
         // A list never changes once saved, so the same ID means the same websites.
         if (!n.websiteLists.map { it.id }.containsAll(o.websiteLists.map { it.id })) return false
         if (!n.blockedElementIds.containsAll(o.blockedElementIds)) return false
+        if (!n.uiHiderScriptIds.containsAll(o.uiHiderScriptIds)) return false
         // No longer catching new installs lets future apps slip past the group.
         if (o.catchesNewApps(oldLists) && !n.catchesNewApps(newLists)) return false
         if (!warningConfig(o.warningScreenConfig, n.warningScreenConfig)) return false
@@ -482,51 +466,25 @@ object RestrictionComparator {
             .flatMap { current.groupsBlockingElement(it.id) }
             .distinctBy { it.id }
 
-    /** [mainDelayMinutes] is what scripts without their own delay wait. */
-    fun uiHider(old: UiHiderConfig, new: UiHiderConfig, mainDelayMinutes: Int = 0): Boolean {
-        if (!old.isActive) return true
-        if (!new.isActive) return false
+    private fun scriptIdsInForce(settings: Settings): Set<String> = settings.blockedAppGroups
+        .filter { it.isActive || it.temporarilyDisabledUntilMs > 0L }
+        .flatMap { it.uiHiderScriptIds }
+        .toSet()
+
+    /** A script that no group runs, so is not in [idsInForce], can change freely. */
+    fun uiHider(old: UiHiderConfig, new: UiHiderConfig, idsInForce: Set<String>): Boolean {
         val newScripts = new.allScripts()
-        return old.allScripts().filter { it.isEnabled }.all { o ->
-            val n = newScripts.find { it.id == o.id } ?: return@all false
-            uiHiderScript(o, n, mainDelayMinutes)
+        return old.allScripts().filter { it.id in idsInForce }.all { o ->
+            newScripts.find { it.id == o.id }?.hasSameEffect(o) == true
         }
     }
 
-    /** Whether [n] keeps everything [o] enforced, including its hurdles. Call only for an enabled [o]. */
-    private fun uiHiderScript(o: UiHiderScript, n: UiHiderScript, mainDelayMinutes: Int): Boolean {
-        if (!n.isEnabled || n.packageName != o.packageName || n.source != o.source) return false
-        val oldWait = uiHiderScriptDelayMinutes(o, mainDelayMinutes)
-        if (oldWait == 0 && o.passwordHash.isNullOrEmpty()) return true
-        // A new or changed password adds a shortcut past the wait, and so does a shorter wait.
-        val passwordOk = n.passwordHash.isNullOrEmpty() || n.passwordHash == o.passwordHash
-        return passwordOk && uiHiderScriptDelayMinutes(n, mainDelayMinutes) >= oldWait
-    }
-
-    /**
-     * How long a change that loosens [script] waits when its password is not entered: its own
-     * delay, else the main one. A script with a password and no delay waits the longest delay,
-     * like an app group, so a forgotten password never locks it for good.
-     */
-    fun uiHiderScriptDelayMinutes(script: UiHiderScript, mainDelayMinutes: Int): Int {
-        val delay = (script.changeDelayMinutes ?: mainDelayMinutes).coerceIn(0, SettingsChangeDelayConfig.MAX_DELAY_MINUTES)
-        return if (delay == 0 && !script.passwordHash.isNullOrEmpty()) SettingsChangeDelayConfig.MAX_DELAY_MINUTES else delay
-    }
-
-    /**
-     * How long a weaker UIHider change waits: the longest wait among the enabled scripts it
-     * loosens. Turning the whole feature off loosens every enabled script.
-     */
-    fun uiHiderDelayMinutes(old: UiHiderConfig, new: UiHiderConfig, mainDelayMinutes: Int): Int {
-        if (!old.isActive) return mainDelayMinutes
-        val enabled = old.allScripts().filter { it.isEnabled }
-        val newScripts = new.allScripts().associateBy { it.id }
-        val loosened = if (!new.isActive) enabled else enabled.filter { o ->
-            val n = newScripts[o.id]
-            n == null || !uiHiderScript(o, n, mainDelayMinutes)
-        }
-        return loosened.maxOfOrNull { uiHiderScriptDelayMinutes(it, mainDelayMinutes) } ?: mainDelayMinutes
-    }
+    /** The groups whose hurdles hold the change from [current] to [proposed] scripts. */
+    fun groupsLoosenedByScripts(current: Settings, proposed: UiHiderConfig): List<AppGroup> =
+        current.uiHiderConfig.allScripts()
+            .filterNot { uiHider(UiHiderConfig(scripts = listOf(it)), proposed, setOf(it.id)) }
+            .flatMap { current.groupsRunningScript(it.id) }
+            .distinctBy { it.id }
 
     private fun blockingSetting(type: AppBlockingType, oldJson: String, newJson: String): Boolean {
         if (oldJson == newJson) return true

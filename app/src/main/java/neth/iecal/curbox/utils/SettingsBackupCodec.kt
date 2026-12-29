@@ -16,6 +16,7 @@ import neth.iecal.curbox.data.models.UiHiderConfig
 import neth.iecal.curbox.data.models.WaitClock
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
 import neth.iecal.curbox.data.models.moveKeywordGroupsIntoAppGroups
+import neth.iecal.curbox.data.models.moveUiHiderScriptsIntoAppGroups
 import neth.iecal.curbox.data.models.upgradeLegacyConfig
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -95,7 +96,7 @@ object SettingsBackupCodec {
     }
 
     private fun portableSettings(backup: Settings): Settings {
-        val settings = backup.moveKeywordGroupsIntoAppGroups()
+        val settings = backup.moveKeywordGroupsIntoAppGroups().moveUiHiderScriptsIntoAppGroups()
         return settings.copy(
         blockedAppGroups = settings.blockedAppGroups.upgradeLegacyAppGroupConfigs().map {
             it.copy(isActive = it.isActive || it.temporarilyDisabledUntilMs > 0L, temporarilyDisabledUntilMs = 0L)

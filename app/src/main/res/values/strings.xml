@@ -926,9 +926,7 @@
     <string name="element_picker_not_here">You cannot block parts of this screen.</string>
     <string name="ui_hider_title">UI Hider (scripts)</string>
     <string name="ui_hider_card_desc">Hide distracting parts of any app</string>
-    <string name="ui_hider_desc">Write small scripts to analyze an app\'s UI and draw overlays, press back, or press home. Advanced; for users comfortable with simple scripting and android development. \nWe highly recommend you to join our discord to discover and request more scripts.</string>
-    <string name="enable_ui_hider">Enable UI Hider</string>
-    <string name="ui_hider_enable_subtitle">Run your scripts on supported apps</string>
+    <string name="ui_hider_desc">Write small scripts to analyze an app\'s UI and draw overlays, press back, or press home. Advanced; for users comfortable with simple scripting and android development. \nWe highly recommend you to join our discord to discover and request more scripts.\n\nA script does nothing until you add it to a block in App Pause. It then runs while that block is on.</string>
     <string name="ui_hider_scripts">Scripts</string>
     <string name="ui_hider_add_script">Add script</string>
     <string name="ui_hider_editor_title">Edit script</string>
@@ -936,26 +934,7 @@
     <string name="ui_hider_label_hint">Label (optional)</string>
     <string name="ui_hider_script_label">SCRIPT</string>
     <string name="ui_hider_source_hint">if app != \"com.instagram.android\" { return }\n…</string>
-    <string name="ui_hider_preset_note">This preset comes with the app. You can read it here and turn it on or off, but you cannot change it.</string>
-    <string name="ui_hider_password_optional_hint">Password (optional)</string>
-    <string name="ui_hider_password_new_hint">New password (leave blank to keep current)</string>
-    <string name="ui_hider_current_password_hint">Current password</string>
-    <string name="ui_hider_current_password_required">Enter the current password to save changes</string>
-    <string name="ui_hider_password_hint">Password</string>
-    <string name="ui_hider_password_confirm_hint">Type the password again</string>
-    <string name="ui_hider_password_mismatch">The two passwords are not the same</string>
-    <string name="ui_hider_password_dialog_title">Password required</string>
-    <string name="ui_hider_password_dialog_message">Enter the password to disable \"%1$s\".</string>
-    <string name="ui_hider_password_delete_message">Enter the password to delete this script.</string>
-    <string name="ui_hider_password_master_message">One or more enabled scripts are password protected. Enter a script password to disable UI Hider.</string>
-    <string name="ui_hider_wrong_password">Incorrect password</string>
-    <string name="ui_hider_change_delay_hint">Without the password, turning this script off, editing it, or deleting it waits this long. With a password and no wait, it waits 2 days. This works even when Settings change delay is off. Picking a shorter wait also has to wait.</string>
-    <string name="ui_hider_change_delay_dialog_title">How long do weaker changes to this script wait?</string>
-    <string name="ui_hider_current_password_or_wait_hint">Current password (leave blank to wait)</string>
-    <string name="ui_hider_password_or_wait_message">Enter the password to turn off \"%1$s\" now, or wait for its change delay.</string>
-    <string name="ui_hider_password_delete_or_wait_message">Enter the password to delete this script now, or wait for its change delay.</string>
-    <string name="ui_hider_password_master_or_wait_message">One or more scripts that are on have a password. Enter one to turn off UI Hider now, or wait for the change delay.</string>
-    <string name="ui_hider_unlock">Unlock</string>
+    <string name="ui_hider_preset_note">This preset comes with the app. You can read it here and add it to a block, but you cannot change it.</string>
 
     <string name="node_picker_start">Start Node Picker</string>
     <string name="node_picker_channel_name">Node Picker</string>
@@ -1199,7 +1178,6 @@
     <string name="waiting_label_on_days">%1$s on %2$s</string>
     <string name="waiting_script_line">%1$s: %2$s</string>
     <string name="waiting_effect_turn_off">Turns off</string>
-    <string name="waiting_effect_turn_on">Turns on</string>
     <string name="waiting_effect_delete">Gets deleted</string>
     <string name="waiting_small_details">Some small details change</string>
     <string name="waiting_apps_removed">Apps removed: %1$s</string>
@@ -1383,6 +1361,10 @@
     <string name="app_parts_hint">These stay blocked for all of the block\'s active hours. The usage limit does not count for them. If this block can be unlocked, tap a blocked part to start.</string>
     <string name="app_parts_empty">First pick a part of an app in UI Hider 2, such as a tab or a button. Then add it here.</string>
     <string name="app_parts_open_ui_hider">Open UI Hider 2</string>
+    <string name="add_scripts">Add UI Hider scripts</string>
+    <string name="scripts_count">UI Hider scripts (%1$d)</string>
+    <string name="scripts_hint">These run for all of the block\'s active hours. The usage limit does not count for them. If this block can be unlocked, tap a hidden part to start.</string>
+    <string name="scripts_open_ui_hider">Open UI Hider</string>
     <string name="group_details_with_parts">%1$s, %2$s</string>
     <plurals name="app_part_count">
         <item quantity="one">%d part of an app</item>

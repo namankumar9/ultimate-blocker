@@ -1,12 +1,5 @@
 package neth.iecal.curbox.blockers.uihider
 
-import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Context.RECEIVER_EXPORTED
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -18,30 +11,37 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import neth.iecal.curbox.CrashLogger
+import neth.iecal.curbox.blockers.AppBlocker
 import neth.iecal.curbox.blockers.BaseBlocker
 import neth.iecal.curbox.blockers.uihider.script.Budget
 import neth.iecal.curbox.blockers.uihider.script.Interpreter
 import neth.iecal.curbox.blockers.uihider.script.Parser
 import neth.iecal.curbox.blockers.uihider.script.ScriptError
 import neth.iecal.curbox.blockers.uihider.script.Stmt
-import neth.iecal.curbox.data.models.UiHiderConfig
+import neth.iecal.curbox.data.models.AppGroup
+import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.data.models.runningFocusGroup
 import neth.iecal.curbox.hardcoded.allScripts
 import neth.iecal.curbox.services.BaseBlockingService
+import neth.iecal.curbox.utils.nextChangeAfter
 
 /**
  * Advanced, scriptable view hider. Each user script is bound to a package and runs in the
- * background only while that app is foreground. Scripts read the accessibility tree, compute
- * geometry, and draw overlays / press back / press home.
+ * background only while that app is foreground and a group that lists it blocks, or a focus
+ * session asks for it. Scripts read the accessibility tree, compute geometry, and draw overlays /
+ * press back / press home. [appBlocker] knows which groups block, since it keeps their unlocks
+ * and place rules. Tapping an overlay opens the group's warning screen.
  *
  * Robustness: every run is sandboxed with a [Budget] and wrapped in try/catch so a faulty or
  * runaway script can never crash or hang the accessibility service.
  */
-class UiHider : BaseBlocker() {
+class UiHider(private val appBlocker: AppBlocker) : BaseBlocker() {
 
     companion object {
-        const val INTENT_ACTION_REFRESH_UI_HIDER = "neth.iecal.curbox.refresh.uihider"
         private const val MIN_RUN_INTERVAL_MS = 80L
         private val SETTLE_RETRY_DELAYS_MS = longArrayOf(200L, 500L, 1_000L, 2_000L)
     }
@@ -50,10 +50,10 @@ class UiHider : BaseBlocker() {
     private lateinit var overlay: UiHiderOverlayManager
     private var store: ScriptStore? = null
 
-    private var config = UiHiderConfig()
     private var blockerScope: CoroutineScope? = null
     private var settingsJob: Job? = null
     private var settleRetryJob: Job? = null
+    private var scheduleJob: Job? = null
 
     private var screenWidth = 0
     private var screenHeight = 0
@@ -61,13 +61,22 @@ class UiHider : BaseBlocker() {
 
     @Volatile private var scriptsByPackage: Map<String, List<CompiledScript>> = emptyMap()
 
-    private var lastPackage = ""
+    @Volatile private var lastPackage = ""
     private var lastRunAt = 0L
 
     // Last overlay set handed to the manager; lets us skip re-posting an identical frame.
     @Volatile private var lastCommands: List<DrawCommand> = emptyList()
 
-    private class CompiledScript(val id: String, val program: List<Stmt>)
+    private class CompiledScript(
+        val id: String,
+        val name: String,
+        val program: List<Stmt>,
+        val groups: List<AppGroup>,
+        val isForFocus: Boolean
+    )
+
+    /** What decides which scripts run, apart from the time, places, and unlocks. */
+    private data class Rules(val scripts: List<UiHiderScript>, val groups: List<AppGroup>, val focusScriptIds: Set<String>)
 
     private data class EventContext(
         val type: String,
@@ -78,7 +87,7 @@ class UiHider : BaseBlocker() {
 
     fun setupBlocker(service: BaseBlockingService) {
         this.service = service
-        overlay = UiHiderOverlayManager(service)
+        overlay = UiHiderOverlayManager(service, ::onOverlayTapped)
         if (store == null) store = ScriptStore(java.io.File(service.filesDir, "uihider_store.json"))
         val metrics = service.resources.displayMetrics
         screenWidth = metrics.widthPixels
@@ -88,44 +97,23 @@ class UiHider : BaseBlocker() {
         blockerScope?.cancel()
         blockerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         settingsJob = blockerScope?.launch(Dispatchers.IO) {
-            service.dataStoreManager.settings.collectLatest { settings ->
-                val focusScriptIds = settings.runningFocusGroup()?.uiHiderScriptIds.orEmpty()
-                config = withFocusScripts(settings.uiHiderConfig, focusScriptIds)
-                recompile()
-            }
+            service.dataStoreManager.settings
+                .map { settings ->
+                    Rules(
+                        settings.uiHiderConfig.allScripts(),
+                        settings.blockedAppGroups.filter { it.isActive && it.uiHiderScriptIds.isNotEmpty() },
+                        settings.runningFocusGroup()?.uiHiderScriptIds.orEmpty()
+                    )
+                }
+                .distinctUntilChanged()
+                .collectLatest(::recompile)
         }
     }
 
-    /**
-     * Turns on the rules a running focus session asks for. When the UI hider itself is off,
-     * only those rules run, so the user's other rules stay off.
-     */
-    private fun withFocusScripts(config: UiHiderConfig, focusScriptIds: Set<String>): UiHiderConfig {
-        if (focusScriptIds.isEmpty()) return config
-        val keepOwnRules = config.isActive
-        return config.copy(
-            isActive = true,
-            scripts = config.scripts.map {
-                it.copy(isEnabled = it.id in focusScriptIds || (keepOwnRules && it.isEnabled))
-            },
-            enabledPresetIds = focusScriptIds.toList() + if (keepOwnRules) config.enabledPresetIds else emptyList()
-        )
-    }
-
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
-    fun setupReceivers() {
-        val filter = IntentFilter(INTENT_ACTION_REFRESH_UI_HIDER)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            service.registerReceiver(refreshReceiver, filter, RECEIVER_EXPORTED)
-        } else {
-            service.registerReceiver(refreshReceiver, filter)
-        }
-    }
-
-    fun removeReceivers() {
-        try { service.unregisterReceiver(refreshReceiver) } catch (_: Exception) {}
+    fun onDestroy() {
         settingsJob?.cancel()
         settleRetryJob?.cancel()
+        scheduleJob?.cancel()
         blockerScope?.cancel()
         blockerScope = null
         clearOverlays()
@@ -133,33 +121,38 @@ class UiHider : BaseBlocker() {
         store = null
     }
 
-    private fun recompile() {
+    private fun recompile(rules: Rules) {
         val newMap = HashMap<String, MutableList<CompiledScript>>()
-        if (config.isActive) {
-            for (script in config.allScripts()) {
-                if (!script.isEnabled || script.packageName.isBlank() || script.source.isBlank()) continue
-                try {
-                    val program = Parser.parse(script.source)
-                    newMap.getOrPut(script.packageName) { ArrayList() }
-                        .add(CompiledScript(script.id.ifEmpty { script.packageName }, program))
-                } catch (e: ScriptError) {
-                    Log.w("UiHider", "Compile error in '${script.label}': ${e.message}")
-                }
+        for (script in rules.scripts) {
+            val groups = rules.groups.filter { script.id in it.uiHiderScriptIds }
+            val isForFocus = script.id in rules.focusScriptIds
+            if (groups.isEmpty() && !isForFocus) continue
+            if (script.packageName.isBlank() || script.source.isBlank()) continue
+            try {
+                val program = Parser.parse(script.source)
+                newMap.getOrPut(script.packageName) { ArrayList() }.add(
+                    CompiledScript(script.id, script.label.ifBlank { script.packageName }, program, groups, isForFocus)
+                )
+            } catch (e: ScriptError) {
+                Log.w("UiHider", "Compile error in '${script.label}': ${e.message}")
             }
         }
         scriptsByPackage = newMap
-        if (!config.isActive) {
+        if (newMap[lastPackage].isNullOrEmpty()) {
             settleRetryJob?.cancel()
             clearOverlays()
-        } else {
-            scheduleCurrentWindowRetries()
         }
+        scheduleCurrentWindowRetries()
+        recheckWhenSchedulesChange()
     }
 
     fun doUiHiderCheck(event: AccessibilityEvent?) {
-        if (event == null || !config.isActive) return
+        if (event == null || (scriptsByPackage.isEmpty() && lastCommands.isEmpty())) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == service.packageName) return
+        if (pkg == service.packageName) {
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) clearUnderOwnScreen()
+            return
+        }
 
         val scripts = scriptsByPackage[pkg]
         if (scripts.isNullOrEmpty()) {
@@ -198,13 +191,13 @@ class UiHider : BaseBlocker() {
 
             val commands = ArrayList<DrawCommand>()
             val globals = buildGlobals(event)
-            for (compiled in scripts) {
+            for (compiled in scripts.filter(::isRunning)) {
                 val budget = Budget()
                 val runtime = UiHiderRuntime(service, root, budget, globals, compiled.id, store!!)
                 try {
                     Interpreter(runtime, budget).run(compiled.program)
                     for (cmd in runtime.drawCommands) {
-                        commands.add(cmd.copy(key = "${compiled.id}::${cmd.key}"))
+                        commands.add(cmd.copy(key = "${compiled.id}::${cmd.key}", scriptId = compiled.id))
                     }
                 } catch (e: ScriptError) {
                     Log.w("UiHider", "Runtime error in script '${compiled.id}': ${e.message}")
@@ -258,6 +251,57 @@ class UiHider : BaseBlocker() {
         }
     }
 
+    /** Checks the open app again, after a group was unlocked, locked again, or its place rule changed. */
+    fun recheck() {
+        blockerScope?.launch { scheduleCurrentWindowRetries() }
+    }
+
+    private fun isRunning(script: CompiledScript): Boolean =
+        script.isForFocus || script.groups.any { appBlocker.isBlockingElements(it) }
+
+    /** A schedule can start or end while the app stays open and sends no events. */
+    private fun recheckWhenSchedulesChange() {
+        scheduleJob?.cancel()
+        scheduleJob = blockerScope?.launch {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val next = scriptsByPackage.values.flatten().flatMap { it.groups }.distinctBy { it.id }
+                    .mapNotNull { it.config?.schedule?.nextChangeAfter(now) }
+                    .minOrNull() ?: break
+                delay((next - now).coerceAtLeast(0L) + 500L)
+                recheck()
+            }
+        }
+    }
+
+    private fun onOverlayTapped(scriptId: String) {
+        try {
+            val (packageName, scripts) = scriptsByPackage.entries
+                .find { (_, scripts) -> scripts.any { it.id == scriptId } } ?: return
+            val script = scripts.first { it.id == scriptId }
+            // Unlocking a group would not stop a script that the focus session runs.
+            if (script.isForFocus) return
+            val group = script.groups.firstOrNull { appBlocker.isBlockingElements(it) } ?: return
+            appBlocker.showElementWarning(packageName, script.name, group)
+        } catch (e: Exception) {
+            Log.e("UiHider", "Failed to show the warning", e)
+            CrashLogger(service).logNonFatalError(e)
+        }
+    }
+
+    /** Overlays sit above every app, so they would also cover our own warning screen. */
+    private fun clearUnderOwnScreen() {
+        val root = service.rootInActiveWindow ?: return
+        try {
+            if (root.packageName?.toString() != service.packageName) return
+        } finally {
+            @Suppress("DEPRECATION") root.recycle()
+        }
+        settleRetryJob?.cancel()
+        clearOverlays()
+        lastPackage = service.packageName
+    }
+
     /** Remove all overlays and invalidate the dedupe cache so the next run re-applies cleanly. */
     private fun clearOverlays() {
         overlay.clearAll()
@@ -282,13 +326,5 @@ class UiHider : BaseBlocker() {
         AccessibilityEvent.TYPE_VIEW_CLICKED -> "clicked"
         AccessibilityEvent.TYPE_VIEW_SELECTED -> "selected"
         else -> "other"
-    }
-
-    private val refreshReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == INTENT_ACTION_REFRESH_UI_HIDER) {
-                clearOverlays()
-            }
-        }
     }
 }

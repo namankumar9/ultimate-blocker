@@ -53,7 +53,7 @@ class AppBlockerService : BaseBlockingService() {
     private val reelBlocker = ReelBlocker()
     private val reelScriptRunner = ReelScriptRunner()
     private var keywordBlocker = KeywordBlocker(appBlocker::isLocationAllowed)
-    private val uiHider = UiHider()
+    private val uiHider = UiHider(appBlocker)
     private val nodePicker = NodePicker()
     private val elementBlocker = ElementBlocker(appBlocker)
     private val elementPicker = ElementPicker()
@@ -240,8 +240,12 @@ class AppBlockerService : BaseBlockingService() {
         appBlocker.onPlaceRulesChanged = {
             keywordBlocker.onPlaceRulesChanged()
             elementBlocker.recheck()
+            uiHider.recheck()
         }
-        appBlocker.onUnlocksChanged = { elementBlocker.recheck() }
+        appBlocker.onUnlocksChanged = {
+            elementBlocker.recheck()
+            uiHider.recheck()
+        }
         appBlocker.setupAppBlocker(this)
         focusModeBlocker.setupFocusMode(this)
         autoDnd.setup(this)
@@ -276,7 +280,6 @@ class AppBlockerService : BaseBlockingService() {
         keywordBlocker.setupReceivers()
         grayScaleFilter.setupReceivers()
         if (BuildConfig.SUPPORTS_UI_HIDER) {
-            uiHider.setupReceivers()
             nodePicker.setupReceivers()
             elementPicker.setupReceivers()
         }
@@ -321,7 +324,7 @@ class AppBlockerService : BaseBlockingService() {
         cleanupFeature("keyword blocker") { keywordBlocker.removeReceivers() }
         cleanupFeature("grayscale") { grayScaleFilter.unregisterReceivers() }
         if (BuildConfig.SUPPORTS_UI_HIDER) {
-            cleanupFeature("UI hider") { uiHider.removeReceivers() }
+            cleanupFeature("UI hider") { uiHider.onDestroy() }
             cleanupFeature("node picker") { nodePicker.removeReceivers() }
             cleanupFeature("element blocker") { elementBlocker.onDestroy() }
             cleanupFeature("element picker") { elementPicker.onDestroy() }

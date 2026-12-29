@@ -5,14 +5,16 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import neth.iecal.curbox.R
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.databinding.ItemUiHiderScriptBinding
 
 class UiHiderScriptAdapter(
-    private val onClick: (UiHiderScript) -> Unit,
-    /** Invoked when the user flips a script's switch. A protected script asks for its password. */
-    private val onToggle: (UiHiderScript, Boolean) -> Unit
-) : ListAdapter<UiHiderScript, UiHiderScriptAdapter.ViewHolder>(DiffCallback) {
+    private val onClick: (UiHiderScript) -> Unit
+) : ListAdapter<UiHiderScriptAdapter.Item, UiHiderScriptAdapter.ViewHolder>(DiffCallback) {
+
+    /** A script and the names of the blocks and focus groups that use it. */
+    data class Item(val script: UiHiderScript, val usedIn: List<String>)
 
     inner class ViewHolder(val binding: ItemUiHiderScriptBinding) :
         RecyclerView.ViewHolder(binding.root)
@@ -25,30 +27,21 @@ class UiHiderScriptAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val script = getItem(position)
+        val (script, usedIn) = getItem(position)
+        val context = holder.itemView.context
         holder.binding.run {
             tvScriptTitle.text = script.label.ifBlank {
                 script.packageName.substringAfterLast('.')
             }
             tvScriptSubtitle.text = script.packageName
-
-            switchScriptEnabled.setOnCheckedChangeListener(null)
-            switchScriptEnabled.isChecked = script.isEnabled
-            switchScriptEnabled.setOnCheckedChangeListener { _, checked ->
-                // Shows what works right now, so it only moves once the change is live.
-                switchScriptEnabled.isChecked = script.isEnabled
-                onToggle(script, checked)
-            }
-
+            tvScriptBlocks.text = if (usedIn.isEmpty()) context.getString(R.string.element_blocker_not_used)
+            else context.getString(R.string.element_blocker_used_in, usedIn.joinToString(", "))
             root.setOnClickListener { onClick(script) }
         }
     }
 
-    companion object DiffCallback : DiffUtil.ItemCallback<UiHiderScript>() {
-        override fun areItemsTheSame(oldItem: UiHiderScript, newItem: UiHiderScript) =
-            oldItem.id == newItem.id
-
-        override fun areContentsTheSame(oldItem: UiHiderScript, newItem: UiHiderScript) =
-            oldItem == newItem
+    companion object DiffCallback : DiffUtil.ItemCallback<Item>() {
+        override fun areItemsTheSame(oldItem: Item, newItem: Item) = oldItem.script.id == newItem.script.id
+        override fun areContentsTheSame(oldItem: Item, newItem: Item) = oldItem == newItem
     }
 }

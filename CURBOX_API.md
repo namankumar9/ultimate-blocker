@@ -35,7 +35,7 @@ An approved app can:
 - Discover existing focus, app blocker, keyword, grayscale, and automatic DND groups.
 - Start a manual focus session using an existing group, or stop sessions when early exit is allowed.
 - Enable or disable existing app blocker, keyword, and grayscale groups.
-- Toggle the keyword blocker, reel blocker, UI hider, and reel counter globally.
+- Toggle the keyword blocker, reel blocker, and reel counter globally.
 - Request a change to Do Not Disturb.
 - Read today's recorded screen time and reel count, and the current focus state.
 - Read daily app and website usage totals for the retained days (version 5).
@@ -52,7 +52,7 @@ The API does **not** expose:
 - Choosing a group's apps, keywords, schedules, usage limits, or warning configuration remotely
   (a focus group's websites and apps are the exception, from version 7).
 - Automatically attaching a provider requirement to a group.
-- Editing UI hider scripts or toggling individual scripts.
+- Editing UI hider scripts. App blocker groups decide when they run, so toggle the group instead.
 - Editing automatic DND groups, anti uninstall, or settings change delay.
 - Hourly or per path usage, focus history, or a full settings export.
 - Direct unrestricted cooldown grants, API access management, or webhooks. Change listeners cover focus only.
@@ -449,7 +449,7 @@ val status = withContext(Dispatchers.IO) {
 | `SET_KEYWORD_BLOCKER` | `enable` | Global toggle for the unsupported browser rule |
 | `SET_KEYWORD_GROUP` | `target`, `enable` | One existing app blocker group that lists websites |
 | `SET_REEL_BLOCKER` | `enable` | Global reel blocker toggle |
-| `SET_UI_HIDER` | `enable` | Global UI hider toggle; fails on Play Store builds |
+| `SET_UI_HIDER` | `enable` | No longer supported and always fails. UI hider scripts run with the app blocker groups that list them |
 | `SET_GRAYSCALE_GROUP` | `target`, `enable` | One existing grayscale group |
 | `SET_REEL_COUNTER` | `enable` | Global reel counting toggle |
 
@@ -616,7 +616,8 @@ Examples:
 The last certificate value is illustrative. Actual values are sorted lowercase SHA256 hex hashes
 of the currently registered APK signing certificates. `UNLOCK_CONDITIONS` lists available providers
 across approved apps, not only the caller's registrations. Missing, unauthorized, disabled, or
-signer-mismatched providers are filtered out. `UI_HIDER_SCRIPTS` returns `[]` on Play Store builds.
+signer-mismatched providers are filtered out. `UI_HIDER_SCRIPTS` returns `[]` on Play Store builds,
+and `isEnabled` there means an active app blocker group lists the script.
 
 ### USAGE_HISTORY
 
@@ -652,7 +653,8 @@ in browsers on this phone, grouped by domain.
 `focusGroup` is a name, not an ID; `focusGroupId` and `focusEndsAt` (version 4) carry the ID and
 exact end in epoch millis. `focusPhase` (version 7) is `FOCUS` or `BREAK` during a Pomodoro cycle and
 empty otherwise. When focus is inactive, the name and ID are empty and the remaining
-minutes and end are zero. `uiHider` is always false on unsupported flavors. No field here reports DND, accessibility
+minutes and end are zero. `uiHider` is true while an active app blocker group lists a UI hider script, and always
+false on unsupported flavors. No field here reports DND, accessibility
 service health, pending settings changes, actual per app enforcement, or selected group contents.
 Snapshots from separate calls are not an atomic combined snapshot.
 
