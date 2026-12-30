@@ -48,6 +48,8 @@
     <!-- Commitment Lock lends Curbox its rights. See utils/AntiUninstallBridge.kt. -->
     <queries>
         <package android:name="app.ultimateblocker.lock" />
+        <!-- Blocks parts of websites in Edge. See utils/SieveLink.kt. -->
+        <package android:name="dev.sieve" />
         <!-- The community invite and the star ask only show to people who have these apps. -->
         <package android:name="com.discord" />
         <package android:name="com.github.android" />

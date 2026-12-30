@@ -101,6 +101,9 @@ val URL_BAR_ID_LIST = mapOf(
     ),
 )
 
+/** Every Edge app, for [neth.iecal.curbox.utils.SieveLink]. */
+val EDGE_PACKAGES: Set<String> = URL_BAR_ID_LIST.filterValues { it.isEdge }.keys
+
 /** The browsers whose address bar is read, leaving out Edge unless [supportEdge]. */
 fun supportedBrowsers(supportEdge: Boolean): Map<String, BrowserUrlBarInfo> =
     if (supportEdge) URL_BAR_ID_LIST else URL_BAR_ID_LIST.filterValues { !it.isEdge }

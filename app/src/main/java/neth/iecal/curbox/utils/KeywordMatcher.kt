@@ -76,7 +76,7 @@ object KeywordMatcher {
         )
     }
 
-    private fun wildcardToRegex(pattern: String): Regex {
+    internal fun wildcardToRegex(pattern: String): Regex {
         val optionalSubdomain = pattern.startsWith("*.")
         val glob = if (optionalSubdomain) pattern.removePrefix("*.") else pattern
         val escaped = buildString {
@@ -100,7 +100,7 @@ object KeywordMatcher {
         return Regex(prefix + escaped + suffix, RegexOption.IGNORE_CASE)
     }
 
-    private fun normalize(value: String): String = value
+    internal fun normalize(value: String): String = value
         .trim()
         .lowercase(Locale.ROOT)
         .removePrefix("https://")

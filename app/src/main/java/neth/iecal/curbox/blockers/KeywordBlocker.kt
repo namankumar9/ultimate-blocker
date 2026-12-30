@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import android.util.LruCache
 import android.view.accessibility.AccessibilityEvent
@@ -24,14 +25,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runBlocking
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.Constants
+import neth.iecal.curbox.CrashLogger
 import neth.iecal.curbox.R
 import neth.iecal.curbox.data.db.AppDatabase
 import neth.iecal.curbox.data.db.WebsiteStatsEntity
@@ -41,6 +45,7 @@ import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupLocationConfig
 import neth.iecal.curbox.data.models.hasWebsites
 import neth.iecal.curbox.data.models.upgradeLegacyAppGroupConfigs
+import neth.iecal.curbox.hardcoded.EDGE_PACKAGES
 import neth.iecal.curbox.hardcoded.URL_BAR_ID_LIST
 import neth.iecal.curbox.services.BaseBlockingService
 import neth.iecal.curbox.trackers.WebsiteObservation
@@ -50,6 +55,8 @@ import neth.iecal.curbox.utils.CompiledKeywords
 import neth.iecal.curbox.utils.ActiveTimeGroupWindow
 import neth.iecal.curbox.utils.GroupUsage
 import neth.iecal.curbox.utils.KeywordMatcher
+import neth.iecal.curbox.utils.PathRules
+import neth.iecal.curbox.utils.SieveLink
 import neth.iecal.curbox.utils.TimerNotification
 import neth.iecal.curbox.utils.TimeTools
 import neth.iecal.curbox.utils.UsageStatsHelper
@@ -75,6 +82,8 @@ class KeywordBlocker(
         private const val BLOCK_SUPPRESSION_MS = 5_000L
         private const val REPLACEMENT_PAGE = "about:blank"
         private const val COOLDOWN_NOTIFICATION_ID = 1004
+        private const val EDGE_PATHS_REFRESH_MS = 20_000L
+        private const val KEY_SIEVE_HAS_RULES = "sieve_has_rules"
     }
 
     private lateinit var service: BaseBlockingService
@@ -101,6 +110,26 @@ class KeywordBlocker(
     private var blockSuppressedUntil = 0L
     private var suppressionRecheck: Job? = null
     @Volatile private var lastWebsiteObservation: WebsiteObservation? = null
+
+    // Parts of websites that Sieve blocks in Edge, see SieveLink. Null while that is turned off.
+    @Volatile private var edgePathRules: Map<String, PathRules>? = null
+    private var edgePathsJob: Job? = null
+    private val edgePathsChanged = Channel<Unit>(Channel.CONFLATED)
+    private val sieveLink by lazy {
+        SieveLink(
+            service,
+            onBlocked = { groupId, url, packageName ->
+                launchEdgePaths { onSieveBlocked(groupId, url, packageName) }
+            },
+            onStatusChanged = {
+                edgePathsChanged.trySend(Unit)
+                launchEdgePaths {
+                    delay(SieveLink.GRACE_MS + 100)
+                    if (isSieveDown()) reevaluateCurrentWebsite()
+                }
+            }
+        )
+    }
 
     fun compileKeywords(keywords: Collection<String>): CompiledKeywords =
         KeywordMatcher.compileKeywords(keywords)
@@ -237,7 +266,8 @@ class KeywordBlocker(
 
     private fun evaluateAndBlock(packageName: String, urlIdentifier: String) {
         if (destroyed) return
-        val matched = findMatchingGroups(urlIdentifier)
+        val onlySieveCouldTell = groupsSieveCannotBlock(packageName, urlIdentifier)
+        val matched = (findMatchingGroups(urlIdentifier) + onlySieveCouldTell).distinctBy { it.id }
         if (matched.isEmpty()) return
         val now = System.currentTimeMillis()
 
@@ -258,6 +288,7 @@ class KeywordBlocker(
                     recheckWhenSuppressionEnds()
                     return
                 }
+                if (group in onlySieveCouldTell) showSieveDownToast(urlIdentifier)
                 handleBlocking(group, packageName)
                 return
             }
@@ -274,6 +305,95 @@ class KeywordBlocker(
                 service.dataStoreManager.updateNextWebsiteRecheckTime(soonest)
             }
         }
+    }
+
+    private fun launchEdgePaths(work: suspend () -> Unit) {
+        blockerScope.launch {
+            try {
+                work()
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                CrashLogger(service).logNonFatalError(Exception(error))
+            }
+        }
+    }
+
+    private fun setEdgePathRules(rules: Map<String, PathRules>?) {
+        edgePathRules = rules
+        if (rules != null || prefs.getBoolean(KEY_SIEVE_HAS_RULES, false)) {
+            edgePathsChanged.trySend(Unit)
+            if (edgePathsJob?.isActive != true) edgePathsJob = blockerScope.launch { keepSieveUpdated() }
+        }
+    }
+
+    // Schedules and usage limits change what blocks without any event, so this also looks often.
+    private suspend fun keepSieveUpdated() {
+        val power = service.getSystemService(Context.POWER_SERVICE) as PowerManager
+        while (true) {
+            if (edgePathRules == null && !prefs.getBoolean(KEY_SIEVE_HAS_RULES, false)) {
+                edgePathsChanged.receive()
+            } else {
+                val hasNews = withTimeoutOrNull(EDGE_PATHS_REFRESH_MS) { edgePathsChanged.receive() } != null
+                if (!hasNews && !power.isInteractive) continue
+            }
+            try {
+                val rules = edgePathRules
+                if (rules != null) {
+                    prefs.edit { putBoolean(KEY_SIEVE_HAS_RULES, true) }
+                    sieveLink.update(EDGE_PACKAGES, activeGroups.mapNotNull { group ->
+                        rules[group.id]?.let { SieveLink.Group(group.id, isBlockingNow(group), it) }
+                    })
+                } else if (!SieveLink.isInstalled(service) || sieveLink.update(emptySet(), emptyList())) {
+                    // Turned off: Sieve would keep the last rules, so they are taken back first.
+                    sieveLink.disconnect()
+                    prefs.edit { putBoolean(KEY_SIEVE_HAS_RULES, false) }
+                }
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                CrashLogger(service).logNonFatalError(Exception(error))
+            }
+        }
+    }
+
+    private fun isBlockingNow(group: AppGroup): Boolean {
+        val now = System.currentTimeMillis()
+        if ((cooldownGroupsList[group.id] ?: 0L) > now) return false
+        if (!isLocationAllowed(group.locationConfig)) return false
+        val window = group.config?.schedule?.activeWindow(now) ?: return false
+        return group.warningScreenConfig.isOnOpenConfig || isUsageLimitExceeded(group, window)
+    }
+
+    private fun isSieveDown(): Boolean = edgePathRules != null && sieveLink.isDown
+
+    /** With Sieve off nothing sees the path in Edge, so the group blocks the whole site there. */
+    private fun groupsSieveCannotBlock(packageName: String, urlIdentifier: String): List<AppGroup> {
+        val rules = edgePathRules ?: return emptyList()
+        if (packageName !in EDGE_PACKAGES || !sieveLink.isDown) return emptyList()
+        val host = hostOf(urlIdentifier)
+        return activeGroups.filter { rules[it.id]?.namesSite(host) == true }
+    }
+
+    private fun hostOf(urlIdentifier: String): String =
+        KeywordMatcher.normalize(urlIdentifier).takeWhile { it !in "/?#" }
+
+    private fun showSieveDownToast(urlIdentifier: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(
+                service, service.getString(R.string.edge_paths_sieve_down, hostOf(urlIdentifier)), Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // Sieve already keeps the page from loading. This leaves it and shows the group's warning.
+    private fun onSieveBlocked(groupId: String, url: String, packageName: String) {
+        if (destroyed || edgePathRules == null || packageName !in EDGE_PACKAGES) return
+        val group = activeGroups.firstOrNull { it.id == groupId } ?: return
+        if (!isBlockingNow(group)) {
+            edgePathsChanged.trySend(Unit)
+            return
+        }
+        if (service.rootInActiveWindow?.packageName?.toString() != packageName) return
+        if (claimBlock(packageName, KeywordMatcher.normalize(url), group.id)) handleBlocking(group, packageName)
     }
 
     private fun claimBlock(
@@ -451,6 +571,13 @@ class KeywordBlocker(
 
                 detectionCache.evictAll()
 
+                setEdgePathRules(
+                    if (keywordConfig.supportEdge && keywordConfig.blockEdgePaths) {
+                        activeGroups.associate { it.id to PathRules.of(it.selectedKeywords) }
+                            .filterValues { !it.isEmpty }
+                    } else null
+                )
+
                 if (isUnsupportedBrowserBlockingOn) {
                     Handler(Looper.getMainLooper()).post {
                         if (destroyed) return@post
@@ -481,6 +608,7 @@ class KeywordBlocker(
 
     /** Rechecks the open website after the phone moved into or out of a group's places. */
     fun onPlaceRulesChanged() {
+        edgePathsChanged.trySend(Unit)
         if (destroyed || !isTurnedOn) return
         blockerScope.launch { reevaluateCurrentWebsite() }
     }
@@ -518,6 +646,7 @@ class KeywordBlocker(
 
     private fun removeCooldownFrom(id: String) {
         cooldownGroupsList.remove(id)
+        edgePathsChanged.trySend(Unit)
         prefs.edit {
             remove("cooldown_$id")
             putStringSet("cooldown_keys", cooldownGroupsList.keys.toSet())
@@ -539,6 +668,7 @@ class KeywordBlocker(
 
         val cooldownEnd = System.currentTimeMillis() + duration
         cooldownGroupsList[groupId] = cooldownEnd
+        edgePathsChanged.trySend(Unit)
         persistCooldownData()
         showCooldownNotification(groupId, cooldownEnd)
 
@@ -587,6 +717,7 @@ class KeywordBlocker(
             onFinishCallback = {
                 if (cooldownGroupsList[groupId] == cooldownEnd) {
                     cooldownGroupsList.remove(groupId)
+                    edgePathsChanged.trySend(Unit)
                     prefs.edit {
                         remove("cooldown_$groupId")
                         putStringSet("cooldown_keys", cooldownGroupsList.keys.toSet())
@@ -624,6 +755,7 @@ class KeywordBlocker(
         observationJob?.cancel()
         observationJob = null
         lastWebsiteObservation = null
+        sieveLink.disconnect()
         if (::notificationManager.isInitialized) {
             notificationManager.release()
         }

@@ -98,4 +98,12 @@ class KeywordGroupRestrictionComparatorTest {
         val off = KeywordBlocker(isActive = true)
         assertTrue(RestrictionComparator.keywordBlocker(off, off.copy(supportEdge = true)))
     }
+
+    @Test
+    fun turningOffEdgePathsWaitsAndTurningThemOnDoesNot() {
+        val off = KeywordBlocker(isActive = false, supportEdge = true)
+        val on = off.copy(blockEdgePaths = true)
+        assertFalse(RestrictionComparator.keywordBlocker(on, off))
+        assertTrue(RestrictionComparator.keywordBlocker(off, on))
+    }
 }

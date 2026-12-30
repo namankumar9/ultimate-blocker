@@ -68,6 +68,11 @@ class WaitingChangeText(private val context: Context) {
                     before.keywordBlockerConfig.supportEdge,
                     after.keywordBlockerConfig.supportEdge
                 )
+                addToggle(
+                    R.string.edge_paths_title,
+                    before.keywordBlockerConfig.blockEdgePaths,
+                    after.keywordBlockerConfig.blockEdgePaths
+                )
             }
             GatedSettingsField.MINDFUL_MESSAGES -> buildList {
                 addApps(before.mindfulMessageConfig.selectedApps, after.mindfulMessageConfig.selectedApps)
