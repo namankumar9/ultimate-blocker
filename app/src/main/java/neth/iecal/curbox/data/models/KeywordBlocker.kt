@@ -8,7 +8,13 @@ data class KeywordBlocker(
      * Reads Microsoft Edge's address bar, so website blocks work there. Off, Edge is not read at
      * all, as before Edge was supported. See [BrowserUrlBarInfo.isEdge]. Turning it off waits.
      */
-    val supportEdge: Boolean = false
+    val supportEdge: Boolean = false,
+    /**
+     * Lets the Sieve app block parts of websites, like "abc.com/xyz", in Edge, whose bar shows only
+     * the site. While Sieve cannot, those whole sites are blocked there. Needs [supportEdge].
+     * Turning it off waits. See [neth.iecal.curbox.utils.SieveLink].
+     */
+    val blockEdgePaths: Boolean = false
 )
 
 data class KeywordGroup(

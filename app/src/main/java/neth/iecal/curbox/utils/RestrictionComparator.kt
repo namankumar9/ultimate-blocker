@@ -311,6 +311,7 @@ object RestrictionComparator {
     fun keywordBlocker(old: KeywordBlocker, new: KeywordBlocker): Boolean {
         // Website blocks live in app groups now, so this counts even with the old blocker off.
         if (old.supportEdge && !new.supportEdge) return false
+        if (old.blockEdgePaths && !new.blockEdgePaths) return false
         if (!old.isActive) return true
         if (!new.isActive) return false
         if (old.blockAllExceptSupported && !new.blockAllExceptSupported) return false

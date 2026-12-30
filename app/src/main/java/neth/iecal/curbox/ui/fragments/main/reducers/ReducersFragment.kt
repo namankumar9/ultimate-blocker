@@ -1,5 +1,6 @@
 package neth.iecal.curbox.ui.fragments.main.reducers
 
+import android.app.Activity
 import android.os.Bundle
 import android.transition.AutoTransition
 import android.transition.TransitionManager
@@ -7,16 +8,26 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.R
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import neth.iecal.curbox.ui.activity.FragmentActivity
+import neth.iecal.curbox.utils.DataStoreManager
+import neth.iecal.curbox.utils.SieveLink
 import neth.iecal.curbox.utils.ViewUtils
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -24,6 +35,16 @@ import neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.grayscale.Gr
 import neth.iecal.curbox.ui.fragments.main.focus.FocusFragment
 
 class ReducersFragment : Fragment() {
+    // Sieve asks the user itself, so the switch only turns on once they allowed it there.
+    private val connectSieve = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != Activity.RESULT_OK) {
+            Toast.makeText(requireContext(), R.string.edge_paths_connect_failed, Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        val dataStore = DataStoreManager(requireContext())
+        lifecycleScope.launch { dataStore.updateKeywordBlockerConfig { it.copy(blockEdgePaths = true) } }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -33,6 +54,7 @@ class ReducersFragment : Fragment() {
         val reelBlockerCard = view.findViewById<MaterialCardView>(R.id.card_reels_blocker)
         val autoDndCard = view.findViewById<MaterialCardView>(R.id.card_autodnd)
         setupEdgeSupport(view)
+        setupEdgePaths(view)
         
         view.findViewById<MaterialButton>(R.id.btn_help).setOnClickListener {
             ViewUtils.showHelpPopup(it, getString(R.string.help_reducers), "https://curbox.app/docs/reducers/overview/")
@@ -228,5 +250,75 @@ class ReducersFragment : Fragment() {
                 }
             }
         }
+    }
+
+    private fun setupEdgePaths(view: View) {
+        val section = view.findViewById<View>(R.id.edge_paths)
+        val switch = view.findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.switch_edge_paths)
+        val statusText = view.findViewById<TextView>(R.id.text_edge_paths_status)
+        val fixButton = view.findViewById<MaterialButton>(R.id.btn_edge_paths_fix)
+        val dataStore = DataStoreManager(requireContext())
+        var live = false
+        var status: String? = null
+        switch.setOnClickListener {
+            val wanted = switch.isChecked
+            switch.isChecked = live
+            if (wanted) openSieveConnect()
+            else viewLifecycleOwner.lifecycleScope.launch {
+                dataStore.updateKeywordBlockerConfig { it.copy(blockEdgePaths = false) }
+            }
+        }
+        fixButton.setOnClickListener {
+            if (status == SieveLink.STATUS_NOT_ALLOWED) openSieveConnect()
+            else requireContext().packageManager.getLaunchIntentForPackage(SieveLink.PACKAGE)?.let(::startActivity)
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                dataStore.settings.map { it.keywordBlockerConfig.supportEdge to it.keywordBlockerConfig.blockEdgePaths }
+                    .distinctUntilChanged()
+                    .collectLatest { (supportEdge, blockEdgePaths) ->
+                        val context = requireContext()
+                        live = blockEdgePaths
+                        switch.isChecked = live
+                        section.isVisible = supportEdge && (live || SieveLink.isInstalled(context))
+                        // Sieve can stop, or be fixed, while this screen is open.
+                        while (supportEdge && live) {
+                            status = SieveLink.readStatus(context)
+                            statusText.text = edgePathsStatusText(status)
+                            statusText.isVisible = true
+                            fixButton.setText(
+                                if (status == SieveLink.STATUS_NOT_ALLOWED) R.string.edge_paths_connect else R.string.edge_paths_open
+                            )
+                            fixButton.isVisible = status != null && status != SieveLink.STATUS_OK
+                            delay(5_000)
+                        }
+                        statusText.isVisible = false
+                        fixButton.isVisible = false
+                    }
+            }
+        }
+    }
+
+    private fun openSieveConnect() {
+        try {
+            connectSieve.launch(Intent(SieveLink.ACTION_CONNECT).setPackage(SieveLink.PACKAGE))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(requireContext(), R.string.edge_paths_connect_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun edgePathsStatusText(status: String?): String {
+        val problem = when (status) {
+            SieveLink.STATUS_OK -> return getString(R.string.edge_paths_ok)
+            null -> R.string.edge_paths_not_installed
+            SieveLink.STATUS_NOT_ALLOWED -> R.string.edge_paths_not_allowed
+            SieveLink.STATUS_NO_FULL_TUNNEL -> R.string.edge_paths_no_full_tunnel
+            SieveLink.STATUS_NO_PAGE_FILTER -> R.string.edge_paths_no_page_filter
+            SieveLink.STATUS_NO_CERTIFICATE -> R.string.edge_paths_no_certificate
+            SieveLink.STATUS_PROXY -> R.string.edge_paths_proxy
+            SieveLink.STATUS_BYPASSED -> R.string.edge_paths_bypassed
+            else -> R.string.edge_paths_off
+        }
+        return getString(R.string.edge_paths_problem, getString(problem))
     }
 }
