@@ -1,0 +1,8 @@
+NEW:
+• Block parts of websites in Edge, like abc.com/xyz, with the Sieve app. Turn it on in Reducers. If Sieve stops working, the whole site is blocked in Edge.
+
+CHANGED:
+• UI Hider and UI Hider 2 are now one screen. Tap Add, then turn on Easy mode to pick a part of an app without a script.
+• Blocks have one button for hiding parts of apps.
+
+• Commitment Lock is not part of Ultimate Blocker.
