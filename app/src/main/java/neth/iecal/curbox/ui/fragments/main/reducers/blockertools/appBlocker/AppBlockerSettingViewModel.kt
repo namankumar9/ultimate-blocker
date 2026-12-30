@@ -92,7 +92,7 @@ class AppBlockerSettingViewModel(application: Application) : AndroidViewModel(ap
     val groups: StateFlow<List<AppGroup>> = _groups
     private val _appLists = MutableStateFlow<List<AppList>>(emptyList())
     val appLists: StateFlow<List<AppList>> = _appLists
-    /** The parts of apps picked in UI Hider 2. */
+    /** The parts of apps picked in UI Hider's Easy mode. */
     private val _blockedElements = MutableStateFlow<List<BlockedElement>>(emptyList())
     val blockedElements: StateFlow<List<BlockedElement>> = _blockedElements
     /** The UI Hider scripts a group can run. Empty in builds without UI Hider. */

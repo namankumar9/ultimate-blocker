@@ -31,7 +31,6 @@ class UiHiderItemPicker(
     class HeadingHolder(val binding: ItemUiHiderFolderBinding) : RecyclerView.ViewHolder(binding.root)
     class EntryHolder(val binding: ItemUiHiderPickBinding) : RecyclerView.ViewHolder(binding.root)
 
-    private val shownIds = folders.flatMap { it.items }.map { it.id }
     private val picked = pickedIds.toMutableSet()
     private val openKeys = folders
         .filter { folder -> folders.size == 1 || folder.items.any { it.id in picked } }
@@ -41,8 +40,8 @@ class UiHiderItemPicker(
         showRows()
     }
 
-    /** [before] with this picker's ticks. Keeps ids it did not show, such as deleted items. */
-    fun applyTo(before: List<String>): List<String> =
+    /** [before] with the ticks of [shownIds]. Keeps ids that were not shown, such as deleted items. */
+    fun applyTo(before: List<String>, shownIds: List<String>): List<String> =
         before - shownIds.toSet() + shownIds.filter { it in picked }
 
     private fun showRows() = submitList(folders.flatMap { folder ->

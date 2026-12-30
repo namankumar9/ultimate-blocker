@@ -900,11 +900,7 @@
 
     <!-- UIHider -->
     <string name="delete">Delete</string>
-    <string name="element_blocker_title">UI Hider 2</string>
-    <string name="element_blocker_card_desc">Pick a button, tab, or area in an app, then add it to a block</string>
-    <string name="element_blocker_desc">Pick the parts of apps you want to block, then add them to a block in App Pause. For example, block the Updates tab in WhatsApp and keep your chats.</string>
     <string name="element_blocker_pick">Pick a part of an app</string>
-    <string name="element_blocker_list_empty">Nothing here yet. What you pick shows up here, ready to add to a block.</string>
     <string name="element_blocker_started">Open an app, go to what you want to block, then tap Pick.</string>
     <string name="element_blocker_grey_out">Grey it out instead of hiding it</string>
     <string name="element_blocker_used_in">Used in: %1$s</string>
@@ -924,11 +920,15 @@
     <string name="element_picker_block">Save</string>
     <string name="element_picker_blocked">Saved. Now add it to a block in App Pause.</string>
     <string name="element_picker_not_here">You cannot block parts of this screen.</string>
-    <string name="ui_hider_title">UI Hider (scripts)</string>
+    <string name="ui_hider_title">UI Hider</string>
     <string name="ui_hider_card_desc">Hide distracting parts of any app</string>
-    <string name="ui_hider_desc">Write small scripts to analyze an app\'s UI and draw overlays, press back, or press home. Advanced; for users comfortable with simple scripting and android development. \nWe highly recommend you to join our discord to discover and request more scripts.\n\nA script does nothing until you add it to a block in App Pause. It then runs while that block is on.</string>
+    <string name="ui_hider_desc">Hide parts of apps and keep the rest. For example, hide the Updates tab in WhatsApp and keep your chats.\n\nAn item does nothing until you add it to a block in App Pause. It then works while that block is on.\n\nJoin our Discord to find and ask for more scripts.</string>
     <string name="ui_hider_scripts">Scripts</string>
-    <string name="ui_hider_add_script">Add script</string>
+    <string name="ui_hider_add">Add</string>
+    <string name="ui_hider_new_item">New item</string>
+    <string name="ui_hider_easy_mode">Easy mode</string>
+    <string name="ui_hider_easy_mode_desc">Just tap the part of an app you want to hide. No script needed.</string>
+    <string name="ui_hider_script_of_app">Script • %1$s</string>
     <string name="ui_hider_editor_title">Edit script</string>
     <string name="ui_hider_package_hint">App package (e.g. com.instagram.android)</string>
     <string name="ui_hider_label_hint">Label (optional)</string>
@@ -1164,7 +1164,7 @@
     <string name="change_delay_field_reel_counter">Reel counter</string>
     <string name="change_delay_field_grayscale">Grayscale</string>
     <string name="change_delay_field_mindful_messages">Mindful messages</string>
-    <string name="change_delay_field_ui_hider">UI hider</string>
+    <string name="change_delay_field_ui_hider">UI Hider scripts</string>
     <string name="change_delay_field_change_delay">Tamper protection</string>
     <string name="waiting_turn_off">Still on. Turns off in %1$s.</string>
     <string name="waiting_delete">Still on. Gets deleted in %1$s.</string>
@@ -1357,16 +1357,11 @@
     <string name="group_details_with_schedule">%1$s • %2$s</string>
     <string name="add_websites_and_keywords">Add websites and keywords</string>
     <string name="websites_and_keywords_count">Websites and keywords (%1$d)</string>
-    <string name="add_app_parts">Add parts of apps</string>
-    <string name="app_parts_count">Parts of apps (%1$d)</string>
+    <string name="hide_app_parts">Hide parts of apps</string>
+    <string name="hidden_app_parts_count">Hidden parts of apps (%1$d)</string>
     <string name="app_parts_title">Parts of apps</string>
     <string name="app_parts_item">%1$s (%2$s)</string>
-    <string name="app_parts_hint">These stay blocked for all of the block\'s active hours. The usage limit does not count for them. If this block can be unlocked, tap a blocked part to start.</string>
-    <string name="app_parts_empty">First pick a part of an app in UI Hider 2, such as a tab or a button. Then add it here.</string>
-    <string name="app_parts_open_ui_hider">Open UI Hider 2</string>
-    <string name="add_scripts">Add UI Hider scripts</string>
-    <string name="scripts_count">UI Hider scripts (%1$d)</string>
-    <string name="scripts_hint">These run for all of the block\'s active hours. The usage limit does not count for them. If this block can be unlocked, tap a hidden part to start.</string>
+    <string name="app_parts_hint">These stay hidden for all of the block\'s active hours. The usage limit does not count for them. If this block can be unlocked, tap a hidden part to start.</string>
     <string name="scripts_open_ui_hider">Open UI Hider</string>
     <string name="ui_hider_folders_hint">Press and hold an item to put it in a folder.</string>
     <string name="ui_hider_folder_heading">%1$s (%2$d)</string>
@@ -1378,7 +1373,7 @@
     <string name="ui_hider_folder_take_out">Take out of %1$s</string>
     <string name="ui_hider_folder_rename">Rename folder</string>
     <string name="ui_hider_folder_remove">Remove folder</string>
-    <string name="ui_hider_folder_remove_message">The items inside are not deleted. They go back under their apps, in both UI Hider and UI Hider 2.</string>
+    <string name="ui_hider_folder_remove_message">The items inside are not deleted. They go back under their apps.</string>
     <string name="group_details_with_parts">%1$s, %2$s</string>
     <plurals name="app_part_count">
         <item quantity="one">%d part of an app</item>
@@ -2117,7 +2112,7 @@
     <string name="help_focus">Focus mode helps you stay away from distractions for a set period of time.</string>
     <string name="help_usage">Track your application usage statistics to understand your digital habits better.</string>
     <string name="help_app_blocker">Block distracting apps and websites and regain control over your screen time.</string>
-    <string name="help_ui_hider">Hide specific UI elements within apps using custom scripts.</string>
+    <string name="help_ui_hider">Hide parts of apps. Pick a part in Easy mode, or write your own script.</string>
     <string name="help_reel_counter">Track how many short videos you watch to build better digital habits.</string>
     <string name="help_grayscale">Reduce visual stimulation by turning your screen grayscale for specific apps.</string>
     <string name="warning_scan_qr_code_prompt">Scan a QR code or barcode to unlock the blocker later. You can use almost any code, even one from a product box at home, so there is no need to print a new one.</string>

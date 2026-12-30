@@ -54,7 +54,7 @@ data class Settings(
     val scheduledNotificationsConfig: ScheduledNotificationsConfig = ScheduledNotificationsConfig(),
     val urgeSurfConfig: UrgeSurfConfig = UrgeSurfConfig(),
     val uiHiderConfig: UiHiderConfig = UiHiderConfig(),
-    /** Parts of apps picked in UI Hider 2. */
+    /** Parts of apps picked in UI Hider's Easy mode. */
     val blockedElements: List<BlockedElement> = emptyList(),
     /**
      * The folder each UI Hider script or picked part is shown in, by item id. It only sorts the

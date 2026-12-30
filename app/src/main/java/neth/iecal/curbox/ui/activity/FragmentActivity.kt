@@ -22,7 +22,6 @@ import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.appBlocker.Crea
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.autodnd.AutoDndFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.autodnd.CreateAutoDndGroupFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.reelBlocker.ReelBlockerFragment
-import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.ElementBlockerFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider.UiHiderFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider.UiHiderEditorFragment
 import neth.iecal.curbox.ui.fragments.main.reducers.advanced.ServiceProtectionFragment
@@ -84,8 +83,7 @@ class FragmentActivity : AppCompatActivity() {
         // through shortcuts or external intents.
         val strippedFromFlavor =
             (!neth.iecal.curbox.BuildConfig.SUPPORTS_UI_HIDER &&
-                (selectedFragment == UiHiderFragment.FRAGMENT_ID || selectedFragment == UiHiderEditorFragment.FRAGMENT_ID ||
-                    selectedFragment == ElementBlockerFragment.FRAGMENT_ID))
+                (selectedFragment == UiHiderFragment.FRAGMENT_ID || selectedFragment == UiHiderEditorFragment.FRAGMENT_ID))
         if (strippedFromFlavor) {
             finish()
             return
@@ -131,7 +129,6 @@ class FragmentActivity : AppCompatActivity() {
             CreateGrayscaleGroupFragment.FRAGMENT_ID,
                 UiHiderFragment.FRAGMENT_ID,
                 UiHiderEditorFragment.FRAGMENT_ID,
-                ElementBlockerFragment.FRAGMENT_ID,
                 IntentsLogFragment.FRAGMENT_ID,
                 AdvancedAnalyticsFragment.FRAGMENT_ID,
             neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.mindful_messages.MindfulMessagesFragment.FRAGMENT_ID,
@@ -156,7 +153,6 @@ class FragmentActivity : AppCompatActivity() {
                     ReelBlockerFragment.FRAGMENT_ID -> ReelBlockerFragment()
                     UiHiderFragment.FRAGMENT_ID -> UiHiderFragment()
                     UiHiderEditorFragment.FRAGMENT_ID -> UiHiderEditorFragment()
-                    ElementBlockerFragment.FRAGMENT_ID -> ElementBlockerFragment()
                     AutoDndFragment.FRAGMENT_ID -> AutoDndFragment()
                     CreateAutoDndGroupFragment.FRAGMENT_ID -> CreateAutoDndGroupFragment()
                     neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.reel_counter.ReelCounterFragment.FRAGMENT_ID -> neth.iecal.curbox.ui.fragments.main.reducers.anti_stimulants.reel_counter.ReelCounterFragment()

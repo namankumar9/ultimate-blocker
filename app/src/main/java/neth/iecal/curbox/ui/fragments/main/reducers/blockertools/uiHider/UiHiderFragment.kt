@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -18,18 +17,15 @@ import neth.iecal.curbox.data.models.GatedSettingsField
 import neth.iecal.curbox.data.models.UiHiderScript
 import neth.iecal.curbox.databinding.FragmentUiHiderBinding
 import neth.iecal.curbox.hardcoded.allScripts
-import neth.iecal.curbox.services.AppBlockerService
-import neth.iecal.curbox.services.NodePickerService
-import neth.iecal.curbox.ui.PermissionDisclosure
 import neth.iecal.curbox.ui.activity.FragmentActivity
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.BlockedElementEditor
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.closeElementPicker
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderFolderDialogs
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderItemAdapter
-import neth.iecal.curbox.utils.PermissionUtils
-import neth.iecal.curbox.utils.SystemPermission
 
 /**
- * The user's scripts. They are only written, edited, and deleted here. Blocks in App Pause and
- * focus groups decide when they run.
+ * The parts of apps the user picked and their scripts. They are only made, edited, and deleted
+ * here. Blocks in App Pause and focus groups decide when they work.
  */
 class UiHiderFragment : Fragment() {
 
@@ -39,6 +35,7 @@ class UiHiderFragment : Fragment() {
     private val viewModel: UiHiderViewModel by activityViewModels()
 
     private val folderDialogs = UiHiderFolderDialogs(this)
+    private val elementEditor = BlockedElementEditor(this)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -50,39 +47,33 @@ class UiHiderFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.rvScripts.layoutManager = LinearLayoutManager(requireContext())
+        binding.rvItems.layoutManager = LinearLayoutManager(requireContext())
         val adapter = UiHiderItemAdapter(
-            requireContext(), { openEditor(it.id) }, { folderDialogs.moveItem(it.id) }, folderDialogs::editFolder
+            requireContext(),
+            { if (it.isScript) openEditor(it.id) else elementEditor.open(it.id) },
+            { folderDialogs.moveItem(it.id) },
+            folderDialogs::editFolder
         )
-        binding.rvScripts.adapter = adapter
+        binding.rvItems.adapter = adapter
 
-        binding.btnAddScript.setOnClickListener { openEditor(null) }
-        binding.btnStartNodePicker.setOnClickListener { startNodePicker() }
+        binding.btnAdd.setOnClickListener { openEditor(null) }
 
         binding.btnHelp.setOnClickListener {
             ViewUtils.showHelpPopup(it, getString(R.string.help_ui_hider), "https://curbox.app/docs/reducers/hide-ui-elements/")
         }
 
-        binding.waitingChange.bindTo(viewLifecycleOwner, GatedSettingsField.UI_HIDER)
+        binding.waitingParts.bindTo(viewLifecycleOwner, GatedSettingsField.BLOCKED_ELEMENTS)
+        binding.waitingScripts.bindTo(viewLifecycleOwner, GatedSettingsField.UI_HIDER)
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.scripts.collectLatest { (scripts, folders) ->
-                adapter.submit(requireContext(), scripts, folders)
+            viewModel.items.collectLatest { (items, folders) ->
+                adapter.submit(requireContext(), items, folders)
             }
         }
     }
 
-    private fun startNodePicker() {
-        val context = requireContext()
-        if (!PermissionUtils.isAccessibilityServiceEnabled(context, AppBlockerService::class.java)) {
-            PermissionDisclosure.ACCESSIBILITY.show(context) { SystemPermission.ACCESSIBILITY.open(context) }
-            return
-        }
-        if (!PermissionUtils.hasOverlayPermission(context)) {
-            PermissionDisclosure.OVERLAY.show(context) { SystemPermission.OVERLAY.open(context) }
-            return
-        }
-        NodePickerService.start(context)
-        Toast.makeText(context, R.string.node_picker_started_hint, Toast.LENGTH_LONG).show()
+    override fun onStart() {
+        super.onStart()
+        closeElementPicker(requireContext())
     }
 
     private fun openEditor(scriptId: String?) {

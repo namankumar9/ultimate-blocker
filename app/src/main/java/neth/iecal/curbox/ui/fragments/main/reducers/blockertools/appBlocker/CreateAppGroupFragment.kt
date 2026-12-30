@@ -20,10 +20,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import neth.iecal.curbox.CrashLogger
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import neth.iecal.curbox.BuildConfig
 import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
-import neth.iecal.curbox.blockers.elementblocker.ElementPicker
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.OWN_CHANGE_DELAY_CHOICES
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.ownChangeDelayLabel
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
@@ -34,7 +34,7 @@ import neth.iecal.curbox.data.models.groupIntoFolders
 import neth.iecal.curbox.databinding.FragmentCreateAppGroupBinding
 import neth.iecal.curbox.ui.activity.FragmentActivity
 import neth.iecal.curbox.ui.activity.SelectAppsActivity
-import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.ElementBlockerFragment
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.elementBlocker.closeElementPicker
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.UiHiderItemPicker
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.shared.appLabel
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.uiHider.UiHiderFragment
@@ -128,9 +128,8 @@ class CreateAppGroupFragment : Fragment() {
                         selectedListIds = ArrayList(group.appListIds)
                         selectedActivities = ArrayList(group.selectedActivities)
                         blockedElementIds = group.blockedElementIds
-                        updateElementsButton()
                         uiHiderScriptIds = group.uiHiderScriptIds
-                        updateScriptsButton()
+                        updatePartsButton()
                         autoAddNewApps = group.autoAddNewApps
                         changeDelayMinutes = group.changeDelayMinutes
                         editPasswordHash = group.editPasswordHash
@@ -177,15 +176,10 @@ class CreateAppGroupFragment : Fragment() {
         updatePasswordButton()
         binding.btnSelectWebsites.setOnClickListener { openWebsitesEditor() }
         updateWebsitesButton()
-        binding.btnSelectElements.isVisible = BuildConfig.SUPPORTS_UI_HIDER
-        binding.btnSelectElements.setOnClickListener { pickElements() }
+        binding.btnSelectParts.isVisible = BuildConfig.SUPPORTS_UI_HIDER
+        binding.btnSelectParts.setOnClickListener { pickParts() }
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.blockedElements.collect { updateElementsButton() }
-        }
-        binding.btnSelectScripts.isVisible = BuildConfig.SUPPORTS_UI_HIDER
-        binding.btnSelectScripts.setOnClickListener { pickScripts() }
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.uiHiderScripts.collect { updateScriptsButton() }
+            viewModel.blockedElements.combine(viewModel.uiHiderScripts) { _, _ -> }.collect { updatePartsButton() }
         }
 
         binding.btnConfigureSchedule.setOnClickListener { openScheduleEditor() }
@@ -223,7 +217,7 @@ class CreateAppGroupFragment : Fragment() {
 
         if (selectedApps.isEmpty() && selectedListIds.isEmpty() && selectedActivities.isEmpty() &&
             !autoAddNewApps && viewModel.selectedKeywords.isEmpty() && viewModel.websiteLists.isEmpty() &&
-            chosenElements().isEmpty() && chosenScripts().isEmpty()
+            hiddenPartsCount() == 0
         ) {
             Toast.makeText(requireContext(), getString(R.string.please_select_something_to_block), Toast.LENGTH_SHORT).show()
             return
@@ -459,92 +453,57 @@ class CreateAppGroupFragment : Fragment() {
         }
     }
 
-    private fun chosenElements() = viewModel.blockedElements.value.filter { it.id in blockedElementIds }
+    private fun hiddenPartsCount() =
+        viewModel.blockedElements.value.count { it.id in blockedElementIds } +
+            viewModel.uiHiderScripts.value.count { it.id in uiHiderScriptIds }
 
-    private fun updateElementsButton() {
+    private fun updatePartsButton() {
         if (_binding == null) return
-        val count = chosenElements().size
-        binding.btnSelectElements.text = if (count == 0) getString(R.string.add_app_parts)
-        else getString(R.string.app_parts_count, count)
-        binding.textElementsHint.isVisible = count > 0
+        val count = hiddenPartsCount()
+        binding.btnSelectParts.text = if (count == 0) getString(R.string.hide_app_parts)
+        else getString(R.string.hidden_app_parts_count, count)
+        binding.textPartsHint.isVisible = count > 0
     }
 
-    private fun pickElements() {
-        val choices = viewModel.blockedElements.value.map {
+    /** Lets the user tick picked parts and scripts together, under their folders and apps. */
+    private fun pickParts() {
+        val context = requireContext()
+        val parts = viewModel.blockedElements.value.map {
             val name = it.name.ifEmpty { getString(R.string.element_picker_unnamed) }
             UiHiderItemPicker.Choice(
                 it.id, it.packageName,
-                getString(R.string.app_parts_item, name, requireContext().appLabel(it.packageName))
+                getString(R.string.app_parts_item, name, context.appLabel(it.packageName))
             )
         }
-        val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.app_parts_title)
-            .setNegativeButton(R.string.cancel, null)
-            .setNeutralButton(R.string.app_parts_open_ui_hider) { _, _ -> openElementBlocker() }
-        if (choices.isEmpty()) {
-            dialog.setMessage(R.string.app_parts_empty).show()
-            return
+        val scripts = viewModel.uiHiderScripts.value.map {
+            UiHiderItemPicker.Choice(it.id, it.packageName, it.label.ifBlank { context.appLabel(it.packageName) })
         }
-        dialog.showPicker(choices, blockedElementIds) {
-            blockedElementIds = it
-            updateElementsButton()
-        }
-    }
-
-    /** Lets the user tick [choices] under their folders and apps. */
-    private fun MaterialAlertDialogBuilder.showPicker(
-        choices: List<UiHiderItemPicker.Choice>, pickedIds: List<String>, onPicked: (List<String>) -> Unit
-    ) {
         val folders = groupIntoFolders(
-            choices, viewModel.uiHiderFolders, { it.id }, { it.packageName }, requireContext()::appLabel
+            parts + scripts, viewModel.uiHiderFolders, { it.id }, { it.packageName }, context::appLabel
         )
-        val picker = UiHiderItemPicker(folders, pickedIds)
+        val picker = UiHiderItemPicker(folders, blockedElementIds + uiHiderScriptIds)
         val list = RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context)
             adapter = picker
             val side = (16 * resources.displayMetrics.density).toInt()
             setPadding(side, side / 2, side, 0)
         }
-        setView(list)
-        setPositiveButton(R.string.okay) { _, _ -> onPicked(picker.applyTo(pickedIds)) }
-        show()
-    }
-
-    private fun chosenScripts() = viewModel.uiHiderScripts.value.filter { it.id in uiHiderScriptIds }
-
-    private fun updateScriptsButton() {
-        if (_binding == null) return
-        val count = chosenScripts().size
-        binding.btnSelectScripts.text = if (count == 0) getString(R.string.add_scripts)
-        else getString(R.string.scripts_count, count)
-        binding.textScriptsHint.isVisible = count > 0
-    }
-
-    private fun pickScripts() {
-        val choices = viewModel.uiHiderScripts.value.map {
-            UiHiderItemPicker.Choice(
-                it.id, it.packageName, it.label.ifBlank { requireContext().appLabel(it.packageName) }
-            )
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.ui_hider_scripts)
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.hide_app_parts)
+            .setView(list)
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.scripts_open_ui_hider) { _, _ -> openUiHider() }
-            .showPicker(choices, uiHiderScriptIds) {
-                uiHiderScriptIds = it
-                updateScriptsButton()
+            .setPositiveButton(R.string.okay) { _, _ ->
+                blockedElementIds = picker.applyTo(blockedElementIds, parts.map { it.id })
+                uiHiderScriptIds = picker.applyTo(uiHiderScriptIds, scripts.map { it.id })
+                updatePartsButton()
             }
+            .show()
     }
 
     private fun openUiHider() {
         startActivity(Intent(requireContext(), FragmentActivity::class.java).apply {
             putExtra("fragment", UiHiderFragment.FRAGMENT_ID)
-        })
-    }
-
-    private fun openElementBlocker() {
-        startActivity(Intent(requireContext(), FragmentActivity::class.java).apply {
-            putExtra("fragment", ElementBlockerFragment.FRAGMENT_ID)
         })
     }
 
@@ -564,9 +523,7 @@ class CreateAppGroupFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
-        // The floating Pick button of UI Hider 2 would cover this screen.
-        val context = requireContext()
-        context.sendBroadcast(Intent(ElementPicker.ACTION_CLOSE).setPackage(context.packageName))
+        closeElementPicker(requireContext())
     }
 
     override fun onResume() {

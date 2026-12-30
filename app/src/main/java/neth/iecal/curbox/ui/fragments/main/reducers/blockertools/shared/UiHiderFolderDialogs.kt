@@ -13,7 +13,7 @@ import neth.iecal.curbox.data.models.withItemInFolder
 import neth.iecal.curbox.databinding.DialogFolderNameBinding
 import neth.iecal.curbox.utils.DataStoreManager
 
-/** Lets the user put scripts and picked parts in folders, which UI Hider 1 and 2 share. */
+/** Lets the user put scripts and picked parts in folders. */
 class UiHiderFolderDialogs(private val fragment: Fragment) {
 
     private val dataStoreManager by lazy { DataStoreManager(fragment.requireContext().applicationContext) }

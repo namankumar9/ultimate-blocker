@@ -102,10 +102,10 @@
                 app:iconTint="?attr/colorPrimary" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_select_elements"
+                android:id="@+id/btn_select_parts"
                 android:layout_width="match_parent"
                 android:layout_height="60dp"
-                android:text="@string/add_app_parts"
+                android:text="@string/hide_app_parts"
                 android:textColor="?attr/colorOnSurface"
                 app:backgroundTint="?attr/colorSurfaceContainer"
                 app:cornerRadius="16dp"
@@ -113,35 +113,12 @@
                 app:iconTint="?attr/colorPrimary" />
 
             <TextView
-                android:id="@+id/text_elements_hint"
+                android:id="@+id/text_parts_hint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="4dp"
                 android:layout_marginTop="4dp"
                 android:text="@string/app_parts_hint"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:visibility="gone" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_select_scripts"
-                android:layout_width="match_parent"
-                android:layout_height="60dp"
-                android:layout_marginTop="8dp"
-                android:text="@string/add_scripts"
-                android:textColor="?attr/colorOnSurface"
-                app:backgroundTint="?attr/colorSurfaceContainer"
-                app:cornerRadius="16dp"
-                app:icon="@drawable/ic_terminal"
-                app:iconTint="?attr/colorPrimary" />
-
-            <TextView
-                android:id="@+id/text_scripts_hint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
-                android:layout_marginTop="4dp"
-                android:text="@string/scripts_hint"
                 android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />

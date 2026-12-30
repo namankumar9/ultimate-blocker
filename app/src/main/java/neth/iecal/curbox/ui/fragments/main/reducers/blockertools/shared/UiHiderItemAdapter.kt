@@ -20,10 +20,11 @@ data class UiHiderItem(
     val packageName: String,
     val title: String,
     val subtitle: String,
+    val isScript: Boolean,
     val usedIn: List<String>
 )
 
-/** The list of UI Hider 1 and 2, under folders and apps that open and close. */
+/** The UI Hider list, under folders and apps that open and close. */
 class UiHiderItemAdapter(
     context: Context,
     private val onClick: (UiHiderItem) -> Unit,
