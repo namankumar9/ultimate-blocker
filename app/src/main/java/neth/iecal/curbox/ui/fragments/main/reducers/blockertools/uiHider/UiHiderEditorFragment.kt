@@ -55,12 +55,14 @@ class UiHiderEditorFragment : Fragment() {
             binding.editPackage.setText(arguments?.getString(EXTRA_PACKAGE_NAME).orEmpty())
             binding.editLabel.setText(arguments?.getString(EXTRA_LABEL).orEmpty())
             binding.editSource.setText(arguments?.getString(EXTRA_SOURCE).orEmpty())
+            binding.editNotes.setText(arguments?.getString(EXTRA_NOTES).orEmpty())
         }
 
         if (isPreset) {
             binding.editPackage.isEnabled = false
             binding.editLabel.isEnabled = false
             binding.editSource.isEnabled = false
+            binding.layoutNotes.visibility = View.GONE
             binding.textPresetNote.visibility = View.VISIBLE
             binding.btnSave.visibility = View.GONE
             binding.btnDelete.visibility = View.GONE
@@ -128,7 +130,8 @@ class UiHiderEditorFragment : Fragment() {
             id = id,
             packageName = packageName,
             label = label.ifEmpty { packageName.substringAfterLast('.') },
-            source = source
+            source = source,
+            notes = binding.editNotes.text?.toString()?.trim().orEmpty()
         )
         applyAndClose { config ->
             val scripts = if (config.scripts.any { it.id == id }) {
@@ -173,5 +176,6 @@ class UiHiderEditorFragment : Fragment() {
         const val EXTRA_PACKAGE_NAME = "packageName"
         const val EXTRA_LABEL = "label"
         const val EXTRA_SOURCE = "source"
+        const val EXTRA_NOTES = "notes"
     }
 }

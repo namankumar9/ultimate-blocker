@@ -23,7 +23,9 @@ data class BlockedElement(
     /** The part is a tab. If its page opens anyway, the user is sent back to another tab. */
     val leavesTab: Boolean = false,
     /** Greyed out instead of hidden. It cannot be tapped either way. */
-    val isGreyedOut: Boolean = false
+    val isGreyedOut: Boolean = false,
+    /** The user's or an AI's own words about the item. Changes nothing it does. */
+    val notes: String = ""
 ) {
     fun hasSameTarget(other: BlockedElement): Boolean =
         packageName == other.packageName && viewId == other.viewId && className == other.className &&
