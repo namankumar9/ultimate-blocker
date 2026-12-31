@@ -30,6 +30,11 @@ class RestrictionComparatorUiHiderTest {
     }
 
     @Test
+    fun writingNotesAppliesRightAway() {
+        assertTrue(allowed(config(feed), config(feed.copy(notes = "Hide the feed"))))
+    }
+
+    @Test
     fun editingOrDeletingAScriptInUseWaits() {
         assertFalse(allowed(config(feed), config()))
         assertFalse(allowed(config(feed), config(feed.copy(source = "log(1)"))))

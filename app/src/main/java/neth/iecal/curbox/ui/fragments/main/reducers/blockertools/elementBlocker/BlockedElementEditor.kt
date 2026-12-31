@@ -39,13 +39,15 @@ class BlockedElementEditor(private val fragment: Fragment) {
         val editor = DialogBlockedElementBinding.inflate(fragment.layoutInflater)
         editor.inputName.setText(element.name)
         editor.switchGreyOut.isChecked = element.isGreyedOut
+        editor.inputNotes.setText(element.notes)
         MaterialAlertDialogBuilder(fragment.requireContext())
             .setTitle(element.name.ifEmpty { fragment.getString(R.string.element_picker_unnamed) })
             .setView(editor.root)
             .setPositiveButton(R.string.save) { _, _ ->
                 val name = editor.inputName.text?.toString().orEmpty().trim()
                 val isGreyedOut = editor.switchGreyOut.isChecked
-                edit(element) { it.copy(name = name, isGreyedOut = isGreyedOut) }
+                val notes = editor.inputNotes.text?.toString().orEmpty().trim()
+                edit(element) { it.copy(name = name, isGreyedOut = isGreyedOut, notes = notes) }
             }
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.delete) { _, _ -> edit(element) { null } }

@@ -932,6 +932,8 @@
     <string name="ui_hider_editor_title">Edit script</string>
     <string name="ui_hider_package_hint">App package (e.g. com.instagram.android)</string>
     <string name="ui_hider_label_hint">Label (optional)</string>
+    <string name="ui_hider_notes">Notes (optional)</string>
+    <string name="ui_hider_notes_help">Write what you asked for, so you can read it later. AI can write here too, like what it hid and why.</string>
     <string name="ui_hider_script_label">SCRIPT</string>
     <string name="ui_hider_source_hint">if app != \"com.instagram.android\" { return }\n…</string>
     <string name="ui_hider_preset_note">This preset comes with the app. You can read it here and add it to a block, but you cannot change it.</string>

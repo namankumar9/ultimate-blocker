@@ -15,6 +15,8 @@ data class UiHiderScript(
     val isEnabled: Boolean = true,
     val passwordHash: String? = null,
     val changeDelayMinutes: Int? = null,
+    /** The user's or an AI's own words about the item, such as the request it was made from. Changes nothing it does. */
+    val notes: String = "",
 ) {
     fun hasSameEffect(other: UiHiderScript): Boolean =
         packageName == other.packageName && source == other.source

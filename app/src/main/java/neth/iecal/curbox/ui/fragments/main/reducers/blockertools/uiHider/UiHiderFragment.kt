@@ -90,6 +90,7 @@ class UiHiderFragment : Fragment() {
                 putExtra(UiHiderEditorFragment.EXTRA_PACKAGE_NAME, script.packageName)
                 putExtra(UiHiderEditorFragment.EXTRA_LABEL, script.label)
                 putExtra(UiHiderEditorFragment.EXTRA_SOURCE, script.source)
+                putExtra(UiHiderEditorFragment.EXTRA_NOTES, script.notes)
             }
         }
         startActivity(intent)
