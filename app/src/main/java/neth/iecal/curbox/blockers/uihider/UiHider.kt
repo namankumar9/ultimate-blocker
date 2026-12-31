@@ -156,11 +156,7 @@ class UiHider(private val appBlocker: AppBlocker) : BaseBlocker() {
 
         val scripts = scriptsByPackage[pkg]
         if (scripts.isNullOrEmpty()) {
-            if (lastPackage != pkg) {
-                settleRetryJob?.cancel()
-                clearOverlays()
-                lastPackage = pkg
-            }
+            onOtherAppEvent(event, pkg)
             return
         }
         val packageChanged = lastPackage != pkg
@@ -183,11 +179,46 @@ class UiHider(private val appBlocker: AppBlocker) : BaseBlocker() {
         }
     }
 
+    /**
+     * The status bar, keyboard, and other background apps send events while an app with scripts stays
+     * in front. That app keeps its overlays, or gets them back once a panel over it closes.
+     */
+    private fun onOtherAppEvent(event: AccessibilityEvent, pkg: String) {
+        val isWindowChange = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        if (lastPackage == pkg && !isWindowChange) return
+
+        val front = frontPackage()
+        if (front != null && !scriptsByPackage[front].isNullOrEmpty()) {
+            if (lastPackage != front || isWindowChange) {
+                lastPackage = front
+                scheduleSettleRetries(front, EventContext("content", front, text = null, className = null))
+            }
+            return
+        }
+        settleRetryJob?.cancel()
+        clearOverlays()
+        lastPackage = pkg
+    }
+
+    private fun frontPackage(): String? {
+        val root = service.rootInActiveWindow ?: return null
+        return try {
+            root.packageName?.toString()
+        } finally {
+            @Suppress("DEPRECATION") root.recycle()
+        }
+    }
+
     @Synchronized
     private fun runScripts(pkg: String, scripts: List<CompiledScript>, event: EventContext) {
         val root = service.rootInActiveWindow ?: return
         try {
-            if (root.packageName?.toString() != pkg) return
+            val front = root.packageName?.toString()
+            if (front != pkg) {
+                // The app was left after its last event, so nothing else would remove its overlays.
+                if (scriptsByPackage[front].isNullOrEmpty()) clearOverlays()
+                return
+            }
 
             val commands = ArrayList<DrawCommand>()
             val globals = buildGlobals(event)
