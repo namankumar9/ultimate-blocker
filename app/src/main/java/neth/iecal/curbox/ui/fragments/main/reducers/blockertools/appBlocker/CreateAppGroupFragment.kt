@@ -26,6 +26,7 @@ import neth.iecal.curbox.Constants
 import neth.iecal.curbox.R
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.OWN_CHANGE_DELAY_CHOICES
 import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.ownChangeDelayLabel
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.showCustomChangeDelayDialog
 import neth.iecal.curbox.data.models.AppBlockerWarningScreenConfig
 import neth.iecal.curbox.data.models.AppGroup
 import neth.iecal.curbox.data.models.AppGroupAutostartConfig
@@ -389,14 +390,28 @@ class CreateAppGroupFragment : Fragment() {
     }
 
     private fun pickChangeDelay() {
-        val labels = OWN_CHANGE_DELAY_CHOICES.map { getString(it.second) }.toTypedArray()
+        val customIndex = OWN_CHANGE_DELAY_CHOICES.size
         val checked = OWN_CHANGE_DELAY_CHOICES.indexOfFirst { it.first == changeDelayMinutes }
+            .takeIf { it >= 0 } ?: customIndex
+        val customLabel = if (checked == customIndex) {
+            getString(R.string.change_delay_custom_value, requireContext().ownChangeDelayLabel(changeDelayMinutes))
+        } else {
+            getString(R.string.change_delay_custom)
+        }
+        val labels = (OWN_CHANGE_DELAY_CHOICES.map { getString(it.second) } + customLabel).toTypedArray()
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.group_change_delay_dialog_title)
             .setSingleChoiceItems(labels, checked) { dialog, which ->
-                changeDelayMinutes = OWN_CHANGE_DELAY_CHOICES[which].first
-                updateChangeDelayButton()
                 dialog.dismiss()
+                if (which == customIndex) {
+                    showCustomChangeDelayDialog(requireContext(), layoutInflater, changeDelayMinutes ?: 0) { minutes ->
+                        changeDelayMinutes = minutes
+                        updateChangeDelayButton()
+                    }
+                } else {
+                    changeDelayMinutes = OWN_CHANGE_DELAY_CHOICES[which].first
+                    updateChangeDelayButton()
+                }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

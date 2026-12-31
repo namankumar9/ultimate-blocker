@@ -1110,6 +1110,10 @@
     <string name="change_delay_12h">12 hours</string>
     <string name="change_delay_1d">1 day</string>
     <string name="change_delay_2d">2 days</string>
+    <string name="change_delay_custom">Custom</string>
+    <string name="change_delay_custom_value">Custom: %1$s</string>
+    <string name="change_delay_custom_title">How long should looser changes wait?</string>
+    <string name="change_delay_custom_range">Pick a time from 1 minute to 2 days.</string>
     <string name="change_delay_help_popup">When enabled, changes that weaken a rule wait before they apply. This gives you time to reconsider them.</string>
 
     <!-- Tamper protection: waiting changes -->
@@ -1126,7 +1130,6 @@
     <string name="group_change_delay_main">Same as Settings change delay</string>
     <string name="group_change_delay_own">Changes wait: %1$s</string>
     <string name="group_change_delay_password_only">Changes wait: 2 days without the password</string>
-    <string name="group_change_delay_minutes">%1$d minutes</string>
     <string name="group_change_delay_dialog_title">How long do weaker changes to this group wait?</string>
     <string name="group_password_section_title">Edit password</string>
     <string name="group_password_section_title_caps">EDIT PASSWORD</string>

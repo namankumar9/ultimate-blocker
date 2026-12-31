@@ -36,6 +36,8 @@ import neth.iecal.curbox.data.models.SettingsChangeDelayConfig
 import neth.iecal.curbox.data.models.WaitClock
 import neth.iecal.curbox.databinding.FragmentTamperProtectionBinding
 import neth.iecal.curbox.databinding.ItemPendingSettingsChangeBinding
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.changeDelayLength
+import neth.iecal.curbox.ui.fragments.main.reducers.blockertools.showCustomChangeDelayDialog
 import neth.iecal.curbox.ui.views.WaitingChangeText
 import neth.iecal.curbox.utils.AntiUninstallBridge
 import neth.iecal.curbox.utils.AppGroupGate
@@ -76,6 +78,8 @@ class TamperProtectionFragment : Fragment() {
     private var liveSettings: Settings? = null
     /** The choice the user tapped but has not saved, or [View.NO_ID]. */
     private var unsavedChip = View.NO_ID
+    /** The length typed for [unsavedChip] when that is the custom chip. */
+    private var unsavedCustomMinutes = 0
 
     private var renderedPendingKey = ""
     private var renderedSections: List<Boolean>? = null
@@ -124,6 +128,7 @@ class TamperProtectionFragment : Fragment() {
         binding.cardAntiUninstall.isVisible = BuildConfig.SUPPORTS_COMMITMENT_LOCK
         binding.chipUnlock.isVisible = BuildConfig.SUPPORTS_COMMITMENT_LOCK
         binding.chipsLoosen.children.forEach { chip -> chip.setOnClickListener { preview(chip.id) } }
+        binding.chipCustom.setOnClickListener { pickCustomDelay() }
         binding.btnCancelChoice.setOnClickListener { preview(View.NO_ID) }
         binding.btnSaveChoice.setOnClickListener { saveChoice() }
         binding.switchListPasswords.setOnClickListener {
@@ -194,7 +199,9 @@ class TamperProtectionFragment : Fragment() {
     private fun render() {
         val delay = requestedDelay ?: return
         val savedChip = savedChip(delay)
-        if (unsavedChip == savedChip) unsavedChip = View.NO_ID
+        if (unsavedChip == savedChip &&
+            (savedChip != R.id.chip_custom || unsavedCustomMinutes == delay.delayMinutes)
+        ) unsavedChip = View.NO_ID
         val hasUnsaved = unsavedChip != View.NO_ID
         val shownChip = if (hasUnsaved) unsavedChip else savedChip
         leaveCallback.isEnabled = hasUnsaved
@@ -205,12 +212,20 @@ class TamperProtectionFragment : Fragment() {
             pending = pendingChanges.isNotEmpty()
         )
 
-        if (shownChip != View.NO_ID) binding.chipsLoosen.check(shownChip) else binding.chipsLoosen.clearCheck()
+        binding.chipsLoosen.check(shownChip)
+        val customMinutes = if (hasUnsaved) unsavedCustomMinutes else delay.delayMinutes
+        val customText = if (shownChip == R.id.chip_custom) {
+            getString(R.string.change_delay_custom_value, requireContext().changeDelayLength(customMinutes))
+        } else {
+            getString(R.string.change_delay_custom)
+        }
+        // This runs every second, so the chip is only laid out again when its text changes.
+        if (binding.chipCustom.text.toString() != customText) binding.chipCustom.text = customText
         binding.textLoosenResult.text = if (shownChip == R.id.chip_unlock) {
             getString(R.string.tamper_loosen_result_unlock)
         } else {
-            val wait = chipText(shownChip)
-                ?: SettingsChangeDelayUtils.formatRemaining(requireContext(), delay.delayMinutes * 60_000L)
+            val wait = if (shownChip == R.id.chip_custom) requireContext().changeDelayLength(customMinutes)
+                else chipText(shownChip)
             getString(R.string.tamper_loosen_result_wait, wait)
         }
         renderPending()
@@ -228,13 +243,13 @@ class TamperProtectionFragment : Fragment() {
     }
 
     /**
-     * The chip that matches the saved settings, or [View.NO_ID] for a wait that has no chip. While
-     * unlocked, "After I unlock" holds nothing, so the delay underneath it shows instead.
+     * The chip that matches the saved settings. While unlocked, "After I unlock" holds nothing, so
+     * the delay underneath it shows instead.
      */
     private fun savedChip(delay: SettingsChangeDelayConfig): Int = when {
         delay.isHeldByLock(isLocked) -> R.id.chip_unlock
         delay.isEnabled && delay.delayMinutes > 0 ->
-            chipMinutes.entries.find { it.value == delay.delayMinutes }?.key ?: View.NO_ID
+            chipMinutes.entries.find { it.value == delay.delayMinutes }?.key ?: R.id.chip_custom
         else -> R.id.chip_now
     }
 
@@ -339,6 +354,23 @@ class TamperProtectionFragment : Fragment() {
         )
     }
 
+    private fun pickCustomDelay() {
+        val requested = requestedDelay ?: return
+        val current = when {
+            unsavedChip == R.id.chip_custom -> unsavedCustomMinutes
+            unsavedChip in chipMinutes -> chipMinutes.getValue(unsavedChip)
+            requested.isEnabled -> requested.delayMinutes
+            else -> 0
+        }
+        // The tap already checked the chip, so go back to the choice in use until a length is picked.
+        render()
+        showCustomChangeDelayDialog(requireContext(), layoutInflater, current) { minutes ->
+            if (_binding == null) return@showCustomChangeDelayDialog
+            unsavedCustomMinutes = minutes
+            preview(chipMinutes.entries.find { it.value == minutes }?.key ?: R.id.chip_custom)
+        }
+    }
+
     private fun preview(chipId: Int) {
         unsavedChip = chipId
         render()
@@ -364,7 +396,7 @@ class TamperProtectionFragment : Fragment() {
             R.id.chip_unlock -> liveDelay.copy(requireTamperProtectionOff = true)
             else -> requested.copy(
                 isEnabled = true,
-                delayMinutes = chipMinutes.getValue(unsavedChip),
+                delayMinutes = chipMinutes[unsavedChip] ?: unsavedCustomMinutes,
                 requireTamperProtectionOff = false
             )
         }
